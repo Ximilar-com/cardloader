@@ -102,6 +102,27 @@ export default {
     label: "Use front and back for identification",
     hint: "Pairs each card’s front and back and shows the model both: sports cards print the card number, year and set on the back. On by default for sport cards. About twice as long per card.",
   },
+  writeTitles: {
+    label: "Generate optimized listing titles (80 characters at most)",
+    agentHint:
+      "Your AI agent also writes each card’s listing title, with what buyers search for: the parallel and its colour, an autograph, the serial number, RC. It is saved on the card, and eBay, Whatnot, Shopify and the CSV export use it.",
+    localHint:
+      "The model looks at each card once more and writes its listing title, with the parallel, an autograph, the serial number or RC if it sees them. It is saved on the card, and eBay, Whatnot, Shopify and the CSV export use it. About twice as long per card.",
+    needsModel:
+      "The small LFM models can’t: they make up serial numbers and grades. Choose a Qwen3.5 or Gemma 4 model above.",
+    templateMakes:
+      "The title template chosen below makes the titles exactly, from what your agent reads. Choose Default to have the agent write them.",
+  },
+  titleTemplate: {
+    label: "Title template",
+    default: "Default",
+    defaultHint: "the first that fits each card",
+    usual: "Usual title",
+    usualHint: "no template",
+    agentNote: "Your agent keeps this order and your own words, and adds what is missing.",
+    localNote: "The model writes the titles itself. The template makes those it can’t write.",
+    exactNote: "The template is followed exactly, with the details the model sees on the card.",
+  },
   identifyAs: "Identify as",
   grading: "Grading",
   imagesPerCard: "Images per card",

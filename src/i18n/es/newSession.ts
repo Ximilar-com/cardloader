@@ -90,6 +90,27 @@ const messages: Messages<typeof en> = {
     label: "Usar anverso y reverso para identificar",
     hint: "Empareja el anverso y el reverso de cada carta y muestra ambos al modelo: las cartas deportivas llevan el número, el año y la colección en el reverso. Activado por defecto para cartas deportivas. Tarda aproximadamente el doble por carta.",
   },
+  writeTitles: {
+    label: "Generar títulos de anuncio optimizados (80 caracteres como máximo)",
+    agentHint:
+      "Tu agente de IA escribe también el título del anuncio de cada carta, con lo que buscan los compradores: la paralela y su color, el autógrafo, el número de serie, RC. Se guarda en la carta, y lo usan eBay, Whatnot, Shopify y la exportación CSV.",
+    localHint:
+      "El modelo mira cada carta una vez más y escribe el título de su anuncio, con la paralela, el autógrafo, el número de serie o RC si los ve. Se guarda en la carta, y lo usan eBay, Whatnot, Shopify y la exportación CSV. Tarda aproximadamente el doble por carta.",
+    needsModel:
+      "Los modelos pequeños LFM no pueden: se inventan números de serie y notas. Elige arriba un modelo Qwen3.5 o Gemma 4.",
+    templateMakes:
+      "La plantilla de título elegida abajo forma los títulos exactamente, con lo que lee tu agente. Elige Predeterminada para que los escriba el agente.",
+  },
+  titleTemplate: {
+    label: "Plantilla de título",
+    default: "Predeterminada",
+    defaultHint: "la primera que corresponde a cada carta",
+    usual: "Título habitual",
+    usualHint: "sin plantilla",
+    agentNote: "Tu agente conserva este orden y tus propias palabras, y añade lo que falta.",
+    localNote: "El modelo escribe los títulos él mismo. La plantilla forma los que no puede escribir.",
+    exactNote: "La plantilla se sigue exactamente, con los detalles que el modelo ve en la carta.",
+  },
   identifyAs: "Identificar como",
   grading: "Gradación",
   imagesPerCard: "Imágenes por carta",

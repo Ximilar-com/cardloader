@@ -21,8 +21,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::crop::{self, Quad};
 use crate::db::{Db, JobKind};
-use crate::ebay::listing::MAX_TITLE;
+use crate::ebay::listing::{Kind, MAX_TITLE};
 use crate::ebay::sync::{EbayProgress, Job};
+use crate::ebay::title;
 use crate::ebay::EbayAuth;
 use crate::error::{Error, Result};
 use crate::imaging;
@@ -155,6 +156,10 @@ pub enum AgentAnswer {
         /// The agent's own certainty: high, medium or low.
         certainty: Option<String>,
         note: String,
+        /// The listing title it wrote; empty = the automatic one.
+        title: String,
+        /// The label of the slab the card is in.
+        slab: Option<SlabLabel>,
     },
     /// It couldn't tell: the card fails with the note, and Retry offers it again.
     Unidentified { note: String },
@@ -388,6 +393,16 @@ impl Runner {
             self.push_corrections(session_id)?;
         }
         Ok(saved)
+    }
+
+    /// The title templates of a session's cards: the user's, led by the one the session chose.
+    pub fn titles(&self, session_id: &str) -> Vec<TitleTemplate> {
+        let chosen = self
+            .db
+            .session(session_id)
+            .map(|s| s.options.title_template)
+            .unwrap_or_default();
+        title::for_session(&self.settings.get().titles, &chosen)
     }
 
     /// Checks and stores one card's edit; returns its session.
@@ -1531,13 +1546,15 @@ impl Runner {
         let answer = self
             .wait_for_agent(session, item_id, AgentTask::Identify, cancel)
             .await?;
-        let (id_type, card, certainty, note) = match answer {
+        let (id_type, card, certainty, note, title, slab) = match answer {
             AgentAnswer::Identified {
                 id_type,
                 card,
                 certainty,
                 note,
-            } => (id_type, card, certainty, note),
+                title,
+                slab,
+            } => (id_type, card, certainty, note, title, slab),
             AgentAnswer::Unidentified { note } => {
                 return Err(Error::msg(format!("AI agent: {}", note.trim())))
             }
@@ -1552,11 +1569,15 @@ impl Runner {
             Some(AGENT_CONFIDENCE),
             None,
             None,
-            None,
+            slab.as_ref(),
             &raw,
             0,
             identified(more),
-        )
+        )?;
+        if !title.is_empty() {
+            self.db.save_title(item_id, &title)?;
+        }
+        Ok(())
     }
 
     /// Waits until an AI agent prices the identified card over MCP: with a price of its own, or (`ebay_agent`)
@@ -1979,10 +2000,36 @@ impl Runner {
             .as_deref()
             .filter(|_| session.options.both_sides)
             .map(Path::new);
-        let (rec, raw) = self
+        let (rec, mut raw) = self
             .local
             .identify(model, Path::new(&image), back, session.id_mode)
             .await?;
+        // Before the card is saved, so it is never seen identified without its title.
+        let title = if session.options.writes_titles() && self.local.writes_titles(model) {
+            let kind = Kind::of_type(&rec.id_type).unwrap_or(Kind::Tcg);
+            let written = self
+                .local
+                .write_title(model, Path::new(&image), back, &rec.card, kind)
+                .await;
+            match written {
+                Ok(answer) => {
+                    let titles = self.titles(&session.id);
+                    let exact = session.options.title_chosen();
+                    let title =
+                        crate::local::title::written(&answer, &rec.card, kind, &titles, exact);
+                    raw["title"] = answer;
+                    title
+                }
+                // The card is identified all the same: it keeps its automatic title.
+                Err(e) => {
+                    tracing::warn!("title of item {}: {e}", item.summary.id);
+                    raw["title"] = json!({"error": e.to_string()});
+                    String::new()
+                }
+            }
+        } else {
+            String::new()
+        };
         self.db.save_recognition(
             item.summary.id,
             &rec.id_type,
@@ -1994,7 +2041,11 @@ impl Runner {
             &raw,
             0,
             identified(more),
-        )
+        )?;
+        if !title.is_empty() {
+            self.db.save_title(item.summary.id, &title)?;
+        }
+        Ok(())
     }
 
     /// Grades the card with the on-device model (after identifying it, or alone in a grade-only session).
@@ -3345,6 +3396,84 @@ pub(crate) mod tests {
                 // A model that takes two looks (LFM) isn't asked for a set name.
                 assert_eq!(item.summary.card.set_name, "");
             }
+        }
+    }
+
+    /// A local session that writes titles asks the model once more per card: a title that names the card and fits is
+    /// the card's own, with what it left out added; an answer that is no title leaves the card identified, with its
+    /// automatic title.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn local_session_writes_listing_titles() {
+        let dir = tempfile::tempdir().unwrap();
+        let cards = dir.path().join("cards");
+        std::fs::create_dir_all(&cards).unwrap();
+        RgbImage::from_pixel(630, 880, Rgb([200, 40, 40]))
+            .save(cards.join("reaves.png"))
+            .unwrap();
+        let db = Db::memory().unwrap();
+        let store = Arc::new(SettingsStore::for_test(
+            dir.path().join("settings.json"),
+            Settings {
+                api_base_url: "http://127.0.0.1:9".into(),
+                ..Settings::default()
+            },
+            "",
+        ));
+        let runner = Runner::new(
+            None,
+            Arc::new(Recorder::default()),
+            db.clone(),
+            store,
+            dir.path().join("data"),
+        );
+        let read = r#"{"name": "Austin Reaves", "card_number": "76", "set_name": "Prizm", "set_code": "", "year": "2023", "game": "basketball"}"#;
+        let titled = r#"{"serial": "12/75", "title": "2023 Panini Prizm Austin Reaves Silver"}"#;
+        let qwen = "qwen3.5-4b";
+        for (model, write_titles, answer, title) in [
+            (
+                qwen,
+                true,
+                titled,
+                "2023 Panini Prizm Austin Reaves Silver #76 12/75",
+            ),
+            (qwen, true, "no idea", ""),
+            (qwen, false, titled, ""),
+            // Small models aren't asked: what they write isn't on the card.
+            ("lfm2.5-vl-3b", true, titled, ""),
+        ] {
+            // A model in memory isn't loaded again: let go of it, so the next answer is the new fake's.
+            runner.local.delete(model).await.unwrap();
+            crate::local::testing::install_titling(&runner.local, read, answer);
+            let session = db
+                .create_session(&NewSession {
+                    name: "Titles".into(),
+                    source_kind: SourceKind::Folder,
+                    source_ref: cards.to_string_lossy().into_owned(),
+                    id_mode: IdMode::Sport,
+                    options: SessionOptions {
+                        engine: Engine::Local,
+                        local_model: model.into(),
+                        write_titles,
+                        ..SessionOptions::default()
+                    },
+                })
+                .unwrap();
+            runner.start(&session.id).unwrap();
+            let started = Instant::now();
+            while runner.is_running(&session.id) {
+                assert!(
+                    started.elapsed() < Duration::from_secs(20),
+                    "run did not finish"
+                );
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            let items = db.items(&session.id).unwrap();
+            let item = db.item(items[0].id).unwrap();
+            assert_eq!(item.summary.status, ItemStatus::Done);
+            assert_eq!(item.summary.title, title, "{answer}");
+            // What the model said of it is kept with the recognition.
+            let said = &item.recognition.unwrap()["title"];
+            assert_eq!(said.is_null(), !write_titles || model != qwen, "{said}");
         }
     }
 

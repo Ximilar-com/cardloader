@@ -90,6 +90,27 @@ const messages: Messages<typeof en> = {
     label: "Utiliser le recto et le verso pour l’identification",
     hint: "Associe le recto et le verso de chaque carte et montre les deux au modèle : les cartes de sport impriment le numéro, l’année et la série au dos. Activé par défaut pour les cartes de sport. Environ deux fois plus long par carte.",
   },
+  writeTitles: {
+    label: "Générer des titres d’annonce optimisés (80 caractères au plus)",
+    agentHint:
+      "Votre agent IA rédige aussi le titre de l’annonce de chaque carte, avec ce que cherchent les acheteurs : la parallèle et sa couleur, l’autographe, le numéro de série, RC. Il est enregistré avec la carte, et eBay, Whatnot, Shopify et l’export CSV l’utilisent.",
+    localHint:
+      "Le modèle regarde chaque carte une fois de plus et rédige le titre de son annonce, avec la parallèle, l’autographe, le numéro de série ou RC s’il les voit. Il est enregistré avec la carte, et eBay, Whatnot, Shopify et l’export CSV l’utilisent. Environ deux fois plus long par carte.",
+    needsModel:
+      "Les petits modèles LFM ne le peuvent pas : ils inventent des numéros de série et des notes. Choisissez ci-dessus un modèle Qwen3.5 ou Gemma 4.",
+    templateMakes:
+      "Le modèle de titre choisi ci-dessous forme exactement les titres, d’après ce que lit votre agent. Choisissez Par défaut pour que l’agent les rédige.",
+  },
+  titleTemplate: {
+    label: "Modèle de titre",
+    default: "Par défaut",
+    defaultHint: "le premier qui s’applique à la carte",
+    usual: "Titre habituel",
+    usualHint: "sans modèle",
+    agentNote: "Votre agent garde cet ordre et vos propres mots, et ajoute ce qui manque.",
+    localNote: "Le modèle local rédige lui-même les titres. Ce modèle de titre forme ceux qu’il ne peut pas rédiger.",
+    exactNote: "Le modèle de titre est suivi exactement, avec les détails que le modèle local voit sur la carte.",
+  },
   identifyAs: "Identifier comme",
   grading: "Gradation",
   imagesPerCard: "Images par carte",

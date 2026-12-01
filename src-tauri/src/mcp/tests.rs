@@ -879,6 +879,224 @@ async fn agent_identifies_a_session() {
     assert!(state.runner.agent_waiting_count(None) == 0);
 }
 
+/// A session that asks for listing titles gives the agent their rules (and the user's templates) with the cards,
+/// and takes no identification without a title a listing takes. The title is then the card's own: what eBay gets and
+/// the CSV export writes. A session that doesn't ask says nothing of titles.
+#[tokio::test(flavor = "multi_thread")]
+async fn agent_writes_listing_titles() {
+    let server = mock_ximilar().await;
+    let dir = tempfile::tempdir().unwrap();
+    let cards = dir.path().join("soccer");
+    std::fs::create_dir_all(&cards).unwrap();
+    RgbImage::from_pixel(630, 880, Rgb([20, 90, 160]))
+        .save(cards.join("a.png"))
+        .unwrap();
+    let (_mcp, state, agent) =
+        app_with_agent(dir.path(), &server.uri(), McpSettings::default()).await;
+    let mut settings = state.settings.get();
+    let template = |name: &str, pattern: &str| crate::model::TitleTemplate {
+        name: name.into(),
+        pattern: pattern.into(),
+        ..Default::default()
+    };
+    settings.titles = vec![
+        template("Sports", "{name} {year} {set} from Mainz"),
+        template("US shop", "{name} {year} #{number} {grade}"),
+    ];
+    state.settings.update(settings).unwrap();
+
+    let create = |titles: bool| {
+        json!({"path": cards.to_string_lossy(), "engine": "agent", "card_type": "sport", "prices": "off",
+               "grading": "off", "name": format!("Titles {titles}"), "write_titles": titles})
+    };
+    for options in [
+        json!({"engine": "ximilar"}),
+        json!({"engine": "local", "local_model": "lfm2.5-vl-3b"}),
+    ] {
+        let mut asked = create(true);
+        asked
+            .as_object_mut()
+            .unwrap()
+            .extend(options.as_object().unwrap().clone());
+        let (why, failed) = agent.tool("create_session", asked).await;
+        assert!(
+            failed && why.as_str().unwrap().contains("listing titles"),
+            "{why}"
+        );
+    }
+    let created = agent.ok("create_session", create(true)).await;
+    assert_eq!(created["writesTitles"], true);
+    let session = created["id"].as_str().unwrap().to_string();
+    let (waiting, result) = waiting_cards(&agent, &session, 1).await;
+    assert_eq!(waiting[0]["writeTitle"], true);
+    let text: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+    let titles = &text["listingTitles"];
+    assert!(titles["rules"].as_str().unwrap().contains("at most 80"));
+    assert!(titles["templates"].as_str().unwrap().contains("the first"));
+    let patterns = waiting[0]["titleTemplates"].as_array().unwrap();
+    assert_eq!(patterns.len(), 2);
+    assert_eq!(patterns[0]["pattern"], "{name} {year} {set} from Mainz");
+    assert!(text["next"].as_str().unwrap().contains("listing_title"));
+
+    let item = waiting[0]["itemId"].as_i64().unwrap();
+    let answer = |title: Option<&str>| {
+        json!({"cards": [{"item_id": item, "name": "Fábio Vieira", "set_name": "Topps Chrome Bundesliga",
+                          "card_number": "BA-FV", "year": "2025-26", "variant": "Green Wave",
+                          "serial": "70/99", "features": "Auto", "game": "soccer", "listing_title": title}]})
+    };
+    let long = format!("Fábio Vieira {}", "x".repeat(73));
+    for (title, why) in [
+        (None, "wants the card's listing title"),
+        (Some("  "), "wants the card's listing title"),
+        (Some(long.as_str()), "86 characters long, 6 too many"),
+    ] {
+        let refused = agent.ok("identify_cards", answer(title)).await;
+        assert_eq!(refused["results"][0]["ok"], false, "{refused}");
+        let error = refused["results"][0]["error"].as_str().unwrap();
+        assert!(error.contains(why), "{error}");
+    }
+    // Refused, the card still waits. A title of exactly 80 characters, accents and all, is taken.
+    let title = "Fábio Vieira 2025-26 Topps Chrome Bundesliga Green Wave Auto 70/99 #BA-FV Mainz!";
+    assert_eq!(title.chars().count(), 80);
+    let taken = agent
+        .ok("identify_cards", answer(Some(&format!(" {title}  "))))
+        .await;
+    assert_eq!(taken["results"][0]["ok"], true, "{taken}");
+    let finished = |id: String| {
+        let state = state.clone();
+        async move {
+            let started = Instant::now();
+            while state.runner.is_running(&id) {
+                assert!(
+                    started.elapsed() < Duration::from_secs(30),
+                    "run didn't end"
+                );
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        }
+    };
+    finished(session.clone()).await;
+    let card = state.db.item_summary(item).unwrap();
+    assert_eq!(card.title, title);
+    let templates = state.settings.get().titles;
+    let listing = crate::ebay::listing::plan(&card, &templates).unwrap();
+    assert!(listing.custom);
+    assert_eq!(listing.title, title);
+    assert!(listing.automatic.ends_with("from Mainz"));
+    // Who wrote it is no review: the card still waits for the user's.
+    assert!(!card.reviewed);
+
+    // A session with a template of its own: it makes the titles, exactly, so the agent isn't asked for any and one
+    // it sends anyway isn't used. With none of them, the agent writes without templates.
+    let usual = "2025-26 Topps Chrome Bundesliga Fábio Vieira #BA-FV PSA 9";
+    for (name, writes, automatic) in [
+        ("us SHOP", false, "Fábio Vieira 2025-26 #BA-FV PSA 9"),
+        ("usual", true, usual),
+    ] {
+        let mut asked = create(true);
+        asked["title_template"] = json!(name);
+        asked["name"] = json!(name);
+        let created = agent.ok("create_session", asked).await;
+        let session = created["id"].as_str().unwrap().to_string();
+        let (waiting, result) = waiting_cards(&agent, &session, 1).await;
+        let text: Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(waiting[0]["writeTitle"] == true, writes);
+        assert_eq!(text.get("listingTitles").is_some(), writes);
+        assert!(waiting[0].get("titleTemplates").is_none());
+        assert!(text["next"].as_str().unwrap().contains("as slab"));
+        let item = waiting[0]["itemId"].as_i64().unwrap();
+        let answer = |slab: Value| {
+            json!({"cards": [{"item_id": item, "name": "Fábio Vieira", "year": "2025-26", "game": "soccer",
+                              "set_name": "Topps Chrome Bundesliga", "card_number": "BA-FV",
+                              "listing_title": "Written", "slab": slab}]})
+        };
+        // A label that is none is refused, and the card keeps waiting.
+        for slab in [
+            json!({"company": "", "grade": "9"}),
+            json!({"company": "PSA", "grade": "mint"}),
+        ] {
+            let refused = agent.ok("identify_cards", answer(slab)).await;
+            assert_eq!(refused["results"][0]["ok"], false, "{refused}");
+            assert!(refused["results"][0]["error"]
+                .as_str()
+                .unwrap()
+                .contains("slab needs"));
+        }
+        let slab = json!({"company": "PSA", "grade": "Mint 9", "certificate": "12345678"});
+        let taken = agent.ok("identify_cards", answer(slab)).await;
+        assert_eq!(taken["results"][0]["ok"], true, "{taken}");
+        assert_eq!(
+            taken["results"][0].get("note").is_some(),
+            !writes,
+            "{taken}"
+        );
+        finished(session.clone()).await;
+        let stored = state.db.item_summary(item).unwrap().slab.unwrap();
+        assert_eq!(
+            (
+                stored.company.as_str(),
+                stored.grade.as_str(),
+                stored.certificate.as_str()
+            ),
+            ("PSA", "Mint 9", "12345678")
+        );
+        // Everything that titles the session's cards asks the same: the panel, eBay, Whatnot and Shopify.
+        let query = || crate::model::TitleQuery {
+            item_ids: Some(vec![item]),
+            ..Default::default()
+        };
+        let shown = state.preview_titles(query()).unwrap();
+        assert_eq!(shown[0].title, if writes { "Written" } else { automatic });
+        assert_eq!(
+            (shown[0].custom, shown[0].automatic.as_str()),
+            (writes, automatic)
+        );
+        state.db.save_title(item, "").unwrap();
+        assert_eq!(state.preview_titles(query()).unwrap()[0].title, automatic);
+        let listed = &state.ebay_preview(&session).unwrap()[0];
+        assert_eq!(
+            (listed.title.as_str(), listed.condition.as_deref()),
+            (automatic, Some("Graded · PSA 9"))
+        );
+        for format in [
+            crate::market::Format::Whatnot,
+            crate::market::Format::Shopify,
+        ] {
+            assert_eq!(
+                state.export_preview(&session, format).unwrap()[0].title,
+                automatic
+            );
+        }
+        let card = agent.ok("get_card", json!({"item_id": item})).await;
+        assert_eq!(card["listingTitle"], automatic);
+    }
+    let mut unknown = create(true);
+    unknown["title_template"] = json!("UK shop");
+    let (why, failed) = agent.tool("create_session", unknown).await;
+    assert!(
+        failed && why.as_str().unwrap().contains("Sports, US shop, usual"),
+        "{why}"
+    );
+
+    // Not asked for, no title is needed, and the templates make it.
+    let created = agent.ok("create_session", create(false)).await;
+    assert!(created.get("writesTitles").is_none_or(|w| w == false));
+    let session = created["id"].as_str().unwrap().to_string();
+    let (waiting, result) = waiting_cards(&agent, &session, 1).await;
+    let text: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert!(waiting[0].get("writeTitle").is_none() && text.get("listingTitles").is_none());
+    let item = waiting[0]["itemId"].as_i64().unwrap();
+    agent
+        .ok(
+            "identify_cards",
+            json!({"cards": [{"item_id": item, "name": "Fábio Vieira", "game": "soccer"}]}),
+        )
+        .await;
+    finished(session).await;
+    assert_eq!(state.db.item_summary(item).unwrap().title, "");
+}
+
 /// An agent prices a session's cards as Ximilar identifies them: each comes with its fields and picture, a price
 /// is stored with the agent's note (Ximilar is asked for no price statistics), a card the agent can't price fails
 /// only its price, and a price isn't taken as an identification.

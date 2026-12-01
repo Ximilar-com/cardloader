@@ -450,7 +450,10 @@ export function viewFromItem(i: ItemDetail): CardView {
     priceStats: best.price_stats ?? [],
     links: best.links ?? {},
     alternatives: candidates(ident?.alternatives, ident?.distances),
-    slab,
+    // Ximilar's label has its name and verbal grade too; an agent's or a CSV's is only on the card.
+    slab:
+      slab ??
+      (i.slab && { company: i.slab.company, grade: i.slab.grade, certificate_number: i.slab.certificate || undefined }),
     grade: i.grade,
     condition: i.condition,
     gradingEndpoint: i.grading?.endpoint ?? null,

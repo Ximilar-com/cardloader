@@ -39,6 +39,8 @@ const messages: Messages<typeof en> = {
   moveEarlier: "Mover {field} para antes",
   moveLater: "Mover {field} para depois",
   removePart: "Remover {field}",
+  notInTitle: "Fora do título: clique em uma para colocá-la de volta",
+  putBack: "Colocar {field} de volta",
   moveUp: "Usar antes do modelo de cima",
   moveDown: "Usar depois do modelo de baixo",
   remove: "Remover o modelo",

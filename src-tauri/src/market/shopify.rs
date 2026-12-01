@@ -487,7 +487,12 @@ pub async fn export(
     let mut hosting = Hosting::new(runner, options.upload_images && products_file)?;
     let mut export = Export::default();
     let mut cards = Vec::new();
-    let titles = runner.settings.get().titles;
+    // A file is one session's cards.
+    let session = match priced.first() {
+        Some(first) => runner.db.item_summary(first.item_id)?.session_id,
+        None => String::new(),
+    };
+    let titles = runner.titles(&session);
     for (done, p) in priced.iter().enumerate() {
         if cancel.is_cancelled() {
             return Err(ApiError::Cancelled.into());

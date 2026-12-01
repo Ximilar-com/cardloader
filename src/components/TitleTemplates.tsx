@@ -7,7 +7,17 @@ import { useEffect, useState } from "react";
 import { t as translate, useT } from "../i18n";
 import { api, type TitleField, type TitlePreview, type TitleTemplate } from "../lib/api";
 import { fileUrl } from "../lib/format";
-import { fieldsIn, patternOf, piecesOf, unknownParts, wordsOf } from "../lib/titlePattern";
+import {
+  fieldsIn,
+  leftOutOf,
+  patternOf,
+  piecesOf,
+  putBack,
+  type Removed,
+  unknownParts,
+  withRemoved,
+  wordsOf,
+} from "../lib/titlePattern";
 import Select, { type SelectOption } from "./Select";
 import { leftOutText, TITLE_FIELDS, TitleCount, titleFieldLabel } from "./TitleParts";
 
@@ -19,6 +29,11 @@ function wordLabel(word: string): string {
   return piecesOf(word)
     .map((p) => ("text" in p ? p.text : p.field ? titleFieldLabel(p.field) : `{${p.key}}`))
     .join("");
+}
+
+/** A word's name on its chip, the user's own in quotes. */
+function chipLabel(word: string): string {
+  return piecesOf(word).every((p) => "text" in p) ? `“${word}”` : wordLabel(word);
 }
 
 /** How a part is written into a pattern. */
@@ -209,7 +224,7 @@ function Template({
   );
 }
 
-/** The template's pattern, as chips to move and remove and as text to write. */
+/** The template's pattern, as chips to move, remove and put back, and as text to write. */
 function Pattern({
   template: tpl,
   onChange,
@@ -219,6 +234,8 @@ function Pattern({
 }) {
   const t = useT();
   const [text, setText] = useState("");
+  /** The words taken out with ×, the last first: they can be put back where they were. */
+  const [removed, setRemoved] = useState<Removed[]>([]);
   const pattern = patternOf(tpl);
   const words = wordsOf(pattern);
   const used = fieldsIn(pattern);
@@ -226,6 +243,15 @@ function Pattern({
   const unused = TITLE_FIELDS.filter((f) => !used.includes(f));
   const set = (next: string) => onChange({ pattern: next, fields: fieldsIn(next) });
   const setWords = (next: string[]) => set(next.join(" "));
+  const leftOut = leftOutOf(words, removed);
+  const remove = (at: number) => {
+    setRemoved(withRemoved(words, at, removed));
+    setWords(words.filter((_, i) => i !== at));
+  };
+  const restore = (word: Removed) => {
+    setRemoved(removed.filter((r) => r.word !== word.word));
+    setWords(putBack(words, word));
+  };
   const addText = () => {
     const added = wordsOf(text);
     if (added.length) setWords([...words, ...added]);
@@ -240,7 +266,7 @@ function Pattern({
             const pieces = piecesOf(word);
             const own = pieces.every((p) => "text" in p);
             const odd = pieces.some((p) => "field" in p && !p.field);
-            const label = own ? `“${word}”` : wordLabel(word);
+            const label = chipLabel(word);
             return (
               <span
                 key={`${at}-${word}`}
@@ -276,7 +302,7 @@ function Pattern({
                 </button>
                 <button
                   className="rounded-r-md border-l border-slate-300 px-1 py-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:border-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
-                  onClick={() => setWords(words.filter((_, i) => i !== at))}
+                  onClick={() => remove(at)}
                   aria-label={t("titles.removePart", { field: label })}
                   title={t("titles.removePart", { field: label })}
                 >
@@ -307,6 +333,27 @@ function Pattern({
         </div>
         {words.length === 0 && <p className="mt-1.5 text-xs text-slate-500">{t("titles.noParts")}</p>}
       </div>
+      {leftOut.length > 0 && (
+        <div>
+          <div className="label">{t("titles.notInTitle")}</div>
+          <div className="flex flex-wrap gap-1.5">
+            {leftOut.map((word) => {
+              const label = chipLabel(word.word);
+              return (
+                <button
+                  key={word.word}
+                  className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-red-50 px-1.5 py-1 text-sm text-red-700 hover:border-red-400 hover:bg-red-100 dark:border-red-900 dark:bg-red-950 dark:text-red-300 dark:hover:border-red-700 dark:hover:bg-red-900"
+                  onClick={() => restore(word)}
+                  title={t("titles.putBack", { field: label })}
+                  aria-label={t("titles.putBack", { field: label })}
+                >
+                  <Plus className="h-3.5 w-3.5" /> {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div>
         <label className="label" htmlFor={`pattern-${tpl.id}`}>
           {t("titles.pattern")}

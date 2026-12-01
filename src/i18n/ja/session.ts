@@ -239,6 +239,7 @@ const messages: Messages<typeof en> = {
       "MCP経由でCardloaderのセッション {name}（ID {id}）のカードについて、待っているカードがなくなるまで価格付けと切り抜きをして",
     identifyPriceCrop:
       "MCP経由でCardloaderのセッション {name}（ID {id}）のカードについて、待っているカードがなくなるまで識別・価格付け・切り抜きをして",
+    withTitles: "{prompt}。各カードの出品タイトルも書いて",
     copy: "プロンプトをコピー",
   },
   agentCropping: {

@@ -278,6 +278,11 @@ pub struct SessionOptions {
     pub ebay_site: String,
     /// The local model (`crate::local::catalog`) when identification, grading or cropping is `Local`.
     pub local_model: String,
+    /// The AI agent or the local model that identifies the cards writes their listing titles too.
+    pub write_titles: bool,
+    /// The title template (`TitleTemplate::id`) its cards are listed with; empty = the first that is for each card,
+    /// `title::USUAL` = none of them (`title::for_session`).
+    pub title_template: String,
 }
 
 impl Default for SessionOptions {
@@ -310,6 +315,8 @@ impl Default for SessionOptions {
             crop_engine: None,
             ebay_site: String::new(),
             local_model: crate::local::catalog::DEFAULT_MODEL.into(),
+            write_titles: false,
+            title_template: String::new(),
         }
     }
 }
@@ -441,6 +448,24 @@ impl SessionOptions {
     /// Identified on this computer.
     pub fn identifies_locally(&self) -> bool {
         self.identifies() && self.engine == Engine::Local
+    }
+
+    /// One of the user's title templates was chosen for the session: it is followed exactly.
+    pub fn title_chosen(&self) -> bool {
+        !self.title_template.is_empty() && self.title_template != crate::ebay::title::USUAL
+    }
+
+    /// Whoever identifies the cards writes their listing titles too. Ximilar writes none, and an AI agent none
+    /// where a chosen template makes them: the agent's fields are all it needs. The local model is asked all the
+    /// same, for the details the template's parts name (`local::title`).
+    pub fn writes_titles(&self) -> bool {
+        self.write_titles
+            && self.identifies()
+            && match self.engine {
+                Engine::Ximilar => false,
+                Engine::Agent => !self.title_chosen(),
+                Engine::Local => true,
+            }
     }
 
     /// Graded on this computer.
@@ -1302,6 +1327,7 @@ mod tests {
             crop_engine: Engine,
             prices: Prices,
             stages: Vec<Stage>,
+            writes_titles: bool,
         }
         let cases: Vec<Case> =
             serde_json::from_str(include_str!("../../src/lib/session-options.cases.json")).unwrap();
@@ -1327,6 +1353,7 @@ mod tests {
             assert_eq!(o.crop_engine(), case.crop_engine, "{what}");
             assert_eq!(o.prices(), case.prices, "{what}");
             assert_eq!(o.stages(), case.stages, "{what}");
+            assert_eq!(o.writes_titles(), case.writes_titles, "{what}");
         }
     }
 

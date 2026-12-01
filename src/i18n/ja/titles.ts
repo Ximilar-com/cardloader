@@ -39,6 +39,8 @@ const messages: Messages<typeof en> = {
   moveEarlier: "{field}を前へ",
   moveLater: "{field}を後ろへ",
   removePart: "{field}を外す",
+  notInTitle: "タイトルに入っていない項目：クリックすると戻せます",
+  putBack: "{field}を戻す",
   moveUp: "上のテンプレートより先に使う",
   moveDown: "下のテンプレートより後に使う",
   remove: "テンプレートを削除",

@@ -30,6 +30,27 @@ const BY_IMPORTANCE: &[TitleField] = &[
 const CAN_REPEAT: &[TitleField] = &[Year, Game, Brand, SetCode, Series, Team, Features];
 const SAYS: &[TitleField] = &[Game, Brand, Set, Series, Name, Team, Features];
 
+/// What a session stores instead of a template's id to use none: Cardloader's usual titles.
+pub const USUAL: &str = "usual";
+
+/// The templates of a session that chose one (`SessionOptions::title_template`), as `compose` takes them: the one
+/// chosen is for every card, and a card it has nothing to say about goes on to the others as usual. Nothing chosen,
+/// or a template deleted since, is the list as it is.
+pub fn for_session(titles: &[TitleTemplate], chosen: &str) -> Vec<TitleTemplate> {
+    if chosen == USUAL {
+        return Vec::new();
+    }
+    let first = titles
+        .iter()
+        .find(|t| !chosen.is_empty() && t.id == chosen)
+        .map(|t| TitleTemplate {
+            kind: TitleKind::Any,
+            only: TitleOnly::Any,
+            ..t.clone()
+        });
+    first.into_iter().chain(titles.iter().cloned()).collect()
+}
+
 fn kept(field: TitleField) -> bool {
     matches!(field, Name | Number | Grade)
 }
@@ -226,7 +247,7 @@ fn text_of(field: TitleField, card: &CardFields, kind: Kind, graded: Option<&Gra
     collapsed(&text)
 }
 
-fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
         .map(str::to_lowercase)
@@ -690,6 +711,49 @@ mod tests {
             fields: fields.to_vec(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_session_can_choose_its_template() {
+        let with = |id: &str, only, pattern: &str| TitleTemplate {
+            id: id.into(),
+            name: id.into(),
+            only,
+            pattern: pattern.into(),
+            ..Default::default()
+        };
+        let titles = [
+            with("slabs", TitleOnly::Graded, "{name} SLAB {grade}"),
+            with("shop", TitleOnly::Any, "{name} from Mainz"),
+            with("team", TitleOnly::Graded, "{team}"),
+        ];
+        let made = |chosen: &str, card: &CardFields| {
+            let of = compose(
+                card,
+                Kind::Sport,
+                None,
+                &for_session(&titles, chosen),
+                MAX_TITLE,
+            );
+            (of.template, of.text)
+        };
+        let card = card();
+        assert_eq!(made("", &card).1, "Jazz Chisholm Jr. from Mainz");
+        // The one chosen is for every card, whatever it says it is for; its name is the template's.
+        assert_eq!(
+            made("team", &card),
+            ("team".into(), "New York Yankees".into())
+        );
+        // It has nothing to say about a card without a team: the first that is for the card does.
+        let teamless = CardFields {
+            team: String::new(),
+            ..card.clone()
+        };
+        assert_eq!(made("team", &teamless).0, "shop");
+        // None of them, and one deleted since.
+        assert_eq!(made(USUAL, &card).0, "");
+        assert_eq!(made("deleted", &card).0, "shop");
+        assert_eq!(for_session(&titles, ""), titles);
     }
 
     fn psa(grade: &str) -> Graded {

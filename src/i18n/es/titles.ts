@@ -39,6 +39,8 @@ const messages: Messages<typeof en> = {
   moveEarlier: "Mover {field} antes",
   moveLater: "Mover {field} después",
   removePart: "Quitar {field}",
+  notInTitle: "Fuera del título: haz clic en una para volver a ponerla",
+  putBack: "Volver a poner {field}",
   moveUp: "Usar antes que la plantilla de arriba",
   moveDown: "Usar después de la plantilla de abajo",
   remove: "Quitar la plantilla",

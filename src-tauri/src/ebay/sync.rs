@@ -269,7 +269,7 @@ impl Work {
             self.item_error(id, "the card needs a price");
             return Ok(None);
         }
-        let titles = self.runner.settings.get().titles;
+        let titles = self.runner.titles(&self.session_id);
         let listing = match listing::plan(&item.summary, &titles) {
             Ok(l) => l,
             Err(why) => {

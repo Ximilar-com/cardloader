@@ -253,6 +253,7 @@ const messages: Messages<typeof en> = {
       "Pon precio a las cartas de la sesión {name} (id {id}) de Cardloader y recórtalas vía MCP, y sigue hasta que ninguna carta te espere.",
     identifyPriceCrop:
       "Identifica las cartas de la sesión {name} (id {id}) de Cardloader, ponles precio y recórtalas vía MCP, y sigue hasta que ninguna carta te espere.",
+    withTitles: "{prompt} Escribe también el título del anuncio de cada carta.",
     copy: "Copiar el prompt",
   },
   agentCropping: {

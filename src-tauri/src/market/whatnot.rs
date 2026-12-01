@@ -267,7 +267,12 @@ pub async fn export(
     let mut hosting = Hosting::new(runner, options.upload_images)?;
     let mut text = csv_line(&HEADER.iter().map(|h| h.to_string()).collect::<Vec<_>>());
     let mut export = Export::default();
-    let titles = runner.settings.get().titles;
+    // A file is one session's cards.
+    let session = match cards.first() {
+        Some(first) => runner.db.item_summary(first.item_id)?.session_id,
+        None => String::new(),
+    };
+    let titles = runner.titles(&session);
     for (done, priced) in cards.iter().enumerate() {
         if cancel.is_cancelled() {
             return Err(ApiError::Cancelled.into());

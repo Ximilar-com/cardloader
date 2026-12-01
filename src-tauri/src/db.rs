@@ -960,6 +960,17 @@ impl Db {
         Ok(())
     }
 
+    /// The listing title an AI agent or the local model wrote for the card it just identified.
+    pub fn save_title(&self, id: i64, title: &str) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "UPDATE items SET title = NULLIF(?2, ''), updated_at = ?3 WHERE id = ?1",
+                params![id, title, now()],
+            )
+        })?;
+        Ok(())
+    }
+
     pub fn set_notes(&self, id: i64, notes: &str, location: &str) -> Result<()> {
         self.with(|c| {
             c.execute(

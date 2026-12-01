@@ -41,6 +41,8 @@ import {
   type SourceKind,
   type Task,
   type CropFormat,
+  type TitleTemplate,
+  USUAL_TITLE,
 } from "../lib/api";
 import { locale, rich, t, useT } from "../i18n";
 import {
@@ -64,12 +66,15 @@ import {
   TASK_CHOICES,
   taskLabels,
   tasksOf,
+  titleChosen,
   type TaskChoice,
   usesApi,
   withGradeMode,
   withTasks,
+  writesTitlesOf,
 } from "../lib/format";
 import { ebaySite as siteName, ebaySiteOptions } from "../lib/ebaySites";
+import { patternOf } from "../lib/titlePattern";
 import { modelOption, useModels } from "./LocalModels";
 import Modal, { ErrorNote } from "./Modal";
 import Select, { optionsOf, type SelectOption } from "./Select";
@@ -135,6 +140,9 @@ export default function NewSessionDialog({
   const [ebaySearch, setEbaySearch] = useState(true);
   /** The eBay site prices are searched on unless the session says (Settings › Selling). */
   const [defaultSite, setDefaultSite] = useState("EBAY_US");
+  /** The user's title templates (Settings › Selling), of which the session can choose one. */
+  const [loadedTemplates, setTemplates] = useState<TitleTemplate[] | null>(null);
+  const templates = loadedTemplates ?? [];
   /** The task tab shown below the source; falls back to the first chosen task. */
   const [tab, setTab] = useState<TaskChoice>("identify");
   const tabs = useRef<HTMLDivElement>(null);
@@ -152,6 +160,7 @@ export default function NewSessionDialog({
       setTokenSet(s.tokenSet);
       setAgentsReady(s.mcp.enabled && s.mcp.allowRun);
       setEbaySearch(s.ebaySearch);
+      setTemplates(s.titles);
       setDefaultSite(s.ebay.searchMarketplace || "EBAY_US");
       // Scanner sessions always scan with the settings in Settings → Scanner (see `saveScan`).
       if (from?.sourceKind === "scanner") {
@@ -349,6 +358,10 @@ export default function NewSessionDialog({
   // Only a downloaded model can be picked: the chosen one, else the first downloaded.
   const ready = models?.filter((m) => m.state === "ready") ?? [];
   const model = ready.find((m) => m.id === options?.localModel) ?? ready[0];
+  // One of the user's templates makes the titles, exactly.
+  const templated = !!options && chosenTemplate(options, templates) !== "" && titleChosen(options);
+  // The small local models make up what a title would sell.
+  const canWriteTitles = !identifiesLocally || !model || model.writesTitles;
   const picked = options && usesLocal && model ? { ...options, localModel: model.id } : options;
   // What each task does is written out: prices and the grading engine as they are read, only identified cards go
   // to Cards Cloud, and only identifying can be an agent's.
@@ -360,6 +373,10 @@ export default function NewSessionDialog({
       cropEngine: cropEngineOf(picked),
       // Hidden for trading cards: a Magic AI ticked before switching to them doesn't stay on.
       magicAi: picked.magicAi && sessionIdMode !== "tcg",
+      // Kept while a chosen template makes the titles: it counts again once there is none.
+      writeTitles: writesTitlesOf({ ...picked, titleTemplate: "" }) && canWriteTitles,
+      // One deleted since is none; not while they are still being read.
+      titleTemplate: loadedTemplates ? chosenTemplate(picked, loadedTemplates) : picked.titleTemplate,
       prices: pricesOf(picked),
       priceStats: pricesOf(picked) === "ximilar",
       ...(identifies ? {} : { syncRemote: false, engine: engineOf(picked) }),
@@ -882,6 +899,25 @@ export default function NewSessionDialog({
                       <p className="mt-1 pl-6 text-xs text-slate-500">{t("newSession.localBack.hint")}</p>
                     </div>
                   )}
+                  {(agent || identifiesLocally) && (
+                    <div className="col-span-2">
+                      <Hinted
+                        label={t("newSession.writeTitles.label")}
+                        checked={!!options.writeTitles && canWriteTitles && !(agent && templated)}
+                        disabled={!canWriteTitles || (agent && templated)}
+                        onChange={(v) => set("writeTitles", v)}
+                        hint={t(
+                          agent && templated
+                            ? "newSession.writeTitles.templateMakes"
+                            : agent
+                              ? "newSession.writeTitles.agentHint"
+                              : canWriteTitles
+                                ? "newSession.writeTitles.localHint"
+                                : "newSession.writeTitles.needsModel",
+                        )}
+                      />
+                    </div>
+                  )}
                   {options.engine === "ximilar" && (
                     <>
                       <Check
@@ -903,6 +939,44 @@ export default function NewSessionDialog({
                           onChange={(patch) => setOptions({ ...options, ...patch })}
                         />
                       </MoreOptions>
+                    </>
+                  )}
+                  {templates.length > 0 && (
+                    <>
+                      <div>
+                        <label className="label">
+                          {t("newSession.titleTemplate.label")}
+                          <button
+                            className="ml-1 inline-flex rounded p-0.5 align-[-3px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            onClick={() => {
+                              onClose();
+                              navigate("/settings", { state: { section: "ebay", anchor: "titles" } });
+                            }}
+                            title={t("titles.openTemplates")}
+                            aria-label={t("titles.openTemplates")}
+                          >
+                            <Settings className="h-3.5 w-3.5" />
+                          </button>
+                        </label>
+                        <Select
+                          value={chosenTemplate(options, templates)}
+                          onChange={(v) => set("titleTemplate", v)}
+                          options={templateOptions(templates)}
+                          aria-label={t("newSession.titleTemplate.label")}
+                        />
+                      </div>
+                      <div />
+                      {writesTitlesOf(options) && canWriteTitles && options.titleTemplate !== USUAL_TITLE && (
+                        <p className="col-span-2 -mt-2 text-xs text-slate-500">
+                          {t(
+                            agent
+                              ? "newSession.titleTemplate.agentNote"
+                              : templated
+                                ? "newSession.titleTemplate.exactNote"
+                                : "newSession.titleTemplate.localNote",
+                          )}
+                        </p>
+                      )}
                     </>
                   )}
                   <Check
@@ -1044,6 +1118,25 @@ function Missing({
       ))}
     </ul>
   );
+}
+
+/** The template the session uses, "" when it chose none or one deleted since. */
+function chosenTemplate(o: SessionOptions, templates: TitleTemplate[]): string {
+  const id = o.titleTemplate ?? "";
+  return id === USUAL_TITLE || templates.some((tpl) => tpl.id === id) ? id : "";
+}
+
+/** The app's own choice first (the first template that is for each card), then no template, then each of them. */
+function templateOptions(templates: TitleTemplate[]): SelectOption<string>[] {
+  return [
+    { value: "", label: t("newSession.titleTemplate.default"), hint: t("newSession.titleTemplate.defaultHint") },
+    {
+      value: USUAL_TITLE,
+      label: t("newSession.titleTemplate.usual"),
+      hint: t("newSession.titleTemplate.usualHint"),
+    },
+    ...templates.map((tpl) => ({ value: tpl.id, label: tpl.name || patternOf(tpl) })),
+  ];
 }
 
 /** What a local session can hold; any other "Identify as" reads as trading cards. */

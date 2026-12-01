@@ -95,6 +95,13 @@ pub fn write_turn(turn: &str, message: &str) -> String {
     turn.replace("{prompt}", message)
 }
 
+impl Profile {
+    /// Whether listing titles can be left to the model (`local::title`): small models make up what buyers pay for.
+    pub fn writes_titles(&self) -> bool {
+        self.whole_card
+    }
+}
+
 pub struct ModelSpec {
     pub id: &'static str,
     pub name: &'static str,

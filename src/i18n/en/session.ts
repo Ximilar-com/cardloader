@@ -249,6 +249,7 @@ export default {
       "Price and crop the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
     identifyPriceCrop:
       "Identify, price and crop the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
+    withTitles: "{prompt} Write each card's listing title too.",
     copy: "Copy the prompt",
   },
   agentCropping: {

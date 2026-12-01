@@ -10,7 +10,7 @@ use serde_json::{json, Map, Value};
 
 use crate::ebay::title;
 pub use crate::model::CardCondition;
-use crate::model::{EbayListing, ItemSummary, TitleField, TitleTemplate};
+use crate::model::{EbayListing, ItemSummary, SlabLabel, TitleField, TitleTemplate};
 use crate::settings::EbaySettings;
 use crate::ximilar::recognition::{SPORTS, TCG_GAMES};
 
@@ -71,11 +71,8 @@ pub enum Kind {
 impl Kind {
     /// By the card's type as identified, else by its game or sport: a slab's label names neither category.
     pub fn of(item: &ItemSummary) -> Option<Kind> {
-        match item.id_type.as_deref() {
-            Some("tcg") => return Some(Kind::Tcg),
-            Some("sport") => return Some(Kind::Sport),
-            Some("comics") => return Some(Kind::Comic),
-            _ => {}
+        if let Some(kind) = item.id_type.as_deref().and_then(Kind::of_type) {
+            return Some(kind);
         }
         let sub = item.card.subcategory.as_str();
         if TCG_GAMES.iter().any(|g| g.eq_ignore_ascii_case(sub)) {
@@ -86,6 +83,16 @@ impl Kind {
             Some(Kind::Comic)
         } else {
             None
+        }
+    }
+
+    /// By the type a card was identified as.
+    pub fn of_type(id_type: &str) -> Option<Kind> {
+        match id_type {
+            "tcg" => Some(Kind::Tcg),
+            "sport" => Some(Kind::Sport),
+            "comics" => Some(Kind::Comic),
+            _ => None,
         }
     }
 
@@ -228,10 +235,12 @@ pub fn kind(item: &ItemSummary) -> Result<Kind, String> {
 }
 
 fn graded(item: &ItemSummary, kind: Kind) -> Result<Option<Graded>, String> {
-    let Some(slab) = item
-        .slab
-        .as_ref()
-        .filter(|s| !s.company.trim().is_empty() || !s.grade.trim().is_empty())
+    read_slab(item.slab.as_ref(), kind)
+}
+
+/// What a slab's label says of the card, or why it can't be listed as graded.
+pub fn read_slab(slab: Option<&SlabLabel>, kind: Kind) -> Result<Option<Graded>, String> {
+    let Some(slab) = slab.filter(|s| !s.company.trim().is_empty() || !s.grade.trim().is_empty())
     else {
         return Ok(None);
     };

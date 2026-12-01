@@ -20,7 +20,7 @@ use serde_json::{json, Value};
 
 use crate::commands::AppState;
 use crate::crop::Quad;
-use crate::ebay::listing::CardCondition;
+use crate::ebay::listing::{read_slab, CardCondition, Kind, MAX_TITLE};
 use crate::ebay::sync::DraftItem;
 use crate::error::{Error, Result};
 use crate::imaging;
@@ -39,7 +39,8 @@ candidates. Every identified card waits for review until it is accepted. Whereve
 until finished) → list_cards with filter to_review → get_card (look at the picture) → accept_cards or \
 select_candidate. To identify the cards yourself instead, create the session with engine \"agent\": Cardloader \
 reads the images and hands you each card's pictures through next_cards_to_identify, and you answer with \
-identify_cards. Both next_cards_to_identify and next_cards_to_price say whether the user lets you search the web \
+identify_cards. When a card asks for it (writeTitle), you write its listing title too (listing_title): the rules come \
+with the cards. Both next_cards_to_identify and next_cards_to_price say whether the user lets you search the web \
 (webSearch): when not, use only the cards' pictures and Cardloader's tools. To price identified cards yourself, create the session with prices \"agent\": next_cards_to_price \
 hands you each identified card, and you answer with price_cards. A session can give you several of these tasks: \
 when a tool's next says cards wait for another one, go on with the tool it names, until each says finished. With prices \"ebay_agent\" Cardloader searches \
@@ -51,6 +52,20 @@ save_crops): next_cards_to_crop hands you each card's pictures, you find the car
 preview_crop shows the cut they give, and you answer with crop_cards. Cards you accept are marked as accepted by AI in the app, with your note; the \
 user sees everything you do live. Tools you may not use are left out: the user allows them in Cardloader → Settings → AI \
 agents.";
+
+/// How an agent writes the listing titles of a session that asks for them, given with the cards.
+const TITLE_RULES: &str = "Write listing_title as the title of the card's eBay listing (Whatnot and Shopify take the \
+same one): at most 80 characters, counted with spaces; a longer one is refused. Buyers find a card by the words of \
+its title, so use the room for what they search for, as far as it is true of this card, in this order. Sports card: year, brand and \
+set, the player's full name, the insert or parallel with its colour (e.g. Silver Prizm, Gold Refractor), Auto, Patch \
+or Relic, RC, the serial number as printed (43/75), # and the card number, the team. Trading card: the full name, the \
+number as printed (125/197), the set, the rarity or finish (e.g. Holo, Reverse Holo, Full Art, 1st Edition), the game, \
+the year, the language if it isn't English. Comic: series, # and issue, publisher, year, variant or key issue. The \
+grader and grade (PSA 10) of a card in a slab come last. Room left: add what else is true and searched for (the sport, the \
+team, Rookie). Too long: leave out the team, then the sport or game, then a brand the set already says, then the \
+year; never the name, the parallel, Auto, the serial, the number or the grade. Each thing once. No filler (L@@K, \
+hot, invest, read), no emoji, no all capitals, no condition of an ungraded card, and nothing you can't see on the card \
+or don't know for sure: a wrong parallel sells the wrong card.";
 
 /// The long edge of card pictures sent to agents: enough to read the name and number, few tokens.
 const PICTURE_LONG_EDGE: u32 = 1024;
@@ -277,6 +292,14 @@ struct CreateSession {
     cropped: Option<bool>,
     /// Grade the cards' condition after identifying them (billed extra); with task grade, grade or centering.
     grading: Option<GradingMode>,
+    /// With engine agent or local (not the small LFM models): whoever identifies the cards also writes each card's listing title, at most 80
+    /// characters (as an agent you send it with identify_cards; the rules come with the cards). Default: off, the
+    /// title is made from the card's fields by the user's templates. With a title_template that template makes
+    /// the title, exactly.
+    write_titles: Option<bool>,
+    /// The user's title template the cards are listed with, by its name (get_settings lists them), or usual for
+    /// Cardloader's own titles. Default: the first template that is for each card.
+    title_template: Option<String>,
     /// Mirror the session to Ximilar Cards Cloud ("store it in Ximilar"). Default: the user's default.
     store_in_cards_cloud: Option<bool>,
     /// A Cards Cloud session id or link to continue: files whose cards it has are skipped.
@@ -428,6 +451,16 @@ struct IdentifyCards {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct AgentSlab {
+    /// The grading company as its label names it, e.g. "PSA", "CGC", "BGS".
+    company: String,
+    /// The grade, e.g. "10", "9.5", "Authentic".
+    grade: String,
+    /// The certification number, if the label shows it.
+    certificate: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct CardIdentity {
     item_id: i64,
     /// The name: the player, character or comic title. Leave out with unidentified.
@@ -446,14 +479,21 @@ struct CardIdentity {
     team: Option<String>,
     /// The copy's serial number as printed, e.g. "43/75".
     serial: Option<String>,
-    /// What a seller would say in a listing title, e.g. "RC Auto". Only what the pictures show.
+    /// What a seller would say in a listing title, e.g. "RC Auto". Only what the pictures show, and not a slab's
+    /// grade (slab).
     features: Option<String>,
+    /// Only for a card in a graded slab: what the slab's label says. The card is then priced and listed as graded.
+    slab: Option<AgentSlab>,
     /// The game or sport, e.g. Pokemon, Football, Soccer.
     game: Option<String>,
     /// tcg, sport or comics. Default: from the game, else the session's.
     card_type: Option<String>,
     /// Default: name, set and number.
     full_name: Option<String>,
+    /// The card's listing title, at most 80 characters: needed when the card says writeTitle (listingTitles has the
+    /// rules), else only when the user asks for titles of your own. Left out, Cardloader makes it from the fields.
+    /// Not used in a session with a title template of its own.
+    listing_title: Option<String>,
     /// How sure you are: high, medium or low.
     certainty: Option<String>,
     /// What you read, in a few words (shown to the user).
@@ -764,7 +804,7 @@ fn specs() -> Vec<Spec> {
         spec::<SessionArg>(Run, "pause_session", "Pause a session", "Pauses a running session; run_session resumes it."),
         spec::<SessionArg>(Run, "stop_session", "Stop a session", "Stops a running session."),
         spec::<NextCards>(Run, "next_cards_to_identify", "Cards to identify", "Cards of sessions with engine agent that wait for you to identify them, each with its front (and back) picture. Waits while the next cards are scanned; says finished when no more can come. Answer with identify_cards."),
-        spec::<IdentifyCards>(Run, "identify_cards", "Identify cards", "Your identification of cards from next_cards_to_identify: name, set, number, year, variant, game. The session then goes on with them (grading, crops, Cards Cloud) and the user reviews them."),
+        spec::<IdentifyCards>(Run, "identify_cards", "Identify cards", "Your identification of cards from next_cards_to_identify: name, set, number, year, variant, game, the slab's label when it is in a graded slab, and the listing title when the card asks for it. The session then goes on with them (grading, crops, Cards Cloud) and the user reviews them."),
         spec::<AddToCardsArgs>(Run, "add_to_cards", "Add prices, grading or crops", "Adds prices (from eBay's listings, or priced by you), grading (a grade, centering or the condition, by Ximilar or the local model) or crops (by Ximilar, the local model, or with corners you find) to a finished session's identified cards, without identifying them again, and runs them. The session keeps the task for cards it gets later."),
         spec::<NextCards>(Run, "next_cards_to_crop", "Cards to crop", "Cards of sessions with crop_engine agent that wait for you to find them in their pictures: each card's front (and back) picture with its size in pixels. Waits while the next cards are scanned; says finished when no more can come. Answer with crop_cards."),
         spec::<PreviewCrop>(Run, "preview_crop", "Preview a crop", "Shows the picture that four corners would cut out of one side of a card, without saving anything: check that the whole card is in it and nothing else, correct the corners, then send them with crop_cards."),
@@ -963,10 +1003,11 @@ impl Handler {
                     .list()
                     .into_iter()
                     .filter(|m| self.state.runner.local.is_ready(&m.id))
-                    .map(|m| json!({"id": m.id, "name": m.name}))
+                    .map(|m| json!({"id": m.id, "name": m.name, "writesTitles": m.writes_titles}))
                     .collect();
                 out(
-                    json!({"defaults": defaults(&s), "agentsMay": allowed(&s.mcp), "localModels": models}),
+                    json!({"defaults": defaults(&s), "agentsMay": allowed(&s.mcp), "localModels": models,
+                           "titleTemplates": s.titles.iter().map(|t| &t.name).collect::<Vec<_>>()}),
                 )
             }
             "create_session" => self.create_session(args(a)?).await,
@@ -1281,6 +1322,7 @@ impl Handler {
             "engine": s.options.engine,
             "gradeEngine": s.options.grade_engine(),
             "prices": s.options.prices(),
+            "writesTitles": s.options.writes_titles(),
             "cropEngine": s.options.crops().then(|| s.options.crop_engine()),
             "cardType": s.id_mode,
             "game": s.options.subcategory,
@@ -1407,7 +1449,7 @@ impl Handler {
         v["sessionId"] = json!(item.summary.session_id);
         v["notes"] = json!(item.summary.notes);
         // What it would be listed as; `customTitle` is set when someone wrote it for this card.
-        let titles = self.state.settings.get().titles;
+        let titles = self.state.runner.titles(&item.summary.session_id);
         v["listingTitle"] = json!(crate::ebay::listing::plan(&item.summary, &titles)
             .ok()
             .map(|p| p.title));
@@ -1571,6 +1613,10 @@ impl Handler {
                     .filter(|site| !site.is_empty())
                     .unwrap_or_else(|| self.state.settings.get().ebay.search_marketplace));
             }
+            if task == AgentTask::Identify && s.options.writes_titles() {
+                card["writeTitle"] = json!(true);
+                card["titleTemplates"] = self.title_templates(&s);
+            }
             let (shown, sizes) = blocks(shown);
             if task == AgentTask::Crop {
                 // The frame the corners are given in: these pictures' own pixels.
@@ -1613,11 +1659,13 @@ impl Handler {
             ),
             (AgentTask::Identify, false) => format!(
                 "read each card from its pictures below only: the user turned web search off in Cardloader, so don't \
-                 search the web or other sources. Then send them with {answer}"
+                 search the web or other sources. A card in a graded slab also gets its label's company, grade and \
+                 certificate number as slab. Then send them with {answer}"
             ),
             (AgentTask::Identify, true) => format!(
                 "read each card's pictures below; when one is unclear you may search the web (the user allows it) to \
-                 confirm its set, number or parallel. Then send them with {answer}"
+                 confirm its set, number or parallel. A card in a graded slab also gets its label's company, grade and \
+                 certificate number as slab. Then send them with {answer}"
             ),
             (AgentTask::Price, false) => format!(
                 "price each card as it is (raw, or the slab's grade) from Cardloader's tools (find_ebay_listings, \
@@ -1635,14 +1683,39 @@ impl Handler {
                  {answer}: front, and back for a card that has a back picture"
             ),
         };
-        let mut content = out(json!({
+        let mut result = json!({
             "cards": cards,
             "waiting": waiting.len(),
             "webSearch": web,
             "next": next,
-        }))?;
+        });
+        if cards.iter().any(|c| c["writeTitle"] == true) {
+            result["next"] = json!(format!(
+                "{next}. A card with writeTitle also needs its listing_title: follow listingTitles"
+            ));
+            result["listingTitles"] = json!({"rules": TITLE_RULES, "maxCharacters": MAX_TITLE});
+            if cards.iter().any(|c| !is_empty(&c["titleTemplates"])) {
+                result["listingTitles"]["templates"] = json!(
+                    "A card's titleTemplates are the user's own patterns; the first that is for the card applies to \
+                     it. Its order comes before the one in the rules, and the user's own words (what isn't in \
+                     {braces}) stay. Add what the rules ask for and it leaves out."
+                );
+            }
+        }
+        let mut content = out(result)?;
         content.extend(pics);
         Ok(content)
+    }
+
+    /// The templates an agent writing a session's listing titles is given: the user's, unless the session uses none.
+    /// (One the session chose makes the titles itself: the agent writes none.)
+    fn title_templates(&self, s: &Session) -> Value {
+        self.state
+            .runner
+            .titles(&s.id)
+            .iter()
+            .map(|t| json!({"for": t.kind, "only": t.only, "pattern": crate::ebay::title::pattern(t)}))
+            .collect()
     }
 
     fn price_cards(&self, a: PriceCards) -> Result<Vec<ContentBlock>> {
@@ -1954,10 +2027,18 @@ impl Handler {
         let mut results = Vec::new();
         for card in a.cards {
             let item_id = card.item_id;
+            let titled = card
+                .listing_title
+                .as_deref()
+                .is_some_and(|t| !t.trim().is_empty());
             let result = self
                 .agent_answer(card)
                 .and_then(|answer| self.state.runner.answer_agent(item_id, answer));
             results.push(match result {
+                Ok(()) if titled && self.template_makes_title(item_id) => json!({
+                    "itemId": item_id, "ok": true,
+                    "note": "listing_title wasn't used: the session's own title template makes it from the fields"
+                }),
                 Ok(()) => json!({"itemId": item_id, "ok": true}),
                 Err(e) => json!({"itemId": item_id, "ok": false, "error": e.to_string()}),
             });
@@ -1967,6 +2048,15 @@ impl Handler {
             "stillWaiting": self.state.runner.agent_waiting(None, AgentTask::Identify).len(),
             "next": self.after(AgentTask::Identify, "next_cards_to_identify"),
         }))
+    }
+
+    /// Whether the card's session chose a title template, which is followed exactly: no title an agent writes is.
+    fn template_makes_title(&self, item_id: i64) -> bool {
+        self.state
+            .db
+            .item_summary(item_id)
+            .and_then(|i| self.state.db.session(&i.session_id))
+            .is_ok_and(|s| s.options.title_chosen())
     }
 
     /// Checks an agent's identification of a card and turns it into what the session stores.
@@ -1992,12 +2082,35 @@ impl Handler {
             Some(g) if !g.is_empty() => game(g).unwrap_or_else(|_| g.to_string()),
             _ => String::new(),
         };
-        let session_kind = self
+        let session = self
             .state
             .db
             .item_summary(c.item_id)
-            .and_then(|i| self.state.db.session(&i.session_id))
-            .map(|s| s.id_mode)?;
+            .and_then(|i| self.state.db.session(&i.session_id))?;
+        // Checked here: an answer handed over ends the card's wait, so a title can't be corrected after it.
+        let title = c
+            .listing_title
+            .unwrap_or_default()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let title = match session.options.title_chosen() {
+            true => String::new(),
+            false => title,
+        };
+        let length = title.chars().count();
+        if length > MAX_TITLE {
+            return Err(Error::msg(format!(
+                "the listing_title is {length} characters long, {} too many: shorten it and send the card again",
+                length - MAX_TITLE
+            )));
+        }
+        if title.is_empty() && session.options.writes_titles() {
+            return Err(Error::msg(
+                "this session wants the card's listing title too: send the card again with listing_title (at most \
+                 80 characters; next_cards_to_identify's listingTitles has the rules)",
+            ));
+        }
         let id_type = match c
             .card_type
             .as_deref()
@@ -2011,12 +2124,27 @@ impl Handler {
             }
             _ if SPORTS.contains(&subcategory.as_str()) => "sport".into(),
             _ if TCG_GAMES.contains(&subcategory.as_str()) => "tcg".into(),
-            _ => match session_kind {
+            _ => match session.id_mode {
                 IdMode::Sport => "sport".into(),
                 IdMode::Comics => "comics".into(),
                 _ => "tcg".into(),
             },
         };
+        let slab = c.slab.map(|s| SlabLabel {
+            company: s.company.trim().to_string(),
+            grade: s.grade.trim().to_string(),
+            certificate: text(s.certificate),
+        });
+        if let Some(slab) = &slab {
+            // A label that can't be read as one would keep the card from being listed at all.
+            let kind = Kind::of_type(&id_type).unwrap_or(Kind::Tcg);
+            if slab.company.is_empty() || !matches!(read_slab(Some(slab), kind), Ok(Some(_))) {
+                return Err(Error::msg(
+                    "slab needs the company on the label and its grade as a number (\"10\", \"9.5\") or \
+                     \"Authentic\": correct it, or leave slab out if the card isn't in one or its label can't be read",
+                ));
+            }
+        }
         let certainty = match c
             .certainty
             .as_deref()
@@ -2048,6 +2176,8 @@ impl Handler {
             card: Box::new(card),
             certainty,
             note,
+            title,
+            slab,
         })
     }
 
@@ -2135,6 +2265,8 @@ impl Handler {
             } else {
                 Prices::Off
             })),
+            write_titles: a.write_titles.unwrap_or(false),
+            title_template: title_template(a.title_template.as_deref(), &settings.titles)?,
             grade_engine: a.grade_engine,
             crop_engine: a.crop_engine,
             ebay_site: a.ebay_site.clone().unwrap_or_default(),
@@ -2188,6 +2320,22 @@ impl Handler {
             },
             ..SessionOptions::default()
         };
+        if a.write_titles == Some(true) {
+            if !options.identifies() || options.engine == Engine::Ximilar {
+                return Err(Error::msg(
+                    "listing titles are written by what identifies the cards: engine agent or local",
+                ));
+            }
+            if options.engine == Engine::Local
+                && !self.state.runner.local.writes_titles(&options.local_model)
+            {
+                return Err(Error::msg(format!(
+                    "the local model {} can't write listing titles: it makes up what it can't read (get_settings \
+                     lists the models)",
+                    options.local_model
+                )));
+            }
+        }
         let name = match a.name.as_deref().map(str::trim) {
             Some(name) if !name.is_empty() => name.to_string(),
             _ => default_name(&path),
@@ -2736,6 +2884,25 @@ fn card_row(i: &ItemSummary) -> Value {
         "location": i.location,
         "error": i.error,
         "ebayRange": i.market_range,
+    })
+}
+
+/// The title template an agent named, as sessions store it.
+fn title_template(name: Option<&str>, titles: &[TitleTemplate]) -> Result<String> {
+    use crate::ebay::title::USUAL;
+    let name = name.unwrap_or_default().trim();
+    if name.is_empty() || name.eq_ignore_ascii_case(USUAL) {
+        return Ok(name.to_ascii_lowercase());
+    }
+    let found = titles
+        .iter()
+        .find(|t| t.id == name || t.name.eq_ignore_ascii_case(name));
+    found.map(|t| t.id.clone()).ok_or_else(|| {
+        let names: Vec<&str> = titles.iter().map(|t| t.name.as_str()).collect();
+        Error::msg(format!(
+            "no title template \"{name}\"; there are: {}",
+            [names.as_slice(), &[USUAL]].concat().join(", ")
+        ))
     })
 }
 

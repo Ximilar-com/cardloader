@@ -160,10 +160,14 @@ waits while the next cards are scanned.
 3. Read each card (from its pictures alone, unless next_cards_to_identify says webSearch is true): the name (the \
 player, character or comic title), the set or product (e.g. \"2023 Panini Prizm\"), \
 the card number as printed (with its letters), the year, the variant or parallel (e.g. \"Silver Prizm\", \
-\"Holo\"), and the game or sport. Sports cards often print the number, year and set only on the back.
+\"Holo\"), and the game or sport; of a card in a graded slab also \
+the label's company, grade and certificate number (slab). Sports cards often print the number, year and set only on the back.
 4. Send them with identify_cards: several cards in one call when you have them, with certainty high, medium or low and a short note of \
 what you read. If you can't tell a card, send it with unidentified and say why: never guess a name.
-5. Repeat from 2 until next_cards_to_identify says finished.
+5. A card with writeTitle also needs its listing_title, the title it is sold under: at most 80 characters, written \
+by the rules that come with the cards (listingTitles). A title that is too long is refused: shorten it and send the \
+card again.
+6. Repeat from 2 until next_cards_to_identify says finished.
 
 A session can have more for you (identified cards waiting for your price, cards to crop): when a tool's next names another tool, go on with it, until every one says finished.
 

@@ -237,6 +237,7 @@ const messages: Messages<typeof en> = {
     priceCrop: "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 가격을 매기고 잘라 줘",
     identifyPriceCrop:
       "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 식별하고 가격을 매기고 잘라 줘",
+    withTitles: "{prompt}. 각 카드의 리스팅 제목도 써 줘",
     copy: "프롬프트 복사",
   },
   agentCropping: {

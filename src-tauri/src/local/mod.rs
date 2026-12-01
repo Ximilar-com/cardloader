@@ -10,6 +10,7 @@ pub mod identify;
 #[cfg(feature = "local-model")]
 mod llama;
 pub mod price;
+pub mod title;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -20,9 +21,10 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
+use crate::ebay::listing::Kind;
 use crate::error::{Error, Result};
 use crate::imaging;
-use crate::model::{GradingMode, IdMode, ItemSummary, MarketListing};
+use crate::model::{CardFields, GradingMode, IdMode, ItemSummary, MarketListing};
 use crate::ximilar::recognition::Recognition;
 use catalog::ModelSpec;
 
@@ -149,6 +151,8 @@ pub struct ModelStatus {
     pub license_url: String,
     /// The license limits commercial use.
     pub commercial_limit: bool,
+    /// A session identified with it can have it write the cards' listing titles.
+    pub writes_titles: bool,
     pub homepage: String,
     pub size: u64,
     pub downloaded: u64,
@@ -297,6 +301,7 @@ impl LocalModels {
             license_name: spec.license_name.into(),
             license_url: spec.license_url.into(),
             commercial_limit: spec.commercial_limit,
+            writes_titles: spec.profile.writes_titles(),
             homepage: spec.homepage.into(),
             size: spec.size(),
             downloaded,
@@ -723,6 +728,57 @@ impl LocalModels {
         .await
         .map_err(|e| Error::msg(e.to_string()))?
     }
+
+    /// Whether model `id` can write listing titles.
+    pub fn writes_titles(&self, id: &str) -> bool {
+        catalog::find(id).is_some_and(|spec| spec.profile.writes_titles())
+    }
+
+    /// Asks model `id` for the listing title of a card it identified (`title`), looking at its front, and its back
+    /// when the session reads both sides.
+    pub async fn write_title(
+        &self,
+        id: &str,
+        front: &Path,
+        back: Option<&Path>,
+        card: &CardFields,
+        kind: Kind,
+    ) -> Result<Value> {
+        let spec =
+            catalog::find(id).ok_or_else(|| Error::msg(format!("unknown local model {id}")))?;
+        let engine = self.engine(id).await?;
+        let edge = spec.profile.card_long_edge;
+        // A comic's back is an advert.
+        let back = back.filter(|_| kind != Kind::Comic);
+        let sides: Vec<PathBuf> = [Some(front), back]
+            .into_iter()
+            .flatten()
+            .map(Path::to_path_buf)
+            .collect();
+        let question = title::prompt(card, kind, sides.len() > 1);
+        let started = Instant::now();
+        let answer = tokio::task::spawn_blocking(move || -> Result<String> {
+            let images = sides
+                .iter()
+                .map(|p| {
+                    let img = imaging::open(p)?;
+                    imaging::jpeg_bytes(&imaging::fit_long_edge(&img, edge), 90)
+                })
+                .collect::<Result<Vec<Vec<u8>>>>()?;
+            let images: Vec<&[u8]> = images.iter().map(Vec::as_slice).collect();
+            engine.generate(
+                &images,
+                &question,
+                Some(&title::grammar(kind)),
+                title::MAX_TOKENS,
+            )
+        })
+        .await
+        .map_err(|e| Error::msg(e.to_string()))??;
+        let mut raw = title::parse(&answer).map_err(Error::Msg)?;
+        raw["seconds"] = json!((started.elapsed().as_secs_f64() * 100.0).round() / 100.0);
+        Ok(raw)
+    }
 }
 
 #[cfg(test)]
@@ -757,6 +813,32 @@ pub mod testing {
         }
         let answer = answer.to_string();
         models.set_loader(Arc::new(move |_, _, _, _| Ok(fake_loaded(&answer, "CPU"))));
+    }
+
+    /// A model that answers the question about a card's listing title apart from the others.
+    struct TitlingVision(String, String);
+
+    impl VisionModel for TitlingVision {
+        fn generate(&self, _: &[&[u8]], prompt: &str, _: Option<&str>, _: u32) -> Result<String> {
+            Ok(match prompt.contains("eBay listing title") {
+                true => self.1.clone(),
+                false => self.0.clone(),
+            })
+        }
+    }
+
+    /// `install_fake`, with another answer to the question about the listing title.
+    pub fn install_titling(models: &LocalModels, answer: &str, title: &str) {
+        install_fake(models, answer);
+        let (answer, title) = (answer.to_string(), title.to_string());
+        models.set_loader(Arc::new(move |_, _, _, _| {
+            Ok(Loaded {
+                engine: Arc::new(TitlingVision(answer.clone(), title.clone())),
+                runs_on: "CPU".into(),
+                gpu_layers: 0,
+                layers: 32,
+            })
+        }));
     }
 
     /// Holds a fake model's answers back until the test opens it: what else goes on while the model is busy?
@@ -1154,6 +1236,81 @@ mod real_model {
             truth.display(),
             seconds / cards.max(1) as f64
         );
+    }
+
+    /// Identifies labelled cards and has the model write their titles (`title`). `CARDLOADER_TRUTH` and
+    /// `CARDLOADER_KIND` as in `real_model_scores_cards`, whose CSV this reads; `CARDLOADER_LIMIT` cards (default 20),
+    /// spread over the file.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn real_model_writes_titles() {
+        let models = std::env::var("CARDLOADER_MODELS").expect("CARDLOADER_MODELS");
+        let truth = PathBuf::from(std::env::var("CARDLOADER_TRUTH").expect("CARDLOADER_TRUTH"));
+        let id_mode = IdMode::parse(&std::env::var("CARDLOADER_KIND").unwrap_or_default());
+        let backs = std::env::var("CARDLOADER_BACKS").is_ok_and(|v| v == "1");
+        let limit: usize = std::env::var("CARDLOADER_LIMIT")
+            .ok()
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(20);
+        let local = LocalModels::new(PathBuf::from(models));
+        let id = test_model();
+        assert!(local.is_ready(&id), "model files missing");
+        let dir = truth.parent().unwrap().to_path_buf();
+        let mut reader = csv::Reader::from_path(&truth).unwrap();
+        let rows: Vec<HashMap<String, String>> = reader
+            .deserialize()
+            .collect::<std::result::Result<_, _>>()
+            .unwrap();
+        let step = (rows.len() / limit.max(1)).max(1);
+        for row in rows.iter().step_by(step).take(limit) {
+            let of = |k: &str| row.get(k).cloned().unwrap_or_default();
+            let front = dir.join(if of("front").is_empty() {
+                of("file")
+            } else {
+                of("front")
+            });
+            let back = Some(of("back"))
+                .filter(|b| backs && !b.is_empty())
+                .map(|b| dir.join(b));
+            let (r, read) = local
+                .identify(&id, &front, back.as_deref(), id_mode)
+                .await
+                .unwrap();
+            let kind = match r.id_type.as_str() {
+                "sport" => Kind::Sport,
+                "comics" => Kind::Comic,
+                _ => Kind::Tcg,
+            };
+            println!(
+                "\n{} | truth: {} {} {} {} {} #{} {}",
+                front.file_name().unwrap().to_string_lossy(),
+                of("year"),
+                of("set"),
+                of("set_name"),
+                of("player") + &of("name"),
+                of("subset"),
+                of("number"),
+                of("serial")
+            );
+            match local
+                .write_title(&id, &front, back.as_deref(), &r.card, kind)
+                .await
+            {
+                Ok(raw) => {
+                    let title = title::written(&raw, &r.card, kind, &[], false);
+                    let automatic = crate::ebay::title::compose(&r.card, kind, None, &[], 80).text;
+                    println!("  automatic: {automatic}");
+                    println!(
+                        "  {:>2} {}\n     {} read in {}",
+                        title.chars().count(),
+                        title,
+                        raw,
+                        read["seconds"]
+                    );
+                }
+                Err(e) => println!("  FAILED {e}"),
+            }
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]

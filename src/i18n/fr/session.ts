@@ -254,6 +254,7 @@ const messages: Messages<typeof en> = {
       "Fixe le prix des cartes de la session Cardloader {name} (id {id}) et recadre-les via MCP, et continue jusqu’à ce qu’aucune carte ne t’attende.",
     identifyPriceCrop:
       "Identifie les cartes de la session Cardloader {name} (id {id}), fixe leur prix et recadre-les via MCP, et continue jusqu’à ce qu’aucune carte ne t’attende.",
+    withTitles: "{prompt} Rédige aussi le titre de l’annonce de chaque carte.",
     copy: "Copier le prompt",
   },
   agentCropping: {

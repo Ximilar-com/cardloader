@@ -1,5 +1,6 @@
 //! Everything the UI can call. Errors reach the UI as strings.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -775,7 +776,7 @@ const TITLE_EXAMPLES: usize = 6;
 
 impl AppState {
     pub fn preview_titles(&self, query: TitleQuery) -> Result<Vec<TitlePreview>> {
-        let titles = match query.templates {
+        let templates = match query.templates {
             Some(drafts) => title::normalized(drafts),
             None => self.settings.get().titles,
         };
@@ -795,11 +796,16 @@ impl AppState {
                 }
             }
         };
+        // Each card's session may have chosen its template.
+        let mut sessions = HashMap::new();
         Ok(cards
             .iter()
-            .map(|card| TitlePreview {
-                item_id: (!made_up).then_some(card.id),
-                ..title::preview(card, query.edit.as_ref(), &titles)
+            .map(|card| {
+                let titles = self.titles_of(card, &templates, &mut sessions);
+                TitlePreview {
+                    item_id: (!made_up).then_some(card.id),
+                    ..title::preview(card, query.edit.as_ref(), titles)
+                }
             })
             .collect())
     }
@@ -810,11 +816,13 @@ impl AppState {
         if edit.text.trim().is_empty() && edit.place != EditPlace::Replace {
             return Err(Error::msg("enter the text to add"));
         }
-        let titles = self.settings.get().titles;
+        let templates = self.settings.get().titles;
+        let mut sessions = HashMap::new();
         let mut edits = Vec::new();
         let mut skipped = 0;
         for card in self.summaries(ids) {
-            match title::apply(edit, &card, &titles) {
+            let titles = self.titles_of(&card, &templates, &mut sessions);
+            match title::apply(edit, &card, titles) {
                 Ok(Some(after)) => edits.push((card.id, after)),
                 Ok(None) => {}
                 Err(_) => skipped += 1,
@@ -823,6 +831,20 @@ impl AppState {
         Ok(EditedItems {
             changed: self.runner.edit_items(edits, by)?,
             skipped,
+        })
+    }
+
+    /// `templates` as the card's session uses them (`title::for_session`), read once per session into `sessions`.
+    fn titles_of<'a>(
+        &self,
+        card: &ItemSummary,
+        templates: &[TitleTemplate],
+        sessions: &'a mut HashMap<String, Vec<TitleTemplate>>,
+    ) -> &'a [TitleTemplate] {
+        sessions.entry(card.session_id.clone()).or_insert_with(|| {
+            let session = self.db.session(&card.session_id);
+            let chosen = session.map(|s| s.options.title_template);
+            title::for_session(templates, &chosen.unwrap_or_default())
         })
     }
 
@@ -1283,7 +1305,7 @@ pub fn ebay_refresh(state: S, session_id: String, force: bool) -> Result<()> {
 
 impl AppState {
     pub fn ebay_preview(&self, session_id: &str) -> Result<Vec<ebay_listing::Preview>> {
-        let titles = self.settings.get().titles;
+        let titles = self.runner.titles(session_id);
         Ok(self
             .db
             .items(session_id)?
@@ -1390,7 +1412,7 @@ impl AppState {
         session_id: &str,
         format: Format,
     ) -> Result<Vec<ebay_listing::Preview>> {
-        let titles = self.settings.get().titles;
+        let titles = self.runner.titles(session_id);
         self.db
             .items(session_id)?
             .iter()

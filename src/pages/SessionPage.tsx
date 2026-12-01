@@ -69,6 +69,7 @@ import {
   eta,
   agentOf,
   cropEngineOf,
+  writesTitlesOf,
   cropsOf,
   gradeEngineOf,
   gradingOf,
@@ -333,7 +334,9 @@ function SessionView({ id }: { id: string }) {
   const agentCrops = savesCrops && cropEngine === "agent";
   // One prompt for everything that is the agent's here: a card goes from one of its tasks to the next.
   const agentTasks = agentTasksOf(session.options);
-  const agentPrompt = agentTasks ? t(`session.agentPrompt.${agentTasks}`, { name: session.name, id: session.id }) : "";
+  const prompt = agentTasks ? t(`session.agentPrompt.${agentTasks}`, { name: session.name, id: session.id }) : "";
+  const agentPrompt =
+    agent && writesTitlesOf(session.options) ? t("session.agentPrompt.withTitles", { prompt }) : prompt;
   // A card waiting only for its crop job shows "Cropping", not "Grading".
   const cropping = savesCrops && gradingOf(session.options) === "off";
 
@@ -803,7 +806,8 @@ function SessionView({ id }: { id: string }) {
 
       {detail && selected && (
         <DetailPanel
-          key={selected}
+          // The card's listing title follows the template the session uses.
+          key={`${selected} ${session.options.titleTemplate ?? ""}`}
           view={viewFromItem(detail)}
           position={at >= 0 ? t("session.position", { n: at + 1, total: shown.length }) : undefined}
           onPrev={step(-1)}

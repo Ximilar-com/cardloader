@@ -39,6 +39,8 @@ const messages: Messages<typeof en> = {
   moveEarlier: "{field} 앞으로",
   moveLater: "{field} 뒤로",
   removePart: "{field} 빼기",
+  notInTitle: "제목에 없는 항목: 클릭하면 다시 넣습니다",
+  putBack: "{field} 다시 넣기",
   moveUp: "위 템플릿보다 먼저 사용",
   moveDown: "아래 템플릿보다 나중에 사용",
   remove: "템플릿 삭제",

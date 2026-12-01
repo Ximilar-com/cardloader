@@ -11,7 +11,9 @@ import {
   sortRows,
   tier,
   type Row,
+  viewFromItem,
 } from "./cardview";
+import type { ItemDetail } from "./api";
 
 describe("candidates", () => {
   it("normalizes alternatives with their distances", () => {
@@ -217,5 +219,28 @@ describe("crops", () => {
     };
     expect(cropLabelOf(backOnly, 0)).toBe("Cropped back");
     expect(cropLabelOf(null, 0)).toBe("Cropped front");
+  });
+});
+
+describe("slab", () => {
+  it("shows the label an agent read, which its answer doesn't have", () => {
+    const item = (slab: ItemDetail["slab"], response: unknown) =>
+      ({
+        frontPath: "/cards/a.jpg",
+        fullName: "Demo Player #1",
+        status: "done",
+        idType: "sport",
+        gradingImages: [],
+        cropImages: [],
+        slab,
+        recognition: { endpoint: "agent", response },
+      }) as unknown as ItemDetail;
+    const slab = { company: "PSA", grade: "10", certificate: "12345678" };
+    expect(viewFromItem(item(slab, { name: "Demo Player" })).slab).toEqual({
+      company: "PSA",
+      grade: "10",
+      certificate_number: "12345678",
+    });
+    expect(viewFromItem(item(null, { name: "Demo Player" })).slab).toBeNull();
   });
 });

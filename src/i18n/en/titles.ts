@@ -37,6 +37,8 @@ export default {
   moveEarlier: "Move {field} earlier",
   moveLater: "Move {field} later",
   removePart: "Remove {field}",
+  notInTitle: "Not in the title: click one to put it back",
+  putBack: "Put {field} back",
   moveUp: "Use before the template above",
   moveDown: "Use after the template below",
   remove: "Remove the template",

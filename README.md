@@ -365,7 +365,9 @@ the same fields, so a template works the same for all of them.
   `{name} {year} {set} {series} Auto {printRun} #{number}` →
   `Fábio Vieira 2025-26 Topps Chrome Bundesliga Green Wave Auto /99 #BA-FV`. The parts are `{year}`, `{brand}`,
   `{set}`, `{name}`, `{series}`, `{features}`, `{serial}` (`70/99`), `{printRun}` (`/99`), `{number}`, `{team}`,
-  `{grade}`, `{game}` and `{setCode}`; everything else is your own words, which stay in every title. A part the
+  `{grade}`, `{game}` and `{setCode}`; everything else is your own words, which stay in every title. A part or word
+  taken out with × turns into a red badge below, next to the parts not used yet: click it to put it back where it
+  was (a part not used yet goes at the end). A part the
   card doesn't have drops out together with the word it is in (`({team})`, `#{number}`), and a lone `-` or `|`
   goes with it. A template is for all cards, sports cards, trading cards or comics, and optionally only for graded
   cards, autographs (Features say *Auto* or *Autograph*), parallels (a serial number, or a sports card whose
@@ -382,6 +384,25 @@ the same fields, so a template works the same for all of them.
 - **A card's own title.** Edit a card and type its **Listing title** to replace the automatic one; **Back to the
   automatic title** returns to the template's. A card with its own title is marked **Custom** and templates no
   longer change it; a new analysis or another candidate picked drops it.
+- **A session's template.** With templates set up, New session's Identify tab (and Session settings) has a **Title
+  template**: *Default* is the first that fits each card, *Usual title* uses none of them, and choosing one uses it
+  for all the session's cards, whatever it says it is for; a card it has nothing to show for gets the default.
+  A chosen template is followed exactly: nothing is added to it, also by an AI agent or a local model.
+  Changing it later changes the automatic titles, not the written ones. A deleted template is the default again.
+- **Titles written by your AI agent or the local model.** Tick **Generate optimized listing titles** in New
+  session's Identify tab (`write_titles` in `create_session`) when an AI agent or a local model identifies the cards,
+  and it writes each card's title too, at most 80 characters, with what buyers search for: the parallel and its
+  colour, an autograph, the serial number, RC, a slab's grade. The title is saved as the card's own, so eBay, Whatnot,
+  Shopify and the CSV export use it, and you can edit it like any other. An agent gets the rules with every card,
+  and your templates, whose order and words it is asked to keep while it adds what they leave out; a title that is
+  too long is sent back to it to shorten. In a session with a template of its own the agent writes no titles: the
+  template makes them from what it read. A local model is asked one more question per card (about twice as long). Its title is used only if it
+  names the card, fits and claims no serial number or grade the model didn't read (a year it didn't read is taken
+  out); otherwise Cardloader makes the
+  title from the card's fields and what the model saw. The local titles need a Qwen3.5 or Gemma 4 model: tried on 30
+  cards, LFM2.5-VL 3B made up serial numbers, rookies and grades. With Qwen3.5, sports titles gain the most (brand, insert,
+  RC, Auto, serial number); trading cards' change little, and few parallels are named by their colour. A title takes
+  over what the identification misread, and can call a card a rookie that isn't one: check them before listing.
 - **Many cards at once.** Tick cards in a session or on the Cards page and click **Edit…**: add a text at the
   start or end of their listing titles, or to their Features, Series, Brand or Team (or put it in place of what is
   there). The dialog shows every card's title before and after with its length. A text added to a title leaves
@@ -462,9 +483,11 @@ Then ask, for example:
 With **Identify with: AI agent (MCP)** (in New session, or `engine: "agent"` when the agent creates the session),
 Cardloader does everything but the identification: it reads the folder, watches it or runs the scanner, pairs
 fronts and backs, and then hands each card to your agent with its pictures (`next_cards_to_identify`). The agent
-reads the name, set, number, year and variant and answers with `identify_cards`, or says it can't tell a card,
+reads the name, set, number, year and variant (and a graded slab's company, grade and certificate number, so the
+card is priced and listed as graded) and answers with `identify_cards`, or says it can't tell a card,
 which then fails with its note. The session then goes on as usual: grading and crops (through Ximilar unless the
-session says otherwise) if it asks for them, Cards Cloud, exports. Each card the agent identified shows **AI agent** as its confidence,
+session says otherwise) if it asks for them, Cards Cloud, exports. With **Generate optimized listing titles** the
+agent writes each card's listing title with its identification (see [Listing titles](#listing-titles)). Each card the agent identified shows **AI agent** as its confidence,
 with the agent's certainty and note, and waits for your review like any other. While cards wait, the session page
 says so; nothing is identified without the agent. The **Identify cards yourself** prompt (`identify_session`)
 walks an agent through it. An agent session needs no Ximilar token unless Ximilar grades or crops for it, or it

@@ -97,6 +97,10 @@ export interface SessionOptions {
   /** The eBay site its cards are priced on (`EBAY_SITES`); empty = Settings' search site. */
   ebaySite?: string;
   localModel: string;
+  /** The AI agent or local model that identifies the cards writes their listing titles too. */
+  writeTitles?: boolean;
+  /** The title template its cards are listed with; empty = the first that is for each card, `USUAL_TITLE` = none. */
+  titleTemplate?: string;
 }
 
 /** Prices, grading or crops added to a finished session's identified cards, and what does it. */
@@ -524,6 +528,9 @@ export type TitleField =
   | "team"
   | "grade";
 
+/** A session's `titleTemplate` when it uses none of them (`title::USUAL`). */
+export const USUAL_TITLE = "usual";
+
 /** The parts of a listing title in the user's order, for the cards it is for. */
 export interface TitleTemplate {
   id: string;
@@ -679,6 +686,8 @@ export interface ModelStatus {
   licenseUrl: string;
   /** The license limits commercial use. */
   commercialLimit: boolean;
+  /** A session identified with it can have it write the cards' listing titles. */
+  writesTitles: boolean;
   homepage: string;
   /** Bytes, both files. */
   size: number;

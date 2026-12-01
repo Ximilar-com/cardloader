@@ -90,6 +90,27 @@ const messages: Messages<typeof en> = {
     label: "Usa fronte e retro per l’identificazione",
     hint: "Abbina fronte e retro di ogni carta e li mostra entrambi al modello: le carte sportive riportano numero, anno e serie sul retro. Attivo di default per le carte sportive. Circa il doppio del tempo per carta.",
   },
+  writeTitles: {
+    label: "Genera titoli ottimizzati per le inserzioni (al massimo 80 caratteri)",
+    agentHint:
+      "Il tuo agente IA scrive anche il titolo dell’inserzione di ogni carta, con ciò che cercano gli acquirenti: la parallela e il suo colore, l’autografo, il numero di serie, RC. Viene salvato con la carta, e lo usano eBay, Whatnot, Shopify e l’esportazione CSV.",
+    localHint:
+      "Il modello guarda ogni carta ancora una volta e scrive il titolo della sua inserzione, con la parallela, l’autografo, il numero di serie o RC se li vede. Viene salvato con la carta, e lo usano eBay, Whatnot, Shopify e l’esportazione CSV. Circa il doppio del tempo per carta.",
+    needsModel:
+      "I piccoli modelli LFM non possono: inventano numeri di serie e voti. Scegli sopra un modello Qwen3.5 o Gemma 4.",
+    templateMakes:
+      "Il modello di titolo scelto sotto forma i titoli esattamente, da ciò che legge il tuo agente. Scegli Predefinito perché li scriva l’agente.",
+  },
+  titleTemplate: {
+    label: "Modello di titolo",
+    default: "Predefinito",
+    defaultHint: "il primo adatto a ogni carta",
+    usual: "Titolo abituale",
+    usualHint: "nessun modello",
+    agentNote: "Il tuo agente mantiene quest’ordine e le tue parole, e aggiunge ciò che manca.",
+    localNote: "Il modello locale scrive i titoli da sé. Il modello di titolo forma quelli che non riesce a scrivere.",
+    exactNote: "Il modello di titolo è seguito esattamente, con i dettagli che il modello locale vede sulla carta.",
+  },
   identifyAs: "Identifica come",
   grading: "Gradazione",
   imagesPerCard: "Immagini per carta",

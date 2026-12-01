@@ -22,7 +22,7 @@ import type {
   TitlePreview,
   TitleTemplate,
 } from "./api";
-import { MAX_TITLE } from "./api";
+import { MAX_TITLE, USUAL_TITLE } from "./api";
 import { matchOf, needsReview, representativePrice, rotationOf, tier } from "./cardview";
 import { EBAY_SITES } from "./ebaySites";
 import { addMoney } from "./format";
@@ -910,6 +910,7 @@ const lfm = {
   licenseName: "LFM Open License v1.0",
   licenseUrl: "https://www.liquid.ai/lfm-license",
   commercialLimit: true,
+  writesTitles: false,
   downloaded: 0,
   state: "missing" as const,
   error: null,
@@ -920,6 +921,7 @@ const qwen = {
   licenseName: "Apache License 2.0",
   licenseUrl: "https://www.apache.org/licenses/LICENSE-2.0",
   commercialLimit: false,
+  writesTitles: true,
 };
 const gemma = { ...qwen, maker: "Google" };
 // The default first, as `local::catalog::MODELS`.
@@ -1187,8 +1189,16 @@ function composeTitle(i: ItemSummary, templates: TitleTemplate[], room = MAX_TIT
   };
 }
 
+/** The templates of the card's session, led by the one it chose (`title::for_session`). */
+function titlesOf(i: ItemSummary, templates: TitleTemplate[] = settings.titles): TitleTemplate[] {
+  const chosen = sessions.find((s) => s.id === i.sessionId)?.options.titleTemplate;
+  if (chosen === USUAL_TITLE) return [];
+  const own = templates.filter((t) => chosen && t.id === chosen);
+  return [...own.map((t) => ({ ...t, kind: "any" as const, only: "any" as const })), ...templates];
+}
+
 function ebayTitle(i: ItemDetail): string {
-  return i.title || composeTitle(i, settings.titles).text;
+  return i.title || composeTitle(i, titlesOf(i)).text;
 }
 
 /** A change to many cards, as `ebay/title.rs` applies it: undefined = nothing changes, a string = why not. */
@@ -1245,7 +1255,7 @@ function previewTitles(query: { itemIds?: number[]; edit?: BulkEdit; templates?:
   const cards = query.itemIds
     ? query.itemIds.flatMap((id) => all.filter((i) => i.id === id))
     : all.filter((i) => i.status === "done" && i.name).slice(0, 6);
-  return cards.map((i) => titlePreview(i, query.edit, query.templates ?? settings.titles));
+  return cards.map((i) => titlePreview(i, query.edit, titlesOf(i, query.templates)));
 }
 
 function editItems(ids: number[], edit: BulkEdit) {
@@ -1253,7 +1263,7 @@ function editItems(ids: number[], edit: BulkEdit) {
   let [changed, skipped] = [0, 0];
   const sessions = new Set<string>();
   for (const item of ids.flatMap((id) => all.filter((i) => i.id === id))) {
-    const edited = bulkEdited(item, edit, settings.titles);
+    const edited = bulkEdited(item, edit, titlesOf(item));
     if (typeof edited === "string") skipped++;
     if (typeof edited !== "object") continue;
     // The series tells the card from another: a correction, as typing it is.
@@ -1275,7 +1285,7 @@ function ebayPreview(i: ItemDetail): EbayPreview {
     thumbPath: i.thumbPath,
     title: ebayTitle(i),
     customTitle: !!i.title,
-    leftOut: i.title ? [] : composeTitle(i, settings.titles).leftOut,
+    leftOut: i.title ? [] : composeTitle(i, titlesOf(i)).leftOut,
     category: { sport: "Sports Trading Card Singles", tcg: "CCG Individual Cards", comics: "Comics & Graphic Novels" }[
       kindOf(i)
     ],

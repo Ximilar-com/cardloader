@@ -39,6 +39,8 @@ const messages: Messages<typeof en> = {
   moveEarlier: "{field} nach vorn",
   moveLater: "{field} nach hinten",
   removePart: "{field} entfernen",
+  notInTitle: "Nicht im Titel: Anklicken fügt es wieder ein",
+  putBack: "{field} wieder einfügen",
   moveUp: "Vor der Vorlage darüber verwenden",
   moveDown: "Nach der Vorlage darunter verwenden",
   remove: "Vorlage entfernen",

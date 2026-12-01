@@ -353,6 +353,40 @@ state from them.
   (`preview_titles`) is every preview: a card's title in the panel, the dialog's before → after, and the Settings
   editor's unsaved templates on the newest cards (`title::samples` when there are none). `demo.ts` composes
   titles roughly the same way for the browser demo; nothing checks the two against each other.
+- **A session's title template** (`options.title_template`: a template's id, `title::USUAL` for none of them, empty =
+  the first that is for each card): `title::for_session` turns the user's list into the session's (the chosen one
+  first and for every card, so one with nothing to say falls through to the rest; an unknown id changes nothing), and
+  everything that titles a card reads it through `Runner::titles(session_id)`, or `AppState::titles_of` for cards
+  of several sessions; never `settings.titles` directly. `titlesOf` in `demo.ts` does the same. The dialog shows the
+  choice only when there are templates. **A chosen template is followed exactly** (`title_chosen` / `titleChosen`):
+  an agent isn't asked for titles (`writes_titles` is false) and one it sends isn't used (`template_makes_title`
+  says so), since the template makes them from the fields; the local model is still asked, for the details, and
+  `written(…, exact)` composes the template from them without adding anything. An agent used to get the template
+  with "add what it leaves out", which filled a short one up to 80 characters. A chosen template deleted since
+  makes default titles, but an agent isn't asked for any until the session's settings are saved again.
+- **A slab an agent read**: `identify_cards` takes `slab` (company, grade, certificate), checked as eBay would read it
+  (`listing::read_slab`; one that can't be read is refused, as it would keep the card from being listed) and stored
+  in the slab columns like Ximilar's, so prices, titles and listings take the card as graded. The raw answer has
+  none: `viewFromItem` shows the card's own.
+- **Titles written by who identifies** (`options.write_titles`; `SessionOptions::writes_titles` / `writesTitlesOf`:
+  agent or local identification only): the title becomes the card's own (`items.title`, `Db::save_title` right
+  after `save_recognition`, which clears it) without touching review, `edited` or `picks`. **Agent**: a card in
+  `next_cards_to_identify` says `writeTitle`, the result's `listingTitles` has the rules (`TITLE_RULES`) and the
+  card its `titleTemplates` (`title_templates`, all of the user's), and `identify_cards` takes `listing_title`, checked in the tool (missing or over `MAX_TITLE`
+  is refused and the card keeps waiting, since an answer handed over ends the wait). A session that doesn't ask
+  still takes one, so a user can ask for titles in the prompt. The copied prompt says so
+  (`session.agentPrompt.withTitles`). **Local** (`local::title`, `LocalModels::write_title`): one more question
+  with the pictures, inside the identification's place in the lane and before the card is saved; what it answered
+  is `recognition.title`, a failure leaves the automatic title. The grammar asks for the details before the
+  title and lets the title run to 120 characters, so one that is too long shows instead of being cut. `written`
+  uses the title only if it has every word of the name, fits, and every serial and slab grade in it was read
+  (`claims_what_was_read`; a year the fields don't have is only taken out, `without_unread_years`), and adds the number, serial and slab it left out; otherwise `compose` makes it from the
+  fields and those details (which are never written to the card's fields). Only `whole_card` models are asked
+  (`Profile::writes_titles`, mirrored to the UI as `ModelStatus.writesTitles`): measured with
+  `real_model_writes_titles`, LFM 3B (30 cards) and 450M (15) made up serials, RC and even "Pure Gem 10". Qwen3.5
+  4B and 9B (read by eye beside the automatic titles, about 25 cards) add brand, insert, RC, Auto and serials to
+  sports titles and little to trading cards', name few parallels by colour, take over what the identification
+  misread (year, set, number), and can still say RC of a card that isn't one.
 - **Price currencies**: `items.price_currency` (migration 013; NULL = USD, every older price) read as
   `ItemSummary.price_currency`. Ximilar's, picks and edits keep/write USD; the eBay price stage writes the range's
   currency, an agent's `price_cards` its `currency`, a CSV its currency column (or €/£ in the price). Totals are by
@@ -566,7 +600,9 @@ the real local model (CI uses a fake `VisionModel`; see the opt-in tests above),
 agent finds a card's corners (nothing measures the crops they give; the fake never runs the corners grammar), the
 `company`, `team` and `serial_number` keys of Ximilar's sports matches (seen in stored answers, in no documentation;
 whether TCG matches have any is unknown), how well a local model tells a card's eBay listings from others (twelve
-made-up listings, see above), eBay's real picture addresses and whether every size of a picture is served (the
+made-up listings, see above), the listing titles agents write (a real Claude wrote three, before the rules gave an order and a chosen template was
+followed exactly; none has sent a `slab`) and
+the ones Gemma 4 writes (only Qwen3.5 and LFM were measured), eBay's real picture addresses and whether every size of a picture is served (the
 fixtures' are made up), whether Claude Desktop takes a result with about 26 pictures, real GPUs (Vulkan/CUDA: CI has
 none, so it builds the backend and runs on the CPU), the llama.cpp libraries in the Windows/Linux bundles, and real MCP clients (Claude Desktop,
 Claude Code; the tests speak JSON-RPC over HTTP and through the bridge, and `npx @modelcontextprotocol/inspector`

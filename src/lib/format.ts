@@ -1,5 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { locale, t } from "../i18n";
+import { USUAL_TITLE } from "./api";
 import type { Engine, GradingMode, IdMode, Money, Prices, SessionOptions, SourceKind, Stage, Task } from "./api";
 
 /** A price in its currency (US dollars unless said: Ximilar's are), written the way the app's language writes
@@ -149,6 +150,19 @@ export function engineOf(o: Pick<SessionOptions, "task" | "engine">): Engine {
 /** Identified by an AI agent over MCP. */
 export function agentOf(o: Pick<SessionOptions, "task" | "engine">): boolean {
   return engineOf(o) === "agent";
+}
+
+/** One of the user's title templates was chosen for the session: it is followed exactly
+ * (`SessionOptions::title_chosen`). */
+export function titleChosen(o: Pick<SessionOptions, "titleTemplate">): boolean {
+  return !!o.titleTemplate && o.titleTemplate !== USUAL_TITLE;
+}
+
+/** Who identifies the cards writes their listing titles too (`SessionOptions::writes_titles`): the local model, or an
+ * AI agent where no chosen template makes them. Never Ximilar. */
+export function writesTitlesOf(o: Pick<SessionOptions, "task" | "engine" | "writeTitles" | "titleTemplate">): boolean {
+  if (!o.writeTitles || o.task !== "identify") return false;
+  return o.engine === "agent" ? !titleChosen(o) : o.engine === "local";
 }
 
 /** What grades the cards (`SessionOptions::grade_engine`): an agent never does, Ximilar grades for it. */

@@ -90,6 +90,27 @@ const messages: Messages<typeof en> = {
     label: "Vorder- und Rückseite zur Identifizierung verwenden",
     hint: "Paart Vorder- und Rückseite jeder Karte und zeigt dem Modell beide: Sportkarten tragen Kartennummer, Jahr und Set auf der Rückseite. Bei Sportkarten standardmäßig an. Etwa doppelt so lange pro Karte.",
   },
+  writeTitles: {
+    label: "Optimierte Angebotstitel erzeugen (höchstens 80 Zeichen)",
+    agentHint:
+      "Dein KI-Agent schreibt auch den Angebotstitel jeder Karte, mit dem, wonach Käufer suchen: Parallele und ihre Farbe, Autogramm, Seriennummer, RC. Er wird bei der Karte gespeichert, und eBay, Whatnot, Shopify und der CSV-Export verwenden ihn.",
+    localHint:
+      "Das Modell sieht sich jede Karte noch einmal an und schreibt ihren Angebotstitel, mit Parallele, Autogramm, Seriennummer oder RC, wenn es sie sieht. Er wird bei der Karte gespeichert, und eBay, Whatnot, Shopify und der CSV-Export verwenden ihn. Etwa doppelt so lange pro Karte.",
+    needsModel:
+      "Die kleinen LFM-Modelle können das nicht: Sie erfinden Seriennummern und Noten. Wähle oben ein Qwen3.5- oder Gemma-4-Modell.",
+    templateMakes:
+      "Die unten gewählte Titelvorlage bildet die Titel genau so, aus dem, was dein Agent liest. Wähle Standard, damit der Agent sie schreibt.",
+  },
+  titleTemplate: {
+    label: "Titelvorlage",
+    default: "Standard",
+    defaultHint: "die erste, die zur Karte passt",
+    usual: "Üblicher Titel",
+    usualHint: "ohne Vorlage",
+    agentNote: "Dein Agent behält diese Reihenfolge und deine eigenen Wörter bei und ergänzt, was fehlt.",
+    localNote: "Das Modell schreibt die Titel selbst. Die Vorlage bildet die, die es nicht schreiben kann.",
+    exactNote: "Die Vorlage wird genau befolgt, mit den Details, die das Modell auf der Karte sieht.",
+  },
   identifyAs: "Erkennen als",
   grading: "Grading",
   imagesPerCard: "Bilder pro Karte",

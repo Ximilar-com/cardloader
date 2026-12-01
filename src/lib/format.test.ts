@@ -25,6 +25,7 @@ import {
   usesApi,
   withGradeMode,
   withTasks,
+  writesTitlesOf,
   type TaskChoice,
 } from "./format";
 import cases from "./session-options.cases.json";
@@ -132,6 +133,7 @@ describe("format", () => {
       expect(cropEngineOf(o), what).toBe(c.cropEngine as Engine);
       expect(pricesOf(o), what).toBe(c.prices as Prices);
       expect(stagesOf(o), what).toEqual(c.stages as Stage[]);
+      expect(writesTitlesOf(o), what).toBe(c.writesTitles);
     }
   });
 
