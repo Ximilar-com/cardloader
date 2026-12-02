@@ -141,6 +141,12 @@ const messages: Messages<typeof en> = {
     running: "Actif sur {url}",
     runningUsed: "Actif sur {url} · dernière utilisation {time}",
     saveToStart: "Enregistrez pour le démarrer.",
+    instructions: {
+      label: "Vos instructions",
+      hint: "Données à votre agent avec chaque carte qu’il identifie, estime ou recadre, dans toutes les sessions. Une session peut ajouter les siennes.",
+      placeholder:
+        "p. ex. Ne nomme un parallèle que si la finition ou le numéro de série de la carte le montre, comme la checklist du set le nomme (Green Wave, Blue Refractor), pas d’après une couleur du design.",
+    },
     newTokenToast: "Nouveau jeton : les apps connectées en HTTP en ont besoin",
     connect: {
       title: "Connecter une app",

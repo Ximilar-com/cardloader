@@ -236,6 +236,11 @@ const messages: Messages<typeof en> = {
   needsAgents: "에이전트가 카드를 식별할 수 있도록 설정에서 AI 에이전트를 ‘실행 및 검토’와 함께 켜세요.",
   agentNote:
     "AI 에이전트가 이미지로 카드를 하나씩 읽습니다. Claude 등에서 ‘Cardloader의 이 세션 카드를 식별해 줘’라고 요청하세요.",
+  agentInstructions: {
+    label: "AI 에이전트 지시사항",
+    hint: "이 세션의 카드와 함께, 설정 › AI 에이전트의 지시사항 다음에 전달됩니다.",
+    placeholder: "예: 2024 Topps Chrome: Wave, Lava, Shimmer 리프랙터를 배경으로 구별하세요.",
+  },
   agentHint: "MCP로 연결한 Claude 등의 에이전트",
   whatToDo: "할 일",
   tasks: { identify: "식별", prices: "가격", grade: "그레이딩", crop: "자르기" },

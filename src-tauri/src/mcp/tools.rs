@@ -300,6 +300,9 @@ struct CreateSession {
     /// The user's title template the cards are listed with, by its name (get_settings lists them), or usual for
     /// Cardloader's own titles. Default: the first template that is for each card.
     title_template: Option<String>,
+    /// What the user wants from the agent that identifies, prices or crops this session's cards, in their words
+    /// (e.g. how to tell the set's parallels apart). It comes with every batch of the session's cards.
+    agent_instructions: Option<String>,
     /// Mirror the session to Ximilar Cards Cloud ("store it in Ximilar"). Default: the user's default.
     store_in_cards_cloud: Option<bool>,
     /// A Cards Cloud session id or link to continue: files whose cards it has are skipped.
@@ -1702,6 +1705,44 @@ impl Handler {
                 );
             }
         }
+        // What the user wrote for agents (Settings → AI agents, and the session's own), with every batch: a client
+        // keeps one conversation for many sessions, and an agent reads what comes with the cards.
+        let everywhere = self
+            .state
+            .settings
+            .get()
+            .mcp
+            .instructions
+            .trim()
+            .to_string();
+        let mut sessions = serde_json::Map::new();
+        for (session_id, _) in &items {
+            let own = self
+                .state
+                .db
+                .session(session_id)?
+                .options
+                .agent_instructions;
+            if !own.trim().is_empty() {
+                sessions.insert(session_id.to_string(), json!(own.trim()));
+            }
+        }
+        if !everywhere.is_empty() || !sessions.is_empty() {
+            let mut instructions = json!({});
+            if !everywhere.is_empty() {
+                instructions["everySession"] = json!(everywhere);
+            }
+            if !sessions.is_empty() {
+                instructions["sessions"] = Value::Object(sessions);
+            }
+            result["userInstructions"] = instructions;
+            result["next"] = json!(format!(
+                "{}. The user wrote userInstructions for you (everySession, and sessions by the cards' sessionId): \
+                 follow them in how you read, price, crop and title these cards, before Cardloader's own guidance \
+                 where the two differ; the answers still go to the same tools",
+                result["next"].as_str().unwrap_or_default()
+            ));
+        }
         let mut content = out(result)?;
         content.extend(pics);
         Ok(content)
@@ -2267,6 +2308,12 @@ impl Handler {
             })),
             write_titles: a.write_titles.unwrap_or(false),
             title_template: title_template(a.title_template.as_deref(), &settings.titles)?,
+            agent_instructions: a
+                .agent_instructions
+                .as_deref()
+                .unwrap_or_default()
+                .trim()
+                .to_string(),
             grade_engine: a.grade_engine,
             crop_engine: a.crop_engine,
             ebay_site: a.ebay_site.clone().unwrap_or_default(),

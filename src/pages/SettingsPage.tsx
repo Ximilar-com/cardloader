@@ -811,6 +811,21 @@ function AgentsTab({
             </div>
           ))}
         </div>
+        <div>
+          <label className="label" htmlFor="agent-instructions">
+            {t("settings.agents.instructions.label")}
+          </label>
+          <textarea
+            id="agent-instructions"
+            className="input min-h-20 py-1.5"
+            value={draft.instructions ?? ""}
+            maxLength={4000}
+            disabled={!draft.enabled}
+            placeholder={t("settings.agents.instructions.placeholder")}
+            onChange={(e) => set({ instructions: e.target.value })}
+          />
+          <p className="mt-1 text-xs text-slate-500">{t("settings.agents.instructions.hint")}</p>
+        </div>
         <div className="flex items-end gap-3">
           <div>
             <div className="label">{t("settings.agents.port")}</div>

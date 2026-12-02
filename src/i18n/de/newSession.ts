@@ -249,6 +249,11 @@ const messages: Messages<typeof en> = {
     "Schalte in den Einstellungen KI-Agenten mit „Starten und prüfen“ ein, damit dein Agent die Karten erkennen kann.",
   agentNote:
     "Dein KI-Agent liest jede Karte anhand ihrer Bilder: Bitte ihn, z. B. in Claude, die Karten dieser Sitzung in Cardloader zu erkennen.",
+  agentInstructions: {
+    label: "Anweisungen für den KI-Agenten",
+    hint: "Bekommt dein Agent mit den Karten dieser Sitzung, nach denen aus Einstellungen › KI-Agenten.",
+    placeholder: "z. B. 2024 Topps Chrome: Wave-, Lava- und Shimmer-Refractors am Hintergrund unterscheiden.",
+  },
   agentHint: "Claude oder ein anderer per MCP verbundener Agent",
   whatToDo: "Was tun",
   tasks: { identify: "Erkennen", prices: "Preise", grade: "Graden", crop: "Zuschneiden" },

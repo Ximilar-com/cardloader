@@ -238,6 +238,11 @@ export default {
   needsAgents: "Turn on AI agents, with “Run and review”, in Settings so your agent can identify the cards.",
   agentNote:
     "Your AI agent reads each card from its pictures: ask it, e.g. in Claude, to identify the cards of this session in Cardloader.",
+  agentInstructions: {
+    label: "Instructions for the AI agent",
+    hint: "Given to your agent with this session’s cards, after those in Settings › AI agents.",
+    placeholder: "e.g. 2024 Topps Chrome: tell Wave, Lava and Shimmer refractors apart by their background.",
+  },
   agentHint: "Claude or another agent connected over MCP",
   whatToDo: "What to do",
   tasks: {

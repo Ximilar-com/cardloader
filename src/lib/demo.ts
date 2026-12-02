@@ -140,6 +140,7 @@ const settings: SettingsView = {
     allowMarket: false,
     allowSettings: false,
     allowWeb: false,
+    instructions: "",
   },
   tokenSet: true,
   tokenStorage: "keychain",

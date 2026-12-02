@@ -263,7 +263,9 @@ state from them.
   what agents may do (`allow_run`, `allow_delete`, `allow_market`, `allow_settings`; reading always; `allow_web`,
   off by default, is no tool group but what `next_cards_to_identify` / `next_cards_to_price` tell the agent with every
   batch, `webSearch` and its `next`: pictures and Cardloader's tools only, or the web too; nothing can enforce it) is read on each
-  call, and tools of a disabled group are left out of `tools/list` and refused. Requests need `Authorization: Bearer`
+  call; so are the user's own instructions for agents, `mcp.instructions` for every session and a session's
+  `options.agent_instructions`, which every `next_cards_to_*` batch carries as `userInstructions` (`everySession`,
+  `sessions` by id) with a `next` that puts them before Cardloader's guidance, and tools of a disabled group are left out of `tools/list` and refused. Requests need `Authorization: Bearer`
   with `Secret::McpToken`; hosts are loopback, browser origins only localhost. It answers stateless JSON (no MCP
   sessions). `cardloader mcp` (checked in `main.rs` before Tauri starts) reads `<config>/mcp.json` (port, pid) and
   the token, relays stdin lines concurrently, and opens the app only from a macOS bundle (`open`), since starting a

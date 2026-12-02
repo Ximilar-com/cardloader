@@ -1081,6 +1081,23 @@ export default function NewSessionDialog({
             </div>
           </div>
         )}
+        {/* One text for every task an agent does in the session; it comes with the cards, after Settings' own. */}
+        {options && (agent || agentPrices || agentCrops) && (
+          <div>
+            <label className="label" htmlFor="session-agent-instructions">
+              {t("newSession.agentInstructions.label")}
+            </label>
+            <textarea
+              id="session-agent-instructions"
+              className="input min-h-16 py-1.5"
+              value={options.agentInstructions ?? ""}
+              maxLength={4000}
+              placeholder={t("newSession.agentInstructions.placeholder")}
+              onChange={(e) => set("agentInstructions", e.target.value)}
+            />
+            <p className="mt-1 text-xs text-slate-500">{t("newSession.agentInstructions.hint")}</p>
+          </div>
+        )}
         <ErrorNote>{error}</ErrorNote>
       </div>
     </Modal>

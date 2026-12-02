@@ -139,6 +139,12 @@ export default {
     running: "Running at {url}",
     runningUsed: "Running at {url} · last used {time}",
     saveToStart: "Save to start it.",
+    instructions: {
+      label: "Your instructions",
+      hint: "Given to your agent with every card it identifies, prices or crops, in every session. A session can add its own.",
+      placeholder:
+        "e.g. Name a parallel only when the card’s finish or serial number shows it, as the set’s checklist names it (Green Wave, Blue Refractor), not by a colour of the design.",
+    },
     newTokenToast: "New token: apps connected over HTTP need it",
     connect: {
       title: "Connect an app",

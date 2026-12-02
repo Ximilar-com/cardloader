@@ -1116,7 +1116,8 @@ async fn agent_prices_a_session() {
     let created = agent
         .ok(
             "create_session",
-            json!({"path": cards.to_string_lossy(), "engine": "ximilar", "card_type": "tcg", "prices": "agent"}),
+            json!({"path": cards.to_string_lossy(), "engine": "ximilar", "card_type": "tcg", "prices": "agent",
+                   "agent_instructions": "  Only near mint copies count.  "}),
         )
         .await;
     assert_eq!(created["prices"], "agent");
@@ -1134,6 +1135,13 @@ async fn agent_prices_a_session() {
     };
     let batch = said(&result);
     assert_eq!(batch["webSearch"], false);
+    // The session's own instructions come with its cards, and Settings' with every session's.
+    assert_eq!(
+        batch["userInstructions"],
+        json!({"sessions": {session.clone(): "Only near mint copies count."}}),
+        "{batch}"
+    );
+    assert!(batch["next"].as_str().unwrap().contains("userInstructions"));
     assert!(
         batch["next"]
             .as_str()
@@ -1143,10 +1151,12 @@ async fn agent_prices_a_session() {
     );
     let mut settings = state.settings.get();
     settings.mcp.allow_web = true;
+    settings.mcp.instructions = "Prices in USD.\n".into();
     state.settings.update(settings).unwrap();
     let (_, result) = cards_from(&agent, "next_cards_to_price", &session, 2).await;
     let batch = said(&result);
     assert_eq!(batch["webSearch"], true);
+    assert_eq!(batch["userInstructions"]["everySession"], "Prices in USD.");
     assert!(
         batch["next"]
             .as_str()

@@ -101,6 +101,8 @@ export interface SessionOptions {
   writeTitles?: boolean;
   /** The title template its cards are listed with; empty = the first that is for each card, `USUAL_TITLE` = none. */
   titleTemplate?: string;
+  /** The user's instructions for the AI agent that identifies, prices or crops the cards, after Settings' own. */
+  agentInstructions?: string;
 }
 
 /** Prices, grading or crops added to a finished session's identified cards, and what does it. */
@@ -415,6 +417,8 @@ export interface McpSettings {
   /** Search the web while identifying or pricing cards; off, an agent reads cards from their pictures alone (it is
    * told so with every card). */
   allowWeb: boolean;
+  /** The user's own instructions for agents, given with every batch of cards in every session. */
+  instructions?: string;
 }
 
 /** Claude Desktop on this computer, and whether its configuration starts Cardloader. */

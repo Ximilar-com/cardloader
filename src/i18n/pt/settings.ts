@@ -141,6 +141,12 @@ const messages: Messages<typeof en> = {
     running: "Rodando em {url}",
     runningUsed: "Rodando em {url} · último uso {time}",
     saveToStart: "Salve para iniciar.",
+    instructions: {
+      label: "Suas instruções",
+      hint: "Dadas ao seu agente com cada carta que ele identifica, precifica ou recorta, em todas as sessões. Uma sessão pode acrescentar as suas.",
+      placeholder:
+        "ex.: Nomeie um paralelo só quando o acabamento ou o número de série da carta o mostrar, como o checklist da coleção o chama (Green Wave, Blue Refractor), não por uma cor do design.",
+    },
     newTokenToast: "Novo token: apps conectados via HTTP precisam dele",
     connect: {
       title: "Conectar um app",

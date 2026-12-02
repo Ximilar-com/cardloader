@@ -247,6 +247,11 @@ const messages: Messages<typeof en> = {
     "Attiva gli agenti IA, con “Avviare e rivedere”, nelle Impostazioni perché il tuo agente possa identificare le carte.",
   agentNote:
     "Il tuo agente IA legge ogni carta dalle sue immagini: chiedigli, ad es. in Claude, di identificare le carte di questa sessione in Cardloader.",
+  agentInstructions: {
+    label: "Istruzioni per l’agente IA",
+    hint: "Date al tuo agente con le carte di questa sessione, dopo quelle di Impostazioni › Agenti IA.",
+    placeholder: "es. 2024 Topps Chrome: distingui i refractor Wave, Lava e Shimmer dallo sfondo.",
+  },
   agentHint: "Claude o un altro agente collegato tramite MCP",
   whatToDo: "Cosa fare",
   tasks: { identify: "Identifica", prices: "Prezzi", grade: "Gradazione", crop: "Ritaglio" },

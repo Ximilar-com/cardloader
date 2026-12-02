@@ -140,6 +140,12 @@ const messages: Messages<typeof en> = {
     running: "{url}에서 실행 중",
     runningUsed: "{url}에서 실행 중 · 마지막 사용 {time}",
     saveToStart: "저장하면 시작됩니다.",
+    instructions: {
+      label: "내 지시사항",
+      hint: "모든 세션에서 에이전트가 식별, 가격 책정 또는 자르기를 하는 카드마다 함께 전달됩니다. 세션마다 지시사항을 더할 수 있습니다.",
+      placeholder:
+        "예: 패럴렐은 카드의 마감이나 시리얼 번호로 보일 때만, 세트 체크리스트의 이름으로 쓰세요(Green Wave, Blue Refractor). 디자인의 색으로 정하지 마세요.",
+    },
     newTokenToast: "새 토큰: HTTP로 연결된 앱에 입력해야 합니다",
     connect: {
       title: "앱 연결",

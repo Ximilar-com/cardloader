@@ -140,6 +140,12 @@ const messages: Messages<typeof en> = {
     running: "En marcha en {url}",
     runningUsed: "En marcha en {url} · último uso {time}",
     saveToStart: "Guarda para iniciarlo.",
+    instructions: {
+      label: "Tus instrucciones",
+      hint: "Se dan a tu agente con cada carta que identifica, valora o recorta, en todas las sesiones. Una sesión puede añadir las suyas.",
+      placeholder:
+        "p. ej. Nombra un paralelo solo cuando el acabado o el número de serie de la carta lo muestren, como lo llama el checklist de la colección (Green Wave, Blue Refractor), no por un color del diseño.",
+    },
     newTokenToast: "Token nuevo: las apps conectadas por HTTP lo necesitan",
     connect: {
       title: "Conectar una app",

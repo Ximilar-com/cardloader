@@ -173,6 +173,9 @@ pub struct McpSettings {
     /// agent reads a card from its pictures alone. Cardloader can't stop an agent's own tools: it tells the agent
     /// with every card it hands over (`next_cards_to_identify`, `next_cards_to_price`).
     pub allow_web: bool,
+    /// The user's own instructions for agents, given with every batch of cards an agent identifies, prices or
+    /// crops, in every session (a session can add its own: `SessionOptions::agent_instructions`).
+    pub instructions: String,
 }
 
 pub const DEFAULT_MCP_PORT: u16 = 47821;
@@ -187,6 +190,7 @@ impl Default for McpSettings {
             allow_market: false,
             allow_settings: false,
             allow_web: false,
+            instructions: String::new(),
         }
     }
 }

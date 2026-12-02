@@ -141,6 +141,12 @@ const messages: Messages<typeof en> = {
     running: "Läuft unter {url}",
     runningUsed: "Läuft unter {url} · zuletzt genutzt {time}",
     saveToStart: "Speichern, um ihn zu starten.",
+    instructions: {
+      label: "Deine Anweisungen",
+      hint: "Bekommt dein Agent mit jeder Karte, die er identifiziert, bepreist oder zuschneidet, in jeder Sitzung. Eine Sitzung kann eigene hinzufügen.",
+      placeholder:
+        "z. B. Nenne eine Parallele nur, wenn das Finish oder die Seriennummer der Karte sie zeigt, so wie die Checkliste des Sets sie nennt (Green Wave, Blue Refractor), nicht nach einer Farbe des Designs.",
+    },
     newTokenToast: "Neuer Token: Per HTTP verbundene Apps brauchen ihn",
     connect: {
       title: "App verbinden",

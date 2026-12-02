@@ -240,6 +240,11 @@ const messages: Messages<typeof en> = {
     "エージェントがカードを識別できるよう、「設定」でAIエージェントを「実行と確認」付きでオンにしてください。",
   agentNote:
     "AIエージェントが各カードを画像から読み取ります。Claudeなどで「Cardloaderのこのセッションのカードを識別して」と頼んでください。",
+  agentInstructions: {
+    label: "AIエージェントへの指示",
+    hint: "このセッションのカードと一緒に、設定 › AIエージェントの指示の後に渡されます。",
+    placeholder: "例：2024 Topps Chrome：Wave、Lava、Shimmerのリフラクターを背景で見分ける。",
+  },
   agentHint: "MCPで接続したClaudeなどのエージェント",
   whatToDo: "やること",
   tasks: { identify: "識別", prices: "価格", grade: "グレーディング", crop: "切り抜き" },

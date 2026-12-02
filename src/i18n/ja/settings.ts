@@ -141,6 +141,12 @@ const messages: Messages<typeof en> = {
     running: "{url}で実行中",
     runningUsed: "{url}で実行中 · 最終使用 {time}",
     saveToStart: "保存すると開始します。",
+    instructions: {
+      label: "あなたの指示",
+      hint: "すべてのセッションで、エージェントが識別・価格付け・切り抜きをするカードごとに渡されます。セッションごとに指示を追加することもできます。",
+      placeholder:
+        "例：パラレルは、カードの仕上げやシリアル番号から分かる場合だけ、セットのチェックリストの名前で書く（Green Wave、Blue Refractor）。デザインの色で判断しない。",
+    },
     newTokenToast: "新しいトークン：HTTPで接続しているアプリにはこのトークンが必要です",
     connect: {
       title: "アプリを接続",

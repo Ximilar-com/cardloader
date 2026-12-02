@@ -283,6 +283,9 @@ pub struct SessionOptions {
     /// The title template (`TitleTemplate::id`) its cards are listed with; empty = the first that is for each card,
     /// `title::USUAL` = none of them (`title::for_session`).
     pub title_template: String,
+    /// The user's instructions for the AI agent that identifies, prices or crops this session's cards, given with
+    /// them after Settings' own (`McpSettings::instructions`).
+    pub agent_instructions: String,
 }
 
 impl Default for SessionOptions {
@@ -317,6 +320,7 @@ impl Default for SessionOptions {
             local_model: crate::local::catalog::DEFAULT_MODEL.into(),
             write_titles: false,
             title_template: String::new(),
+            agent_instructions: String::new(),
         }
     }
 }
