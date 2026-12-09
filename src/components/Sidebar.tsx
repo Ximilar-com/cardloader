@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { Download, LayoutDashboard, Layers, Settings, WalletCards } from "lucide-react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { openLink } from "../lib/open";
+import { openLink, ximilarWebsite } from "../lib/open";
 import ximilarLogo from "../assets/ximilar.svg";
 import { useT, type Key } from "../i18n";
 import { useUpdate } from "../lib/update";
@@ -68,10 +68,10 @@ export default function Sidebar() {
         </button>
       )}
       <a
-        href="https://www.ximilar.com"
+        href={ximilarWebsite("sidebar")}
         onClick={(e) => {
           e.preventDefault();
-          void openLink("https://www.ximilar.com");
+          void openLink(ximilarWebsite("sidebar"));
         }}
         className="mt-3 px-2 opacity-70 transition-opacity hover:opacity-100"
         title={t("sidebar.poweredBy")}

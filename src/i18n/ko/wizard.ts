@@ -59,7 +59,8 @@ const messages: Messages<typeof en> = {
     token: "API 토큰",
     tokenSaved: "이미 저장됨. 유지하려면 비워 두세요",
     tokenPaste: "토큰을 붙여 넣으세요",
-    tokenHelp: "<link>Ximilar App</link>의 프로필에서 찾을 수 있습니다. 나중에 설정에서 추가해도 됩니다.",
+    tokenHelp:
+      "<link>Ximilar App</link>의 프로필에서 찾을 수 있습니다. 나중에 설정에서 추가해도 됩니다. 아직 계정이 없나요? <signup>가입하기</signup> – Collectibles Recognition에는 Business 플랜 또는 체험판이 필요합니다.",
     pricesNeedApi:
       "Ximilar 가격은 Ximilar 식별에만 함께 제공됩니다. 로컬 모델에서는 eBay 매물에서 가격을 가져오세요(설정에서 eBay 키 등록).",
     cropsNeedApi:

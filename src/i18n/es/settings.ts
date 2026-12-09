@@ -29,7 +29,7 @@ const messages: Messages<typeof en> = {
   },
   ximilar: {
     title: "API de Ximilar",
-    text: "Cardloader llama a las API Collectibles Recognition y Card Grading de Ximilar con tu token. Lo encontrarás en la <link>Ximilar App</link>, en tu perfil.",
+    text: "Cardloader llama a las API Collectibles Recognition y Card Grading de Ximilar con tu token. Lo encontrarás en la <link>Ximilar App</link>, en tu perfil. ¿Aún no tienes cuenta? <signup>Regístrate</signup>: Collectibles Recognition requiere el plan Business o una prueba.",
     token: "Token de API",
     tokenPlaceholder: "Pega tu token de API",
     saveToken: "Guardar token",

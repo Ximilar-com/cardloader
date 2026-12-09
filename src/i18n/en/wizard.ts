@@ -73,7 +73,8 @@ export default {
     token: "API token",
     tokenSaved: "Saved already, leave empty to keep it",
     tokenPaste: "Paste your token",
-    tokenHelp: "Find it in the <link>Ximilar App</link> under your profile. You can add it later in Settings.",
+    tokenHelp:
+      "Find it in the <link>Ximilar App</link> under your profile. You can add it later in Settings. No account yet? <signup>Sign up</signup> – collectibles recognition needs the Business plan or a trial.",
     pricesNeedApi:
       "Ximilar’s prices come only with its identification: with the local model, take prices from eBay’s listings (your eBay keys in Settings).",
     cropsNeedApi:

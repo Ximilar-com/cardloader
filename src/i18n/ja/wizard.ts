@@ -59,7 +59,8 @@ const messages: Messages<typeof en> = {
     token: "APIトークン",
     tokenSaved: "保存済みです。そのままにするには空欄のままにしてください",
     tokenPaste: "トークンを貼り付け",
-    tokenHelp: "<link>Ximilar App</link>のプロフィールで確認できます。あとから設定で追加することもできます。",
+    tokenHelp:
+      "<link>Ximilar App</link>のプロフィールで確認できます。あとから設定で追加することもできます。アカウントをお持ちでない場合は<signup>こちらから登録</signup>してください。Collectibles RecognitionにはBusinessプランまたはトライアルが必要です。",
     pricesNeedApi:
       "Ximilarの価格はXimilarの識別にだけ付きます。ローカルモデルでは、eBayの出品から価格を取得してください（「設定」でeBayのキーを登録）。",
     roughGrades:

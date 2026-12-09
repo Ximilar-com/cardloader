@@ -29,7 +29,7 @@ const messages: Messages<typeof en> = {
   },
   ximilar: {
     title: "Ximilar API",
-    text: "Cardloader는 사용자의 토큰으로 Ximilar Collectibles Recognition 및 Card Grading API를 호출합니다. 토큰은 <link>Ximilar App</link>의 프로필에서 찾을 수 있습니다.",
+    text: "Cardloader는 사용자의 토큰으로 Ximilar Collectibles Recognition 및 Card Grading API를 호출합니다. 토큰은 <link>Ximilar App</link>의 프로필에서 찾을 수 있습니다. 아직 계정이 없나요? <signup>가입하기</signup> – Collectibles Recognition에는 Business 플랜 또는 체험판이 필요합니다.",
     token: "API 토큰",
     tokenPlaceholder: "API 토큰을 붙여 넣으세요",
     saveToken: "토큰 저장",
