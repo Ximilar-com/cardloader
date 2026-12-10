@@ -381,14 +381,14 @@ function SessionView({ id }: { id: string }) {
                 <StatusChip status={status} />
                 {ximilarIds && (
                   <span
-                    className="rounded-full bg-yellow-100 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-yellow-800 uppercase dark:bg-yellow-950 dark:text-yellow-300"
+                    className="rounded-full bg-yellow-100 px-2 py-0.5 text-2xs font-semibold tracking-wide text-yellow-800 uppercase dark:bg-yellow-950 dark:text-yellow-300"
                     title={idModeLabels()[session.idMode]}
                   >
                     {t(`status.idModeShort.${session.idMode}`)}
                   </span>
                 )}
                 {game && (
-                  <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-medium text-orange-800 dark:bg-orange-950 dark:text-orange-300">
+                  <span className="rounded-full bg-orange-100 px-2 py-0.5 text-2xs font-medium text-orange-800 dark:bg-orange-950 dark:text-orange-300">
                     {game}
                   </span>
                 )}

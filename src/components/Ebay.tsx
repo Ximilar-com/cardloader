@@ -53,7 +53,7 @@ export function EbayBadge({ listing }: { listing?: EbayListing | null }) {
   const what = listing.status ? t(`ebay.badge.${listing.status}`) : "eBay";
   const title = [what, listing.price != null && price(listing.price), listing.error].filter(Boolean).join(" · ");
   return (
-    <span className={clsx("rounded px-1 py-0.5 text-[10px] font-semibold", BADGE_STYLES[key])} title={title}>
+    <span className={clsx("rounded px-1 py-0.5 text-2xs font-semibold", BADGE_STYLES[key])} title={title}>
       {listing.status === "sold" ? t("ebay.status.sold") : "eBay"}
     </span>
   );

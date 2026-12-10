@@ -149,7 +149,7 @@ export default function DetailPanel({
           )}
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             {view.status && <StatusChip status={view.status} stage={view.stage} cropping={cropping} />}
-            {view.idType && <span className="text-[11px] font-medium text-faint uppercase">{view.idType}</span>}
+            {view.idType && <span className="text-2xs font-medium text-faint uppercase">{view.idType}</span>}
             <ConfidenceChip value={view.confidence} />
             {view.picked && !view.edited && <PickedChip />}
             {view.edited && <EditedChip />}
@@ -158,7 +158,7 @@ export default function DetailPanel({
             {view.rotation && (
               <button
                 className={clsx(
-                  "inline-flex items-center gap-1 rounded bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-700 dark:bg-violet-950 dark:text-violet-300",
+                  "inline-flex items-center gap-1 rounded bg-violet-50 px-1.5 py-0.5 text-2xs font-medium text-violet-700 dark:bg-violet-950 dark:text-violet-300",
                   canTurn ? "hover:bg-violet-100 dark:hover:bg-violet-900" : "cursor-default",
                 )}
                 onClick={() => canTurn && setTurning(!turning)}
@@ -176,19 +176,17 @@ export default function DetailPanel({
               </button>
             )}
             {view.distance != null && (
-              <span className="text-[11px] text-faint">
-                {t("detail.distance", { value: decimal(view.distance, 3) })}
-              </span>
+              <span className="text-2xs text-faint">{t("detail.distance", { value: decimal(view.distance, 3) })}</span>
             )}
-            {view.via && <span className="text-[11px] text-faint">{view.via}</span>}
+            {view.via && <span className="text-2xs text-faint">{view.via}</span>}
             {view.local && (
-              <span className="text-[11px] text-faint">
+              <span className="text-2xs text-faint">
                 {view.local.model}
                 {view.local.seconds != null && ` · ${decimal(view.local.seconds, 1)} s`}
               </span>
             )}
             {view.agent?.certainty && (
-              <span className="text-[11px] text-faint">
+              <span className="text-2xs text-faint">
                 {t("detail.agentCertainty", { certainty: t(`status.confidence.${view.agent.certainty}` as Key) })}
               </span>
             )}
@@ -475,7 +473,7 @@ export default function DetailPanel({
 
         <details className="text-xs">
           <summary className="cursor-pointer font-medium text-faint">{t("detail.raw")}</summary>
-          <pre className="selectable mt-2 max-h-96 overflow-auto rounded bg-slate-50 p-2 text-[11px] dark:bg-slate-900">
+          <pre className="selectable mt-2 max-h-96 overflow-auto rounded bg-slate-50 p-2 text-2xs dark:bg-slate-900">
             {JSON.stringify(view.raw, null, 2)}
           </pre>
         </details>
@@ -861,7 +859,7 @@ function Market({
                         >
                           {l.title}
                         </button>
-                        <span className="text-[10px] text-faint">
+                        <span className="text-2xs text-faint">
                           {[l.condition, l.buying.includes("AUCTION") ? t("detail.market.auction") : null, l.country]
                             .filter(Boolean)
                             .join(" · ")}
@@ -877,7 +875,7 @@ function Market({
               </table>
             </div>
           )}
-          <p className="text-[11px] text-faint">
+          <p className="text-2xs text-faint">
             {t("detail.market.searched", {
               query: market.query,
               date: dateTime(market.searchedAt),
@@ -938,7 +936,7 @@ function Candidates({ list, onPick }: { list: Candidate[]; onPick?: (index: numb
           <div key={`${c.index}:${c.fullName}`} className="flex items-center gap-2.5 px-2.5 py-1.5 text-sm">
             {onPick && i < 9 && (
               <kbd
-                className="w-4 shrink-0 text-center text-[11px] text-faint"
+                className="w-4 shrink-0 text-center text-2xs text-faint"
                 title={t("detail.candidates.press", { n: i + 1 })}
               >
                 {i + 1}
@@ -1145,7 +1143,7 @@ function Field({ label, value }: { label: string; value?: string | null }) {
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-900">
-      <div className="text-[11px] font-medium tracking-wide text-faint uppercase">{label}</div>
+      <div className="text-2xs font-medium tracking-wide text-faint uppercase">{label}</div>
       <div className="text-xl font-semibold tabular-nums">{value}</div>
       {sub && <div className="text-xs text-faint">{sub}</div>}
     </div>

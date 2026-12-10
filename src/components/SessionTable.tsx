@@ -138,7 +138,7 @@ export default function SessionTable({
     <div className="flex h-full min-h-0 flex-col">
       <div
         style={columns}
-        className="grid shrink-0 items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-[11px] font-medium tracking-wide text-faint uppercase dark:border-slate-800 dark:bg-slate-900"
+        className="grid shrink-0 items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-2xs font-medium tracking-wide text-faint uppercase dark:border-slate-800 dark:bg-slate-900"
       >
         {checks && (
           <input
@@ -274,7 +274,7 @@ export default function SessionTable({
                     {r.sold && <SoldChip sale={r.sold} />}
                     {r.copies != null && r.copies > 1 && (
                       <span
-                        className="shrink-0 rounded bg-slate-100 px-1 text-[11px] text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300"
+                        className="shrink-0 rounded bg-slate-100 px-1 text-2xs text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300"
                         title={t("sessions.table.copies", { count: r.copies })}
                       >
                         ×{r.copies}
@@ -298,9 +298,7 @@ export default function SessionTable({
                     </span>
                   ) : (
                     r.idType && (
-                      <span className="block text-[10px] font-medium tracking-wide text-faint uppercase">
-                        {r.idType}
-                      </span>
+                      <span className="block text-2xs font-medium tracking-wide text-faint uppercase">{r.idType}</span>
                     )
                   )}
                 </span>

@@ -380,7 +380,7 @@ function Attention({
   if (!settings.tokenSet && settings.engine === "ximilar")
     rows.push(
       <AttentionRow key="token" icon={KeyRound} text={t("dashboard.attention.noToken")}>
-        <Link to="/settings" className="btn px-2 py-1 text-xs">
+        <Link to="/settings" className="btn">
           {t("dashboard.attention.openSettings")}
         </Link>
       </AttentionRow>,
@@ -400,11 +400,11 @@ function Attention({
     rows.push(
       <AttentionRow key={s.id} icon={SOURCE_ICONS[s.sourceKind]} title={s.name} text={notes.join(" · ")}>
         {s.status === "paused" && (
-          <button className="btn px-2 py-1 text-xs" onClick={() => onResume(s.id)}>
-            <Play className="h-3 w-3" /> {t("dashboard.attention.resume")}
+          <button className="btn" onClick={() => onResume(s.id)}>
+            <Play className="h-4 w-4" /> {t("dashboard.attention.resume")}
           </button>
         )}
-        <Link to={`/sessions/${s.id}${filter}`} className="btn px-2 py-1 text-xs">
+        <Link to={`/sessions/${s.id}${filter}`} className="btn">
           {c.toReview > 0 ? t("dashboard.attention.review") : t("dashboard.attention.open")}
         </Link>
       </AttentionRow>,

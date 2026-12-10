@@ -220,7 +220,7 @@ export function Badge({ tone = "slate", children }: { tone?: "slate" | "green" |
   return (
     <span
       className={clsx(
-        "rounded px-1.5 py-0.5 text-[11px] font-medium tabular-nums",
+        "rounded px-1.5 py-0.5 text-2xs font-medium tabular-nums",
         tone === "green" && "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
         tone === "sky" && "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
         tone === "slate" && "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",

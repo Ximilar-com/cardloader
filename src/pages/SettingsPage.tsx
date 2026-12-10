@@ -1817,7 +1817,7 @@ function EngineOption({
       <span className="flex items-center gap-2 text-accent dark:text-blue-400">
         {icon}
         <span className="text-sm font-medium text-slate-900 dark:text-slate-100">{title}</span>
-        {badge && <span className="text-[11px] text-slate-600 dark:text-slate-400">{badge}</span>}
+        {badge && <span className="text-2xs text-slate-600 dark:text-slate-400">{badge}</span>}
       </span>
       <span className="text-xs text-slate-600 dark:text-slate-400">{text}</span>
     </button>

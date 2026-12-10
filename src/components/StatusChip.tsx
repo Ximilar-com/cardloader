@@ -76,10 +76,7 @@ export default function StatusChip({
       : `status.session.${status as SessionStatus | "live" | "closed"}`;
   return (
     <span
-      className={clsx(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-        STYLES[status],
-      )}
+      className={clsx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-medium", STYLES[status])}
     >
       {Icon && <Icon className={clsx("h-3 w-3", spin && "animate-spin")} />}
       {t(label)}
@@ -94,7 +91,7 @@ export function ConfidenceChip({ value }: { value: string | null }) {
   if (value === "local" || value === "agent")
     return (
       <span
-        className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+        className="rounded bg-slate-100 px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-slate-600 dark:bg-slate-800 dark:text-slate-300"
         title={t(value === "local" ? "status.confidence.localTitle" : "status.confidence.agentTitle")}
       >
         {t(value === "local" ? "status.confidence.local" : "status.confidence.agent")}
@@ -107,14 +104,14 @@ export function ConfidenceChip({ value }: { value: string | null }) {
         ? "text-amber-700 bg-amber-50 dark:bg-amber-950 dark:text-amber-300"
         : "text-red-700 bg-red-50 dark:bg-red-950 dark:text-red-300";
   const label = value === "high" || value === "medium" || value === "low" ? t(`status.confidence.${value}`) : value;
-  return <span className={clsx("rounded px-1.5 py-0.5 text-[11px] font-medium capitalize", style)}>{label}</span>;
+  return <span className={clsx("rounded px-1.5 py-0.5 text-2xs font-medium capitalize", style)}>{label}</span>;
 }
 
 export function PickedChip() {
   const t = useT();
   return (
     <span
-      className="rounded bg-accent/10 px-1.5 py-0.5 text-[11px] font-medium text-accent dark:bg-accent/25 dark:text-blue-300"
+      className="rounded bg-accent/10 px-1.5 py-0.5 text-2xs font-medium text-accent dark:bg-accent/25 dark:text-blue-300"
       title={t("status.pickedTitle")}
     >
       {t("status.picked")}
@@ -126,7 +123,7 @@ export function EditedChip() {
   const t = useT();
   return (
     <span
-      className="rounded bg-accent/10 px-1.5 py-0.5 text-[11px] font-medium text-accent dark:bg-accent/25 dark:text-blue-300"
+      className="rounded bg-accent/10 px-1.5 py-0.5 text-2xs font-medium text-accent dark:bg-accent/25 dark:text-blue-300"
       title={t("status.editedTitle")}
     >
       {t("status.edited")}
@@ -148,7 +145,7 @@ export function ReviewChip() {
   const t = useT();
   return (
     <span
-      className="inline-flex items-center gap-1 rounded bg-orange-50 px-1.5 py-0.5 text-[11px] font-medium text-orange-700 dark:bg-orange-950 dark:text-orange-300"
+      className="inline-flex items-center gap-1 rounded bg-orange-50 px-1.5 py-0.5 text-2xs font-medium text-orange-700 dark:bg-orange-950 dark:text-orange-300"
       title={t("status.toReviewChipTitle")}
     >
       <CircleQuestionMark className="h-3 w-3" /> {t("status.toReview")}
@@ -181,7 +178,7 @@ export function AgentChip({ note }: { note?: string }) {
   const t = useT();
   return (
     <span
-      className="inline-flex items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
+      className="inline-flex items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-2xs font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
       title={note ? t("status.agentReviewedNote", { note }) : t("status.agentReviewed")}
     >
       <Bot className="h-3 w-3" /> {t("status.ai")}
@@ -193,7 +190,7 @@ export function AcceptedChip() {
   const t = useT();
   return (
     <span
-      className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+      className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-2xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
       title={t("status.acceptedTitle")}
     >
       <CircleCheck className="h-3 w-3" /> {t("status.accepted")}

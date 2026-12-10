@@ -62,7 +62,7 @@ export function modelOption(m: ModelStatus): SelectOption<string> {
     text: repoOf(m),
     label: (
       <span className="flex items-center gap-2">
-        <span className="truncate font-mono text-[13px]">{repoOf(m)}</span>
+        <span className="truncate font-mono text-xs">{repoOf(m)}</span>
         <Badge>{m.params}</Badge>
       </span>
     ),
@@ -129,7 +129,7 @@ function ModelCard({ model }: { model: ModelStatus }) {
             <span className="font-medium">{model.name}</span>
             <span
               className={clsx(
-                "rounded px-1.5 py-0.5 text-[11px] font-medium",
+                "rounded px-1.5 py-0.5 text-2xs font-medium",
                 TIER_STYLES[model.tier] ?? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
               )}
             >

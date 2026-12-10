@@ -36,7 +36,7 @@ export function CustomTitleMark({ className }: { className?: string }) {
   return (
     <span
       className={clsx(
-        "shrink-0 rounded bg-sky-100 px-1.5 py-0.5 text-[11px] font-medium text-sky-800 dark:bg-sky-950 dark:text-sky-300",
+        "shrink-0 rounded bg-sky-100 px-1.5 py-0.5 text-2xs font-medium text-sky-800 dark:bg-sky-950 dark:text-sky-300",
         className,
       )}
       title={t("titles.customHint")}

@@ -373,8 +373,8 @@ export function SoldChip({ sale }: { sale: Sale }) {
     <span
       className={
         sale.picked
-          ? "shrink-0 rounded bg-slate-200 px-1 text-[11px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300"
-          : "shrink-0 rounded bg-amber-100 px-1 text-[11px] font-medium text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"
+          ? "shrink-0 rounded bg-slate-200 px-1 text-2xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+          : "shrink-0 rounded bg-amber-100 px-1 text-2xs font-medium text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"
       }
       title={`${saleText(t, sale)} · ${sale.picked ? t("inventory.sold.pulled") : t("inventory.sold.waiting")}`}
     >

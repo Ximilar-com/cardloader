@@ -127,6 +127,8 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   (`text-slate-300`/`-400`). `text-accent` always comes with `dark:text-blue-400`: the accent blue is too dark on dark
   backgrounds. A chosen or ticked row (tinted with `bg-accent/*`) takes the `tinted` class, which darkens its faint
   text in light mode.
+- **Text sizes:** body text 14px, `text-xs` 13px and `text-2xs` 12px (both set in `src/index.css`); nothing smaller
+  and no `text-[Npx]` sizes.
 - **UI text is translated** (en, ja, es, ko, fr, pt, de, it; `settings.language`). Never write English into
   components: add the key to `src/i18n/en/<area>.ts` and the same key to every other language's `<area>.ts`
   (`Messages<typeof en>` makes `tsc` fail on a missing one; `i18n.test.ts` checks placeholders and tags). Components
