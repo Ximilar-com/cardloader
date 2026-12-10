@@ -35,7 +35,7 @@ import {
   gradingLabels,
   idModeLabels,
   addMoney,
-  amounts,
+  amountLines,
   sourceLabels,
   taskLabels,
 } from "../lib/format";
@@ -334,7 +334,7 @@ function Heatmap({ cards }: { cards: Map<string, number> }) {
 function Totals({ sessions, calls }: { sessions: Session[]; calls: number }) {
   const t = useT();
   const sum = (f: (s: Session) => number) => sessions.reduce((n, s) => n + f(s), 0);
-  const tiles: [string, string, string?][] = [
+  const tiles: [string, string | string[], string?][] = [
     [
       t("dashboard.totals.cards"),
       sum((s) => s.counts.done).toLocaleString(locale()),
@@ -342,7 +342,7 @@ function Totals({ sessions, calls }: { sessions: Session[]; calls: number }) {
     ],
     [
       t("dashboard.totals.totalValue"),
-      amounts(addMoney(sessions.map((s) => s.counts.values))),
+      amountLines(addMoney(sessions.map((s) => s.counts.values))),
       t("dashboard.totals.totalValueSub"),
     ],
     [
@@ -357,7 +357,16 @@ function Totals({ sessions, calls }: { sessions: Session[]; calls: number }) {
       {tiles.map(([label, value, sub]) => (
         <div key={label} className="card px-5 py-4">
           <div className="text-xs font-medium text-faint">{label}</div>
-          <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
+          <div className="mt-1 text-2xl font-semibold tabular-nums">
+            {/* Totals in more currencies: each on a line of its own, never broken in the middle. */}
+            {typeof value === "string"
+              ? value
+              : value.map((v) => (
+                  <span key={v} className="block whitespace-nowrap">
+                    {v}
+                  </span>
+                ))}
+          </div>
           {sub && <div className="text-xs text-faint">{sub}</div>}
         </div>
       ))}
@@ -530,7 +539,13 @@ function LastSessions({ sessions, onNew }: { sessions: Session[]; onNew: () => v
               <span className="text-sm text-faint tabular-nums">
                 {t("dashboard.sessionCards", { done: s.counts.done, count: s.counts.total })}
               </span>
-              <span className="w-20 text-right text-sm font-medium tabular-nums">{amounts(s.counts.values)}</span>
+              <span className="min-w-20 text-right text-sm font-medium tabular-nums">
+                {amountLines(s.counts.values).map((v) => (
+                  <span key={v} className="block whitespace-nowrap">
+                    {v}
+                  </span>
+                ))}
+              </span>
               <StatusChip status={s.status} />
             </Link>
           </li>
