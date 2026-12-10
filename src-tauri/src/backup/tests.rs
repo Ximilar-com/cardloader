@@ -397,14 +397,11 @@ fn a_backup_moves_everything_to_another_computer() {
     );
 
     // Their files are on this computer, and the cards say where.
+    // Part by part: a restored path is written the way this system writes paths.
     let in_session = |under: &str| {
-        second
-            .data()
-            .join(SESSIONS)
-            .join(&session.id)
-            .join(under)
-            .to_string_lossy()
-            .into_owned()
+        let mut path = second.data().join(SESSIONS).join(&session.id);
+        path.extend(under.split('/'));
+        path.to_string_lossy().into_owned()
     };
     let s = &card.summary;
     assert_eq!(
