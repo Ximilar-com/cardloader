@@ -142,7 +142,7 @@ export default function DashboardPage() {
             action={
               <Link
                 to="/sessions"
-                className="flex items-center gap-0.5 text-xs font-medium text-accent hover:underline"
+                className="flex items-center gap-0.5 text-xs font-medium text-accent dark:text-blue-400 hover:underline"
               >
                 {t("dashboard.allSessions")} <ChevronRight className="h-3.5 w-3.5" />
               </Link>
@@ -185,7 +185,7 @@ function WeekBars({ cards }: { cards: Map<string, number> }) {
     <div>
       <div className="mb-4">
         <span className="text-3xl font-semibold tabular-nums">{total.toLocaleString(locale())}</span>
-        <span className="ml-2 text-sm text-slate-500">{t("dashboard.week.cardsAnalysed")}</span>
+        <span className="ml-2 text-sm text-faint">{t("dashboard.week.cardsAnalysed")}</span>
       </div>
       <div className="relative flex gap-2 border-b border-slate-200 dark:border-slate-700" style={{ height: PLOT }}>
         {days.map((d, i) => (
@@ -217,7 +217,7 @@ function WeekBars({ cards }: { cards: Map<string, number> }) {
       </div>
       <div className="mt-1.5 flex gap-2">
         {days.map((d, i) => (
-          <div key={i} className={clsx("flex-1 text-center text-xs", i === 6 ? "font-medium" : "text-slate-500")}>
+          <div key={i} className={clsx("flex-1 text-center text-xs", i === 6 ? "font-medium" : "text-faint")}>
             {i === 6 ? t("dashboard.week.today") : d.date.toLocaleDateString(locale(), { weekday: "short" })}
           </div>
         ))}
@@ -356,9 +356,9 @@ function Totals({ sessions, calls }: { sessions: Session[]; calls: number }) {
     <div className="grid grid-cols-4 gap-5">
       {tiles.map(([label, value, sub]) => (
         <div key={label} className="card px-5 py-4">
-          <div className="text-xs font-medium text-slate-500">{label}</div>
+          <div className="text-xs font-medium text-faint">{label}</div>
           <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-          {sub && <div className="text-xs text-slate-500">{sub}</div>}
+          {sub && <div className="text-xs text-faint">{sub}</div>}
         </div>
       ))}
     </div>
@@ -431,12 +431,12 @@ function AttentionRow({
 }) {
   return (
     <li className="flex items-center gap-3 rounded-md px-2 py-2">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-amber-50 text-amber-600 dark:bg-amber-950/40">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-amber-50 text-amber-700 dark:text-amber-400 dark:bg-amber-950/40">
         <Icon className="h-4 w-4" />
       </span>
       <span className="min-w-0 flex-1">
         {title && <span className="block truncate text-sm font-medium">{title}</span>}
-        <span className="block text-xs text-slate-500">{text}</span>
+        <span className="block text-xs text-faint">{text}</span>
       </span>
       <span className="flex shrink-0 gap-2">{children}</span>
     </li>
@@ -482,14 +482,14 @@ function Defaults({ settings }: { settings: SettingsView }) {
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
-            <dt className="text-slate-500">{label}</dt>
+            <dt className="text-faint">{label}</dt>
             <dd className="font-medium">{value}</dd>
           </div>
         ))}
       </dl>
       <Link
         to="/settings"
-        className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+        className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-accent dark:text-blue-400 hover:underline"
       >
         <Settings2 className="h-3.5 w-3.5" /> {t("dashboard.defaults.change")}
       </Link>
@@ -501,7 +501,7 @@ function LastSessions({ sessions, onNew }: { sessions: Session[]; onNew: () => v
   const t = useT();
   if (!sessions.length)
     return (
-      <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700">
+      <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-300 p-4 text-sm text-faint dark:border-slate-700">
         {t("dashboard.noSessions")}
         <button className="btn btn-primary" onClick={onNew}>
           <Plus className="h-4 w-4" /> {t("dashboard.newSession")}
@@ -518,16 +518,16 @@ function LastSessions({ sessions, onNew }: { sessions: Session[]; onNew: () => v
               to={`/sessions/${s.id}`}
               className="flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/60"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-500 dark:bg-slate-800">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-100 text-faint dark:bg-slate-800">
                 <Icon className="h-4 w-4" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{s.name}</span>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-faint">
                   {sourceLabels()[s.sourceKind]} · {dateTime(s.createdAt)}
                 </span>
               </span>
-              <span className="text-sm text-slate-500 tabular-nums">
+              <span className="text-sm text-faint tabular-nums">
                 {t("dashboard.sessionCards", { done: s.counts.done, count: s.counts.total })}
               </span>
               <span className="w-20 text-right text-sm font-medium tabular-nums">{amounts(s.counts.values)}</span>

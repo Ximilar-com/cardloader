@@ -393,7 +393,7 @@ function SessionView({ id }: { id: string }) {
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs whitespace-nowrap text-slate-500">
+              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs whitespace-nowrap text-faint">
                 <span>{sourceLabels()[session.sourceKind]}</span>
                 {session.sourceKind !== "scanner" ? (
                   <button
@@ -527,14 +527,14 @@ function SessionView({ id }: { id: string }) {
 
           <div className="mt-3">
             <ProgressBar counts={counts} active={running} />
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-faint">
               <span>
                 {rich(t("session.progress.analysed", { done: counts.done, total: counts.total }), {
                   b: (s) => <b className="text-slate-800 tabular-nums dark:text-slate-100">{s}</b>,
                 })}
               </span>
               {counts.inProgress > 0 && (
-                <span className="text-accent">
+                <span className="text-accent dark:text-blue-400">
                   {agent || (agentCrops && cropOnly)
                     ? t("session.progress.waitingForAgent", { count: counts.inProgress })
                     : t("session.progress.inProgress", { count: counts.inProgress })}
@@ -552,7 +552,9 @@ function SessionView({ id }: { id: string }) {
                 </span>
               )}
               {counts.errors > 0 && (
-                <span className="text-red-600">{t("session.progress.failed", { count: counts.errors })}</span>
+                <span className="text-red-600 dark:text-red-400">
+                  {t("session.progress.failed", { count: counts.errors })}
+                </span>
               )}
               {counts.queued > 0 && <span>{t("session.progress.queued", { count: counts.queued })}</span>}
               {running && secondsLeft != null && (
@@ -569,7 +571,7 @@ function SessionView({ id }: { id: string }) {
               <span className="flex-1" />
               {(session.remoteSessionId || session.options.syncRemote) && (
                 <span
-                  className={clsx("flex items-center gap-1", session.syncError && "text-amber-600")}
+                  className={clsx("flex items-center gap-1", session.syncError && "text-amber-700 dark:text-amber-400")}
                   title={session.syncError ?? undefined}
                 >
                   <Cloud className="h-3.5 w-3.5" />
@@ -579,7 +581,10 @@ function SessionView({ id }: { id: string }) {
                       ? t("session.cloud.synced", { count: counts.synced })
                       : t("session.cloud.waiting")}
                   {session.remoteSessionId && (
-                    <Link to={`/remote/${session.remoteSessionId}`} className="ml-1 text-accent hover:underline">
+                    <Link
+                      to={`/remote/${session.remoteSessionId}`}
+                      className="ml-1 text-accent dark:text-blue-400 hover:underline"
+                    >
                       {t("session.cloud.open")}
                     </Link>
                   )}
@@ -587,7 +592,10 @@ function SessionView({ id }: { id: string }) {
               )}
               <EbayStatus session={session} job={ebayJob} />
               <button
-                className={clsx("flex items-center gap-1", follow ? "text-accent" : "hover:text-slate-700")}
+                className={clsx(
+                  "flex items-center gap-1",
+                  follow ? "text-accent dark:text-blue-400" : "hover:text-slate-700",
+                )}
                 onClick={() => setFollow((f) => !f)}
                 title={t("session.followTitle")}
               >
@@ -805,7 +813,7 @@ function SessionView({ id }: { id: string }) {
               )}
               <span className="flex-1" />
               <label className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-icon" />
                 <input
                   className="input w-52 py-1 pl-7 text-sm"
                   placeholder={t("session.filter.find")}
@@ -844,7 +852,7 @@ function SessionView({ id }: { id: string }) {
               onSort={onSort}
             />
           ) : rows.length > 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-slate-500">
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-faint">
               {filter === "review" && !query ? t("session.empty.nothingToReview") : t("session.empty.noMatch")}
               <button
                 className="btn"
@@ -857,7 +865,7 @@ function SessionView({ id }: { id: string }) {
               </button>
             </div>
           ) : (
-            <div className="flex h-full items-center justify-center text-sm text-slate-500">
+            <div className="flex h-full items-center justify-center text-sm text-faint">
               {running ? t("session.empty.waiting") : t("session.empty.noCards")}
             </div>
           )}
@@ -1037,7 +1045,7 @@ function AgentBanner({ prompt, children }: { prompt: string; children: ReactNode
       .catch(toastError);
   return (
     <div className="mt-2 flex items-start gap-2 rounded-md bg-accent/5 px-3 py-2 text-sm text-slate-700 dark:bg-accent/10 dark:text-slate-200">
-      <Bot className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+      <Bot className="mt-0.5 h-4 w-4 shrink-0 text-accent dark:text-blue-400" />
       <span className="flex-1">{children}</span>
       <button
         className="btn btn-ghost -my-1 shrink-0 px-1.5"
@@ -1073,7 +1081,7 @@ function EbayStatus({ session, job }: { session: Session; job: EbayProgress | nu
   ].filter(Boolean);
   return (
     <span
-      className={clsx("flex items-center gap-1", session.ebayError && !job && "text-amber-600")}
+      className={clsx("flex items-center gap-1", session.ebayError && !job && "text-amber-700 dark:text-amber-400")}
       title={session.ebayError ?? undefined}
     >
       <Store className="h-3.5 w-3.5" />
@@ -1084,7 +1092,7 @@ function EbayStatus({ session, job }: { session: Session; job: EbayProgress | nu
             : t("session.ebay.running", { job: jobLabels()[job.action] })}
           {job.action !== "refresh" && (
             <button
-              className="ml-1 text-slate-400 hover:text-slate-700"
+              className="ml-1 text-icon hover:text-slate-700"
               onClick={() => api.ebayCancel(session.id)}
               title={t("session.ebay.stop")}
               aria-label={t("session.ebay.stopLabel")}
@@ -1099,7 +1107,7 @@ function EbayStatus({ session, job }: { session: Session; job: EbayProgress | nu
             status: session.ebayError ?? (parts.join(" · ") || t("session.ebay.nothingListed")),
           })}
           <button
-            className="ml-1 text-slate-400 hover:text-slate-700"
+            className="ml-1 text-icon hover:text-slate-700"
             onClick={() => api.ebayRefresh(session.id, true).catch(() => {})}
             title={t("session.ebay.check")}
             aria-label={t("session.ebay.checkLabel")}
@@ -1129,7 +1137,7 @@ function EditableTitle({ name, onRename }: { name: string; onRename: (name: stri
         title={t("session.title.rename")}
       >
         <h1 className="truncate text-lg font-semibold">{name}</h1>
-        <Pencil className="h-3.5 w-3.5 shrink-0 text-slate-400 opacity-0 group-hover:opacity-100" />
+        <Pencil className="h-3.5 w-3.5 shrink-0 text-icon opacity-0 group-hover:opacity-100" />
       </button>
     );
   const finish = () => {

@@ -77,7 +77,7 @@ export default function PricedCards({
   };
   return (
     <div className="rounded-md border border-slate-200 dark:border-slate-800">
-      <div className="flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-faint dark:border-slate-800 dark:bg-slate-900">
         <Check
           label={
             all
@@ -92,7 +92,10 @@ export default function PricedCards({
         <span className="flex-1" />
         {showPrices && (
           <button
-            className={clsx("flex items-center gap-1 text-accent hover:underline", adjusting && "font-medium")}
+            className={clsx(
+              "flex items-center gap-1 text-accent dark:text-blue-400 hover:underline",
+              adjusting && "font-medium",
+            )}
             onClick={() => setAdjusting(!adjusting)}
           >
             <Percent className="h-3 w-3" /> {t("market.priced.adjustPrices")}
@@ -221,7 +224,7 @@ function CardRow({
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="text-xs text-slate-400 tabular-nums">{c.seq}</span>
+          <span className="text-xs text-faint tabular-nums">{c.seq}</span>
           <span
             className="truncate text-sm font-medium"
             title={[c.title, leftOutText(c.leftOut)].filter(Boolean).join("\n")}
@@ -232,10 +235,10 @@ function CardRow({
           {c.title && !c.problem && <TitleCount text={c.title} />}
           {badge}
         </div>
-        <div className="truncate text-xs text-slate-500">{note}</div>
+        <div className="truncate text-xs text-faint">{note}</div>
       </div>
       <div className={clsx("relative w-28 shrink-0", !showPrice && "hidden")}>
-        <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-sm text-slate-400">$</span>
+        <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-sm text-faint">$</span>
         <input
           className={clsx("input pl-6 text-right tabular-nums", bad && "border-red-400 ring-1 ring-red-300")}
           inputMode="decimal"

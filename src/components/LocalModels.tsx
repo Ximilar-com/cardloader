@@ -121,7 +121,7 @@ function ModelCard({ model }: { model: ModelStatus }) {
   return (
     <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
+        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent dark:text-blue-400">
           <Cpu className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -135,13 +135,13 @@ function ModelCard({ model }: { model: ModelStatus }) {
             >
               {model.tier}
             </span>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-faint">
               {t("models.card.sizes", { size: bytes(model.size), memory: bytes(model.memoryMb * 1e6) })}
             </span>
           </div>
-          <p className="mt-0.5 text-sm text-slate-500">{model.description}</p>
+          <p className="mt-0.5 text-sm text-faint">{model.description}</p>
           <button
-            className="mt-1 inline-flex items-center gap-1 text-xs text-accent hover:underline"
+            className="mt-1 inline-flex items-center gap-1 text-xs text-accent dark:text-blue-400 hover:underline"
             onClick={() => openLink(model.homepage)}
           >
             {t("models.card.modelPage")} <ExternalLink className="h-3 w-3" />
@@ -159,7 +159,7 @@ function ModelCard({ model }: { model: ModelStatus }) {
               style={{ width: `${pct}%` }}
             />
           </div>
-          <div className="flex items-center gap-3 text-xs text-slate-500">
+          <div className="flex items-center gap-3 text-xs text-faint">
             <span className="tabular-nums">
               {t("models.card.progress", {
                 done: bytes(model.downloaded),
@@ -176,7 +176,7 @@ function ModelCard({ model }: { model: ModelStatus }) {
           </div>
         </div>
       ) : model.state === "ready" ? (
-        <div className="mt-3 flex items-center gap-3 text-xs text-slate-500">
+        <div className="mt-3 flex items-center gap-3 text-xs text-faint">
           <span>{t("models.card.ready")}</span>
           <span className="flex-1" />
           <button className="btn px-2 py-0.5 text-xs" onClick={() => act(() => api.deleteModel(model.id))}>
@@ -197,7 +197,7 @@ function ModelCard({ model }: { model: ModelStatus }) {
                 // A link inside the label: opening the license doesn't tick the box.
                 license: (s) => (
                   <button
-                    className="text-accent hover:underline"
+                    className="text-accent dark:text-blue-400 hover:underline"
                     onClick={(e) => {
                       e.preventDefault();
                       void openLink(model.licenseUrl);
@@ -209,7 +209,7 @@ function ModelCard({ model }: { model: ModelStatus }) {
               })}
             </span>
           </label>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-faint">
             {t("models.card.licenseNote", { maker: model.maker })}
             {model.commercialLimit && <> {t("models.card.licenseLimit")}</>}
           </p>
@@ -223,7 +223,7 @@ function ModelCard({ model }: { model: ModelStatus }) {
               {model.downloaded > 0 ? t("models.card.resume") : t("models.card.download")}
             </button>
             {model.downloaded > 0 && (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-faint">
                 {t("models.card.partial", { done: bytes(model.downloaded), size: bytes(model.size) })}
               </span>
             )}
@@ -322,7 +322,7 @@ export function DevicePicker({
         </p>
       )}
       {active && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-faint">
           {active.fallback
             ? t("models.device.fellBack", { error: active.fallback })
             : active.gpuLayers > 0 && active.gpuLayers < active.layers

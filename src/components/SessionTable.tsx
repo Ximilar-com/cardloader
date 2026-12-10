@@ -138,7 +138,7 @@ export default function SessionTable({
     <div className="flex h-full min-h-0 flex-col">
       <div
         style={columns}
-        className="grid shrink-0 items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-[11px] font-medium tracking-wide text-slate-500 uppercase dark:border-slate-800 dark:bg-slate-900"
+        className="grid shrink-0 items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-[11px] font-medium tracking-wide text-faint uppercase dark:border-slate-800 dark:bg-slate-900"
       >
         {checks && (
           <input
@@ -239,9 +239,9 @@ export default function SessionTable({
                 className={clsx(
                   "grid cursor-pointer items-center gap-3 border-b border-slate-100 px-4 text-sm dark:border-slate-900",
                   r.key === selected
-                    ? "bg-accent/10 dark:bg-accent/20"
+                    ? "tinted bg-accent/10 dark:bg-accent/20"
                     : checked?.has(r.key)
-                      ? "bg-accent/5 dark:bg-accent/10"
+                      ? "tinted bg-accent/5 dark:bg-accent/10"
                       : "hover:bg-slate-50 dark:hover:bg-slate-900",
                   fresh?.has(r.key) && "row-new",
                 )}
@@ -260,15 +260,15 @@ export default function SessionTable({
                   />
                 )}
                 <Thumb src={r.thumb} />
-                <span className="text-xs text-slate-400 tabular-nums">{r.seq}</span>
+                <span className="text-xs text-faint tabular-nums">{r.seq}</span>
                 <span className="min-w-0">
                   <span className="flex min-w-0 items-center gap-1.5 font-medium" title={r.fullName}>
                     <span className="truncate">
                       {r.name ||
                         (r.status === "done" ? (
-                          <span className="text-slate-400">{t("status.noMatch")}</span>
+                          <span className="text-faint">{t("status.noMatch")}</span>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-faint">—</span>
                         ))}
                     </span>
                     {r.sold && <SoldChip sale={r.sold} />}
@@ -283,7 +283,7 @@ export default function SessionTable({
                   </span>
                   {r.sessionName ? (
                     // What has no column of its own is said under the name.
-                    <span className="block truncate text-xs text-slate-400">
+                    <span className="block truncate text-xs text-faint">
                       {[
                         !has("session") && r.sessionName,
                         !has("collection") && r.collection,
@@ -298,7 +298,7 @@ export default function SessionTable({
                     </span>
                   ) : (
                     r.idType && (
-                      <span className="block text-[10px] font-medium tracking-wide text-slate-400 uppercase">
+                      <span className="block text-[10px] font-medium tracking-wide text-faint uppercase">
                         {r.idType}
                       </span>
                     )
@@ -312,9 +312,7 @@ export default function SessionTable({
                           <span className="block truncate" title={r.setName}>
                             {r.setName || "—"}
                           </span>
-                          {r.cardNumber && (
-                            <span className="block truncate text-xs text-slate-400">#{r.cardNumber}</span>
-                          )}
+                          {r.cardNumber && <span className="block truncate text-xs text-faint">#{r.cardNumber}</span>}
                         </span>
                       );
                     case "collection":
@@ -326,7 +324,7 @@ export default function SessionTable({
                               color={collectionColors?.get(r.collectionId ?? NO_GROUP)}
                             />
                           ) : (
-                            <span className="text-slate-400">—</span>
+                            <span className="text-faint">—</span>
                           )}
                         </span>
                       );
@@ -342,7 +340,7 @@ export default function SessionTable({
                           className="min-w-0 truncate text-slate-600 dark:text-slate-300"
                           title={r.location}
                         >
-                          {r.location || <span className="text-slate-400">—</span>}
+                          {r.location || <span className="text-faint">—</span>}
                         </span>
                       );
                     }
@@ -353,7 +351,7 @@ export default function SessionTable({
                           className="min-w-0 truncate text-slate-600 dark:text-slate-300"
                           title={r.sessionName}
                         >
-                          {r.sessionName || <span className="text-slate-400">—</span>}
+                          {r.sessionName || <span className="text-faint">—</span>}
                         </span>
                       );
                     case "match":
@@ -398,10 +396,10 @@ export default function SessionTable({
                           {r.sold ? (
                             <>
                               <span className="block">{price(r.sold.price, r.sold.currency)}</span>
-                              <span className="block text-xs text-slate-400">{day(r.sold.at)}</span>
+                              <span className="block text-xs text-faint">{day(r.sold.at)}</span>
                             </>
                           ) : (
-                            <span className="text-slate-400">—</span>
+                            <span className="text-faint">—</span>
                           )}
                         </span>
                       );
@@ -410,7 +408,7 @@ export default function SessionTable({
                         <span key={column} className="flex items-center gap-1.5">
                           {r.status && <StatusChip status={r.status} stage={r.stage} cropping={cropping} />}
                           {r.synced && (
-                            <Cloud className="h-3.5 w-3.5 text-slate-400" aria-label={t("sessions.table.synced")} />
+                            <Cloud className="h-3.5 w-3.5 text-icon" aria-label={t("sessions.table.synced")} />
                           )}
                           <EbayBadge listing={r.ebay} />
                         </span>
@@ -461,7 +459,7 @@ function Header({
 
 function SlabCell({ slab }: { slab?: SlabLabel | null }) {
   const t = useT();
-  if (!slab) return <span className="pl-2 text-slate-400">—</span>;
+  if (!slab) return <span className="pl-2 text-faint">—</span>;
   return (
     <span
       className="min-w-0 pl-2"
@@ -474,7 +472,7 @@ function SlabCell({ slab }: { slab?: SlabLabel | null }) {
         .join(" · ")}
     >
       <span className="block truncate font-medium">{slab.company || t("sessions.table.slab")}</span>
-      {slab.grade && <span className="block truncate text-xs text-slate-400 tabular-nums">{slab.grade}</span>}
+      {slab.grade && <span className="block truncate text-xs text-faint tabular-nums">{slab.grade}</span>}
     </span>
   );
 }
@@ -483,7 +481,7 @@ function Thumb({ src }: { src?: string }) {
   if (!src)
     return (
       <span className="flex h-11 w-8 items-center justify-center rounded bg-slate-100 dark:bg-slate-800">
-        <ImageOff className="h-3.5 w-3.5 text-slate-400" />
+        <ImageOff className="h-3.5 w-3.5 text-icon" />
       </span>
     );
   return <img src={src} alt="" loading="lazy" className="h-11 w-auto max-w-[40px] rounded object-contain shadow-xs" />;
@@ -492,7 +490,7 @@ function Thumb({ src }: { src?: string }) {
 /** Min–max of a card's active eBay listings, with the median and their count on hover. */
 function MarketCell({ range }: { range?: PriceRange | null }) {
   const t = useT();
-  if (!range) return <span className="text-right text-slate-400">—</span>;
+  if (!range) return <span className="text-right text-faint">—</span>;
   return (
     <span
       className="text-right text-xs whitespace-nowrap tabular-nums"

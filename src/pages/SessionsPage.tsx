@@ -63,7 +63,7 @@ export default function SessionsPage() {
                 "flex items-center gap-1.5 rounded px-3 py-1 text-sm font-medium",
                 tab === key
                   ? "bg-white shadow-xs dark:bg-slate-800"
-                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200",
+                  : "text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200",
               )}
             >
               <Icon className="h-4 w-4" />
@@ -194,7 +194,7 @@ function LocalSessions() {
           </>
         )}
         <span className="flex-1" />
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-faint">
           {shown.length === sessions.length
             ? t("sessions.count", { count: sessions.length })
             : t("sessions.shownOf", { shown: shown.length, total: sessions.length })}
@@ -202,7 +202,7 @@ function LocalSessions() {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <table className="w-full text-sm">
-          <thead className="sticky top-0 z-10 bg-white text-left text-xs text-slate-500 uppercase dark:bg-slate-950">
+          <thead className="sticky top-0 z-10 bg-white text-left text-xs text-faint uppercase dark:bg-slate-950">
             <tr className="border-b border-slate-200 dark:border-slate-800">
               <th className="w-10 py-2 pr-1 pl-6">
                 <input
@@ -233,7 +233,9 @@ function LocalSessions() {
                   onClick={open}
                   className={clsx(
                     "group cursor-pointer border-b border-slate-100 dark:border-slate-900",
-                    checked.has(s.id) ? "bg-accent/5 dark:bg-accent/10" : "hover:bg-slate-50 dark:hover:bg-slate-900",
+                    checked.has(s.id)
+                      ? "tinted bg-accent/5 dark:bg-accent/10"
+                      : "hover:bg-slate-50 dark:hover:bg-slate-900",
                   )}
                 >
                   <td className="py-2.5 pr-1 pl-6" onClick={(e) => e.stopPropagation()}>
@@ -248,7 +250,7 @@ function LocalSessions() {
                   <td className="max-w-72 truncate px-3 py-2.5 font-medium" title={s.name}>
                     {s.name}
                   </td>
-                  <td className="px-3 py-2.5 text-slate-500">
+                  <td className="px-3 py-2.5 text-faint">
                     <span className="flex items-center gap-1.5" title={s.sourceRef}>
                       <Icon className="h-4 w-4 shrink-0" />
                       <span className="max-w-56 truncate">
@@ -261,11 +263,11 @@ function LocalSessions() {
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums">
                     {s.counts.done}
-                    <span className="text-slate-400"> / {s.counts.total}</span>
+                    <span className="text-faint"> / {s.counts.total}</span>
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{amounts(s.counts.values)}</td>
-                  <td className="px-3 py-2.5 whitespace-nowrap text-slate-500">{dateTime(s.createdAt)}</td>
-                  <td className="px-3 py-2.5 text-slate-500">
+                  <td className="px-3 py-2.5 whitespace-nowrap text-faint">{dateTime(s.createdAt)}</td>
+                  <td className="px-3 py-2.5 text-faint">
                     {s.remoteSessionId ? (
                       <span className="flex items-center gap-1 text-xs whitespace-nowrap">
                         <Cloud className="h-3.5 w-3.5" /> {t("sessions.local.synced", { count: s.counts.synced })}
@@ -282,7 +284,7 @@ function LocalSessions() {
             })}
           </tbody>
         </table>
-        {shown.length === 0 && <p className="p-10 text-center text-sm text-slate-500">{t("sessions.noMatch")}</p>}
+        {shown.length === 0 && <p className="p-10 text-center text-sm text-faint">{t("sessions.noMatch")}</p>}
       </div>
       {actions.node}
     </div>
@@ -300,7 +302,7 @@ function SearchBox({
 }) {
   return (
     <div className="relative w-64">
-      <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-icon" />
       <input
         className="input pl-8"
         value={value}
@@ -363,10 +365,10 @@ function RemoteSessions() {
     return (
       <div className="space-y-3 p-6">
         <ErrorNote>{error}</ErrorNote>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-faint">
           {rich(t("sessions.remote.help"), {
             link: (s) => (
-              <Link to="/settings" className="text-accent underline">
+              <Link to="/settings" className="text-accent dark:text-blue-400 underline">
                 {s}
               </Link>
             ),
@@ -374,7 +376,7 @@ function RemoteSessions() {
         </p>
       </div>
     );
-  if (!data) return <div className="p-6 text-slate-500">{loading ? t("common.loading") : null}</div>;
+  if (!data) return <div className="p-6 text-faint">{loading ? t("common.loading") : null}</div>;
   if (data.results.length === 0 && !search)
     return <Empty title={t("sessions.remote.emptyTitle")} text={t("sessions.remote.emptyText")} />;
 
@@ -384,7 +386,7 @@ function RemoteSessions() {
         <SearchBox value={query} onChange={setQuery} placeholder={t("sessions.remote.search")} />
       </div>
       <table className="w-full text-sm">
-        <thead className="sticky top-0 bg-white text-left text-xs text-slate-500 uppercase dark:bg-slate-950">
+        <thead className="sticky top-0 bg-white text-left text-xs text-faint uppercase dark:bg-slate-950">
           <tr className="border-b border-slate-200 dark:border-slate-800">
             <th className="px-6 py-2 font-medium">{t("sessions.remote.col.name")}</th>
             <th className="px-3 py-2 font-medium">{t("sessions.remote.col.status")}</th>
@@ -406,10 +408,10 @@ function RemoteSessions() {
               <td className="px-3 py-2.5">
                 <StatusChip status={s.status} />
               </td>
-              <td className="px-3 py-2.5 text-slate-500">{s.client?.name ?? s.platform}</td>
+              <td className="px-3 py-2.5 text-faint">{s.client?.name ?? s.platform}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{s.identification_count}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{price(s.total_price || null)}</td>
-              <td className="px-3 py-2.5 whitespace-nowrap text-slate-500">{dateTime(s.started)}</td>
+              <td className="px-3 py-2.5 whitespace-nowrap text-faint">{dateTime(s.started)}</td>
               <td className="pr-4 text-right" onClick={(e) => e.stopPropagation()}>
                 <Menu
                   items={actions.menu(s, { open: () => navigate(`/remote/${s.id}`) })}
@@ -420,8 +422,8 @@ function RemoteSessions() {
           ))}
         </tbody>
       </table>
-      {data.results.length === 0 && <p className="p-10 text-center text-sm text-slate-500">{t("sessions.noMatch")}</p>}
-      <div className="flex items-center justify-between px-6 py-3 text-sm text-slate-500">
+      {data.results.length === 0 && <p className="p-10 text-center text-sm text-faint">{t("sessions.noMatch")}</p>}
+      <div className="flex items-center justify-between px-6 py-3 text-sm text-faint">
         <span>{t("sessions.count", { count: data.count })}</span>
         {actions.node}
         <div className="flex gap-2">
@@ -445,14 +447,14 @@ function Empty({ title, text }: { title: string; text: string }) {
     <div className="flex h-full flex-col items-center justify-center gap-2 p-10 text-center">
       <Layers2 />
       <h2 className="text-base font-semibold">{title}</h2>
-      <p className="max-w-sm text-sm text-slate-500">{text}</p>
+      <p className="max-w-sm text-sm text-faint">{text}</p>
     </div>
   );
 }
 
 function Layers2() {
   return (
-    <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/10 text-accent">
+    <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/10 text-accent dark:text-blue-400">
       <ScanLine className="h-7 w-7" />
     </div>
   );

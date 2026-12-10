@@ -507,7 +507,7 @@ export default function NewSessionDialog({
             <FolderOpen className="h-4 w-4" /> {t("newSession.browse")}
           </button>
         </div>
-        <p className={clsx("mt-1 text-xs", needsCropFolder ? "text-amber-700 dark:text-amber-400" : "text-slate-500")}>
+        <p className={clsx("mt-1 text-xs", needsCropFolder ? "text-amber-700 dark:text-amber-400" : "text-faint")}>
           {needsCropFolder ? t("newSession.crop.choose") : t("newSession.crop.hint")}
         </p>
       </div>
@@ -523,7 +523,7 @@ export default function NewSessionDialog({
       {cropEngine === "ximilar" && (
         <div className="col-span-2">
           <Check label={t("newSession.crop.level")} checked={options.cropLevel} onChange={(v) => set("cropLevel", v)} />
-          <p className="mt-1 pl-6 text-xs text-slate-500">{t("newSession.crop.levelHint")}</p>
+          <p className="mt-1 pl-6 text-xs text-faint">{t("newSession.crop.levelHint")}</p>
         </div>
       )}
     </>
@@ -619,7 +619,7 @@ export default function NewSessionDialog({
                 value={locationName}
                 onPick={(location) => setTyped({ ...typed, location })}
               />
-              <p className="text-xs text-slate-500">{t("inventory.session.locationHint")}</p>
+              <p className="text-xs text-faint">{t("inventory.session.locationHint")}</p>
             </div>
             {identifies && (
               <div className="space-y-1.5">
@@ -639,7 +639,7 @@ export default function NewSessionDialog({
                   value={collectionName}
                   onPick={(collection) => setTyped({ ...typed, collection })}
                 />
-                <p className="text-xs text-slate-500">{t("inventory.session.collectionHint")}</p>
+                <p className="text-xs text-faint">{t("inventory.session.collectionHint")}</p>
               </div>
             )}
           </div>
@@ -678,9 +678,9 @@ export default function NewSessionDialog({
                     >
                       {on && <CheckMark className="h-3 w-3" strokeWidth={3} />}
                     </span>
-                    <Icon className="h-5 w-5 text-accent" />
+                    <Icon className="h-5 w-5 text-accent dark:text-blue-400" />
                     <span className="text-sm font-medium">{t(`newSession.tasks.${k}`)}</span>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-slate-600 dark:text-slate-400">
                       {needsIdentify ? t("newSession.needsIdentify") : t(`newSession.taskHints.${k}`)}
                     </span>
                   </button>
@@ -705,9 +705,9 @@ export default function NewSessionDialog({
                     : "border-slate-200 enabled:hover:border-slate-300 dark:border-slate-700",
                 )}
               >
-                <Icon className="h-5 w-5 text-accent" />
+                <Icon className="h-5 w-5 text-accent dark:text-blue-400" />
                 <span className="text-sm font-medium">{sourceLabels()[k]}</span>
-                <span className="text-xs text-slate-500">{t(`newSession.sources.${k}`)}</span>
+                <span className="text-xs text-slate-600 dark:text-slate-400">{t(`newSession.sources.${k}`)}</span>
               </button>
             ))}
           </div>
@@ -730,7 +730,7 @@ export default function NewSessionDialog({
                 </button>
               )}
             </div>
-            {!csvPath && !editing && <p className="text-xs text-slate-500">{t("newSession.csv.help")}</p>}
+            {!csvPath && !editing && <p className="text-xs text-faint">{t("newSession.csv.help")}</p>}
             {csv?.error && <ErrorNote>{csv.error}</ErrorNote>}
             {csv?.preview && !editing && <CsvSummary preview={csv.preview} />}
             {csv?.preview && csv.preview.cardsWithImages > 0 && !editing && (
@@ -767,7 +767,7 @@ export default function NewSessionDialog({
                 <p
                   className={clsx(
                     "mt-1 text-xs",
-                    imageCount === 0 && kind === "folder" ? "text-amber-700 dark:text-amber-400" : "text-slate-500",
+                    imageCount === 0 && kind === "folder" ? "text-amber-700 dark:text-amber-400" : "text-faint",
                   )}
                 >
                   {kind === "watch_folder"
@@ -820,9 +820,7 @@ export default function NewSessionDialog({
                     options={dpiOptions()}
                     disabled={!grades}
                   />
-                  {!grades && (
-                    <p className="mt-1 text-xs text-slate-500">{t("newSession.scanner.dpiWhenNotGrading")}</p>
-                  )}
+                  {!grades && <p className="mt-1 text-xs text-faint">{t("newSession.scanner.dpiWhenNotGrading")}</p>}
                 </div>
                 <div>
                   <label className="label">{t("newSession.scanner.sides")}</label>
@@ -850,7 +848,7 @@ export default function NewSessionDialog({
                     options={multifeedOptions()}
                   />
                 </div>
-                <p className="col-span-3 -mt-1 text-xs text-slate-500">{t("newSession.scanner.shared")}</p>
+                <p className="col-span-3 -mt-1 text-xs text-faint">{t("newSession.scanner.shared")}</p>
               </div>
             )}
           </div>
@@ -901,14 +899,14 @@ export default function NewSessionDialog({
                     "-mb-px flex items-baseline gap-1.5 border-b-2 px-3 py-2 text-sm",
                     shownTab === k
                       ? "border-accent font-medium text-slate-900 dark:text-white"
-                      : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200",
+                      : "border-transparent text-faint hover:text-slate-800 dark:hover:text-slate-200",
                   )}
                 >
                   {t(`newSession.tasks.${k}`)}
                   {issues.some((i) => i.tab === k) && (
                     <span className="h-1.5 w-1.5 self-center rounded-full bg-amber-500" aria-hidden />
                   )}
-                  <span className="text-xs font-normal text-slate-400">
+                  <span className="text-xs font-normal text-faint">
                     {k === "identify"
                       ? engineLabels()[options.engine]
                       : k === "prices"
@@ -930,9 +928,9 @@ export default function NewSessionDialog({
                   </div>
                   {identifiesLocally ? modelField : <div />}
                   {identifiesLocally && (
-                    <p className="col-span-2 -mt-2 text-xs text-slate-500">{t("newSession.localNote")}</p>
+                    <p className="col-span-2 -mt-2 text-xs text-faint">{t("newSession.localNote")}</p>
                   )}
-                  {agent && <p className="col-span-2 -mt-2 text-xs text-slate-500">{t("newSession.agentNote")}</p>}
+                  {agent && <p className="col-span-2 -mt-2 text-xs text-faint">{t("newSession.agentNote")}</p>}
                   <div>
                     <label className="label">{t("newSession.identifyAs")}</label>
                     <Select
@@ -956,7 +954,7 @@ export default function NewSessionDialog({
                           })
                         }
                       />
-                      <p className="mt-1 pl-6 text-xs text-slate-500">{t("newSession.localBack.hint")}</p>
+                      <p className="mt-1 pl-6 text-xs text-faint">{t("newSession.localBack.hint")}</p>
                     </div>
                   )}
                   {(agent || identifiesLocally) && (
@@ -1007,7 +1005,7 @@ export default function NewSessionDialog({
                         <label className="label">
                           {t("newSession.titleTemplate.label")}
                           <button
-                            className="ml-1 inline-flex rounded p-0.5 align-[-3px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            className="ml-1 inline-flex rounded p-0.5 align-[-3px] text-icon hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                             onClick={() => {
                               onClose();
                               navigate("/settings", { state: { section: "ebay", anchor: "titles" } });
@@ -1027,7 +1025,7 @@ export default function NewSessionDialog({
                       </div>
                       <div />
                       {writesTitlesOf(options) && canWriteTitles && options.titleTemplate !== USUAL_TITLE && (
-                        <p className="col-span-2 -mt-2 text-xs text-slate-500">
+                        <p className="col-span-2 -mt-2 text-xs text-faint">
                           {t(
                             agent
                               ? "newSession.titleTemplate.agentNote"
@@ -1080,12 +1078,12 @@ export default function NewSessionDialog({
                     <div />
                   )}
                   {prices !== "off" && (
-                    <p className="col-span-2 -mt-2 text-xs text-slate-500">{t(`newSession.priceNotes.${prices}`)}</p>
+                    <p className="col-span-2 -mt-2 text-xs text-faint">{t(`newSession.priceNotes.${prices}`)}</p>
                   )}
                   {/* The model that says which listings are the card: the one the session identifies with. */}
                   {pricesLocally && !identifiesLocally && modelField}
                   {pricesLocally && identifiesLocally && (
-                    <p className="col-span-2 -mt-2 text-xs text-slate-500">{t("newSession.sameModel")}</p>
+                    <p className="col-span-2 -mt-2 text-xs text-faint">{t("newSession.sameModel")}</p>
                   )}
                 </>
               )}
@@ -1102,7 +1100,7 @@ export default function NewSessionDialog({
                   </div>
                   {gradesLocally && !identifiesLocally && !pricesLocally ? modelField : <div />}
                   {gradesLocally && identifiesLocally && (
-                    <p className="col-span-2 -mt-2 text-xs text-slate-500">{t("newSession.sameModel")}</p>
+                    <p className="col-span-2 -mt-2 text-xs text-faint">{t("newSession.sameModel")}</p>
                   )}
                   <div>
                     <label className="label">{t("newSession.gradeWhat")}</label>
@@ -1134,7 +1132,7 @@ export default function NewSessionDialog({
                     <Select value={cropEngine} onChange={(v) => set("cropEngine", v)} options={engineOptions()} />
                   </div>
                   {cropsLocally && !identifiesLocally && !pricesLocally && !gradesLocally ? modelField : <div />}
-                  <p className="col-span-2 -mt-2 text-xs text-slate-500">{t(`newSession.cropNotes.${cropEngine}`)}</p>
+                  <p className="col-span-2 -mt-2 text-xs text-faint">{t(`newSession.cropNotes.${cropEngine}`)}</p>
                   {cropFields(options)}
                 </>
               )}
@@ -1155,7 +1153,7 @@ export default function NewSessionDialog({
               placeholder={t("newSession.agentInstructions.placeholder")}
               onChange={(e) => set("agentInstructions", e.target.value)}
             />
-            <p className="mt-1 text-xs text-slate-500">{t("newSession.agentInstructions.hint")}</p>
+            <p className="mt-1 text-xs text-faint">{t("newSession.agentInstructions.hint")}</p>
           </div>
         )}
         <ErrorNote>{error}</ErrorNote>
@@ -1336,9 +1334,9 @@ function KnownAttributes({
     <div className="col-span-2 space-y-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <div>
         <div className="flex items-center gap-1.5 text-sm font-medium">
-          <Zap className="h-4 w-4 text-accent" /> {t("newSession.known.title")}
+          <Zap className="h-4 w-4 text-accent dark:text-blue-400" /> {t("newSession.known.title")}
         </div>
-        <p className="mt-0.5 text-xs text-slate-500">{t("newSession.known.intro")}</p>
+        <p className="mt-0.5 text-xs text-faint">{t("newSession.known.intro")}</p>
       </div>
       <Hinted
         label={t("newSession.known.skipDetection")}
@@ -1388,7 +1386,7 @@ function KnownAttributes({
               aria-label={t("newSession.known.alphabet")}
             />
           </div>
-          <p className="col-span-2 -mt-1 text-xs text-slate-500">
+          <p className="col-span-2 -mt-1 text-xs text-faint">
             {t("newSession.known.gameNote")}
             {TCG_GAMES.includes(options.subcategory) && !options.alphabet && (
               <span className="text-amber-700 dark:text-amber-400"> {t("newSession.known.gameNoAlphabet")}</span>
@@ -1405,7 +1403,7 @@ function KnownAttributes({
             options={sportOptions()}
             aria-label={t("newSession.known.sport")}
           />
-          <p className="mt-1 text-xs text-slate-500">{t("newSession.known.sportNote")}</p>
+          <p className="mt-1 text-xs text-faint">{t("newSession.known.sportNote")}</p>
         </div>
       )}
     </div>
@@ -1431,7 +1429,7 @@ function Hinted({
   return (
     <div className="space-y-0.5">
       <Check label={label} checked={checked} onChange={onChange} disabled={disabled} />
-      <p className="pl-6 text-xs text-slate-500">
+      <p className="pl-6 text-xs text-faint">
         {hint}
         {warning && <span className="text-amber-700 dark:text-amber-400"> {warning}</span>}
       </p>
@@ -1453,7 +1451,7 @@ function MoreOptions({ initiallyOpen, children }: { initiallyOpen: boolean; chil
       >
         <ChevronRight className={clsx("h-4 w-4 shrink-0 transition-transform", open && "rotate-90")} />
         <span className="shrink-0">{t("newSession.more.label")}</span>
-        {!open && <span className="min-w-0 truncate font-normal text-slate-400">{t("newSession.more.summary")}</span>}
+        {!open && <span className="min-w-0 truncate font-normal text-faint">{t("newSession.more.summary")}</span>}
       </button>
       {open && <div className="grid grid-cols-2 gap-4">{children}</div>}
     </div>
@@ -1518,7 +1516,7 @@ function BothSides({
           // The back has to be paired with its front first.
           onChange={(v) => onChange({ bothSides: v, ...(v && !csv ? { pairing: "front_back" } : {}) })}
         />
-        <p className="pl-6 text-xs text-slate-500">
+        <p className="pl-6 text-xs text-faint">
           {csv
             ? t("newSession.bothSides.csv")
             : rich(t("newSession.bothSides.paired"), { code: (s) => <code>{s}</code> })}{" "}
@@ -1539,7 +1537,7 @@ function BothSides({
             checked={options.magicAi}
             onChange={(v) => onChange({ magicAi: v })}
           />
-          <p className="pl-6 text-xs text-slate-500">
+          <p className="pl-6 text-xs text-faint">
             {t("newSession.bothSides.magicAiHint")}
             {options.magicAi && !sport && (
               <span className="text-amber-700 dark:text-amber-400"> {t("newSession.bothSides.magicAiSportOnly")}</span>
@@ -1548,7 +1546,7 @@ function BothSides({
         </div>
       )}
       {idMode === "auto" && !custom && (options.bothSides || options.magicAi) && (
-        <p className="text-xs text-slate-500">{t("newSession.bothSides.autoNote")}</p>
+        <p className="text-xs text-faint">{t("newSession.bothSides.autoNote")}</p>
       )}
       <div>
         <label className="label">{t("newSession.bothSides.customEndpoint")}</label>
@@ -1559,7 +1557,7 @@ function BothSides({
           placeholder="collectibles/v2/…"
           spellCheck={false}
         />
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-faint">
           {idMode === "auto"
             ? t("newSession.bothSides.customEndpointHintAuto")
             : t("newSession.bothSides.customEndpointHint", { type: idModeLabels()[idMode] })}
@@ -1745,7 +1743,7 @@ function ContinueRemote({
         placeholder={t("newSession.remote.placeholder")}
         spellCheck={false}
       />
-      <p className={clsx("mt-1 text-xs", shown && !shown.ok ? "text-red-600" : "text-slate-500")}>
+      <p className={clsx("mt-1 text-xs", shown && !shown.ok ? "text-red-600 dark:text-red-400" : "text-faint")}>
         {value.trim() && !id
           ? t("newSession.remote.paste")
           : shown
@@ -1781,7 +1779,7 @@ function CsvSummary({ preview: p }: { preview: CsvPreview }) {
           </span>
         )}
       </p>
-      <p className="mt-1 text-slate-500">{t("newSession.csv.columns", { columns: p.columns.join(", ") })}</p>
+      <p className="mt-1 text-faint">{t("newSession.csv.columns", { columns: p.columns.join(", ") })}</p>
     </div>
   );
 }

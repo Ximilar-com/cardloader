@@ -20,7 +20,7 @@ export function TitleCount({ text, className }: { text: string; className?: stri
     <span
       className={clsx(
         "shrink-0 text-xs tabular-nums",
-        over ? "font-semibold text-red-600 dark:text-red-400" : "text-slate-400",
+        over ? "font-semibold text-red-600 dark:text-red-400" : "text-faint",
         className,
       )}
       title={over ? t("titles.tooLong", { count, max: MAX_TITLE }) : t("titles.countHint", { max: MAX_TITLE })}

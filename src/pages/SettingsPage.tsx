@@ -261,7 +261,7 @@ export default function SettingsPage() {
       <header className="flex items-center gap-4 border-b border-slate-200 px-6 py-4 dark:border-slate-800">
         <h1 className="text-lg font-semibold">{t("settings.title")}</h1>
         <div className="flex-1" />
-        {saved && !dirty && <span className="text-sm text-emerald-600">{t("common.saved")}</span>}
+        {saved && !dirty && <span className="text-sm text-emerald-700 dark:text-emerald-400">{t("common.saved")}</span>}
         {dirty && (
           <span className="flex items-center gap-1.5 text-sm font-medium text-amber-700 dark:text-amber-400">
             <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" /> {t("settings.unsavedChanges")}
@@ -291,7 +291,7 @@ export default function SettingsPage() {
               className={clsx(
                 "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm",
                 tab === key
-                  ? "bg-accent/10 font-medium text-accent"
+                  ? "bg-accent/10 font-medium text-accent dark:text-blue-400"
                   : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
               )}
               aria-current={tab === key ? "page" : undefined}
@@ -328,13 +328,16 @@ export default function SettingsPage() {
                   done={view.tokenSet}
                   text={rich(t("settings.ximilar.text"), {
                     link: (s) => (
-                      <button className="text-accent underline" onClick={() => openLink(ximilarApp("settings"))}>
+                      <button
+                        className="text-accent dark:text-blue-400 underline"
+                        onClick={() => openLink(ximilarApp("settings"))}
+                      >
                         {s}
                       </button>
                     ),
                     signup: (s) => (
                       <button
-                        className="text-accent underline"
+                        className="text-accent dark:text-blue-400 underline"
                         onClick={() => openLink(ximilarSignUp("settings-trial"))}
                       >
                         {s}
@@ -365,7 +368,7 @@ export default function SettingsPage() {
                         </button>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-faint">
                       {view.tokenSet
                         ? view.tokenStorage === "keychain"
                           ? t("settings.ximilar.storedKeychain")
@@ -420,7 +423,7 @@ export default function SettingsPage() {
                         {t("settings.ximilar.baseUrl")}
                         {draft.apiBaseUrl.trim() !== DEFAULT_API && (
                           <button
-                            className="text-xs font-normal text-accent"
+                            className="text-xs font-normal text-accent dark:text-blue-400"
                             onClick={() => set("apiBaseUrl", DEFAULT_API)}
                           >
                             {t("settings.ximilar.reset")}
@@ -432,7 +435,9 @@ export default function SettingsPage() {
                         value={draft.apiBaseUrl}
                         onChange={(e) => set("apiBaseUrl", e.target.value)}
                       />
-                      {invalid.apiBaseUrl && <p className="mt-1 text-xs text-red-600">{invalid.apiBaseUrl}</p>}
+                      {invalid.apiBaseUrl && (
+                        <p className="mt-1 text-xs text-red-600 dark:text-red-400">{invalid.apiBaseUrl}</p>
+                      )}
                     </div>
                   </div>
                 </Section>
@@ -483,14 +488,17 @@ export default function SettingsPage() {
                     />
                   </div>
                   {draft.engine === "local" && (
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-faint">
                       {rich(
                         t("settings.sessions.localUses", {
                           model: models?.find((m) => m.id === draft.localModel)?.name ?? draft.localModel,
                         }),
                         {
                           link: (s) => (
-                            <button className="text-accent hover:underline" onClick={() => setTab("models")}>
+                            <button
+                              className="text-accent dark:text-blue-400 hover:underline"
+                              onClick={() => setTab("models")}
+                            >
                               {s}
                             </button>
                           ),
@@ -667,7 +675,7 @@ export default function SettingsPage() {
                       {t("settings.scanner.pageHeight")}
                       {(draft.scan.pageWidthMm !== 66 || draft.scan.pageHeightMm !== 92) && (
                         <button
-                          className="text-xs font-normal text-accent"
+                          className="text-xs font-normal text-accent dark:text-blue-400"
                           onClick={() => set("scan", { ...draft.scan, pageWidthMm: 66, pageHeightMm: 92 })}
                         >
                           {t("settings.scanner.resetPage")}
@@ -680,7 +688,7 @@ export default function SettingsPage() {
                       value={draft.scan.pageHeightMm}
                       onChange={(e) => setScan("pageHeightMm", Number(e.target.value))}
                     />
-                    {invalid.page && <p className="mt-1 text-xs text-red-600">{invalid.page}</p>}
+                    {invalid.page && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{invalid.page}</p>}
                   </div>
                   <Field
                     label={t("settings.scanner.multifeed")}
@@ -710,7 +718,7 @@ export default function SettingsPage() {
                     />
                   )}
                 </div>
-                <p className="text-xs text-slate-500">{t("settings.scanner.note")}</p>
+                <p className="text-xs text-faint">{t("settings.scanner.note")}</p>
               </Section>
             )}
             {tab === "agents" && (
@@ -838,7 +846,7 @@ function AgentsTab({
                 disabled={!draft.enabled}
                 onChange={(v) => set({ [p.key]: v })}
               />
-              <p className="ml-6 text-xs text-slate-500">{p.hint}</p>
+              <p className="ml-6 text-xs text-faint">{p.hint}</p>
             </div>
           ))}
         </div>
@@ -855,7 +863,7 @@ function AgentsTab({
             placeholder={t("settings.agents.instructions.placeholder")}
             onChange={(e) => set({ instructions: e.target.value })}
           />
-          <p className="mt-1 text-xs text-slate-500">{t("settings.agents.instructions.hint")}</p>
+          <p className="mt-1 text-xs text-faint">{t("settings.agents.instructions.hint")}</p>
         </div>
         <div className="flex items-end gap-3">
           <div>
@@ -868,7 +876,7 @@ function AgentsTab({
               onChange={(e) => set({ port: Number(e.target.value) })}
             />
           </div>
-          <p className="pb-2 text-xs text-slate-500">{portProblem ?? t("settings.agents.portHint")}</p>
+          <p className="pb-2 text-xs text-faint">{portProblem ?? t("settings.agents.portHint")}</p>
         </div>
         {status?.error ? (
           <Status ok={false} text={status.error} />
@@ -882,7 +890,7 @@ function AgentsTab({
             }
           />
         ) : (
-          draft.enabled && <p className="text-sm text-slate-500">{t("settings.agents.saveToStart")}</p>
+          draft.enabled && <p className="text-sm text-faint">{t("settings.agents.saveToStart")}</p>
         )}
       </Section>
       {status?.running && (
@@ -898,7 +906,7 @@ function AgentsTab({
                   "rounded px-3 py-1 text-sm font-medium",
                   app === key
                     ? "bg-white shadow-xs dark:bg-slate-800"
-                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200",
+                    : "text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200",
                 )}
               >
                 {label}
@@ -957,7 +965,7 @@ function AgentsTab({
               </div>
             )}
           </div>
-          <p className="text-xs text-slate-500">{t("settings.agents.connect.tryAsking")}</p>
+          <p className="text-xs text-faint">{t("settings.agents.connect.tryAsking")}</p>
         </Section>
       )}
     </>
@@ -1007,7 +1015,7 @@ function ClaudeDesktopSetup({ snippet }: { snippet: string }) {
   return (
     <>
       {state && !state.installed && (
-        <p className="text-sm text-slate-500">{t("settings.agents.connect.claudeDesktopMissing")}</p>
+        <p className="text-sm text-faint">{t("settings.agents.connect.claudeDesktopMissing")}</p>
       )}
       {state?.installed && (
         <div className="space-y-2">
@@ -1056,7 +1064,7 @@ function Snippet({ label, hint, text }: { label: string; hint?: string; text: st
   return (
     <div>
       <div className="label">{label}</div>
-      {hint && <p className="mb-1 text-xs break-words text-slate-500">{hint}</p>}
+      {hint && <p className="mb-1 text-xs break-words text-faint">{hint}</p>}
       <div className="flex items-start gap-2">
         <pre className="selectable min-w-0 flex-1 overflow-x-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-xs dark:bg-slate-900">
           {text}
@@ -1095,7 +1103,7 @@ function DriverSettings({ device, disabled }: { device: string | null; disabled:
         <button className="btn" onClick={configure} disabled={disabled || !device || state === "open"}>
           <SlidersHorizontal className="h-4 w-4" /> {t("settings.scanner.driver.button")}
         </button>
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-faint">
           {state === "open"
             ? t("settings.scanner.driver.open")
             : state === "saved"
@@ -1125,7 +1133,7 @@ function About() {
       text={rich(t("settings.about.text"), {
         link: (s) => (
           <button
-            className="text-accent underline"
+            className="text-accent dark:text-blue-400 underline"
             onClick={() => openLink("https://github.com/Ximilar-com/cardloader/releases")}
           >
             {s}
@@ -1135,7 +1143,7 @@ function About() {
     >
       {info && (
         <dl className="grid grid-cols-[120px_1fr] items-center gap-x-4 gap-y-2 text-sm">
-          <dt className="text-slate-500">{t("settings.about.version")}</dt>
+          <dt className="text-faint">{t("settings.about.version")}</dt>
           <dd className="flex items-center gap-3">
             {info.version}
             <button
@@ -1147,12 +1155,12 @@ function About() {
               {t("settings.about.checkUpdates")}
             </button>
             {status === "current" && (
-              <span className="flex items-center gap-1 text-xs text-slate-500">
+              <span className="flex items-center gap-1 text-xs text-faint">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> {t("settings.about.upToDate")}
               </span>
             )}
           </dd>
-          <dt className="text-slate-500">{t("settings.about.dataFolder")}</dt>
+          <dt className="text-faint">{t("settings.about.dataFolder")}</dt>
           <dd className="flex min-w-0 items-center gap-2">
             <span className="selectable truncate font-mono text-xs" title={info.dataDir}>
               {info.dataDir}
@@ -1161,7 +1169,7 @@ function About() {
               <FolderOpen className="h-3.5 w-3.5" /> {t("common.open")}
             </button>
           </dd>
-          <dt className="text-slate-500">{t("settings.about.spaceUsed")}</dt>
+          <dt className="text-faint">{t("settings.about.spaceUsed")}</dt>
           <dd>{t("settings.about.space", { size: bytes(info.dataBytes) })}</dd>
         </dl>
       )}
@@ -1185,7 +1193,7 @@ function UpdateNotice() {
           {rich(t("settings.about.available", { version: info.version }), {
             link: (s) => (
               <button
-                className="text-accent underline"
+                className="text-accent dark:text-blue-400 underline"
                 onClick={() => openLink(`https://github.com/Ximilar-com/cardloader/releases/tag/v${info.version}`)}
               >
                 {s}
@@ -1205,7 +1213,7 @@ function UpdateNotice() {
               style={{ width: `${pct}%` }}
             />
           </div>
-          <p className="text-xs text-slate-500 tabular-nums">
+          <p className="text-xs text-faint tabular-nums">
             {!progress
               ? t("settings.about.starting")
               : progress.total && progress.downloaded >= progress.total
@@ -1214,7 +1222,7 @@ function UpdateNotice() {
           </p>
         </div>
       ) : (
-        <p className="text-xs text-slate-500">{t("settings.about.installNote")}</p>
+        <p className="text-xs text-faint">{t("settings.about.installNote")}</p>
       )}
     </div>
   );
@@ -1383,14 +1391,17 @@ function EbayTab({
         done={keysReady}
         text={rich(t("settings.ebay.keys.text"), {
           link: (s) => (
-            <button className="text-accent underline" onClick={() => openLink("https://developer.ebay.com/my/keys")}>
+            <button
+              className="text-accent dark:text-blue-400 underline"
+              onClick={() => openLink("https://developer.ebay.com/my/keys")}
+            >
               {s}
             </button>
           ),
           b: (s) => <b>{s}</b>,
         })}
       >
-        <p className="-mt-1 text-xs text-slate-500">{t("settings.ebay.keys.search")}</p>
+        <p className="-mt-1 text-xs text-faint">{t("settings.ebay.keys.search")}</p>
         <div className="grid grid-cols-2 gap-4">
           <Field
             label={t("settings.ebay.keys.searchSite")}
@@ -1398,7 +1409,7 @@ function EbayTab({
             options={ebaySiteOptions()}
             onChange={(v) => setEbay({ searchMarketplace: v })}
           />
-          <p className="self-end pb-2 text-xs text-slate-500">{t("settings.ebay.keys.searchSiteHint")}</p>
+          <p className="self-end pb-2 text-xs text-faint">{t("settings.ebay.keys.searchSiteHint")}</p>
           <Field
             label={t("settings.ebay.keys.environment")}
             value={ebay.sandbox ? "sandbox" : "production"}
@@ -1452,7 +1463,7 @@ function EbayTab({
                 </button>
               )}
             </div>
-            <p className="mt-1 text-xs text-slate-500">{t("settings.ebay.keys.certNote")}</p>
+            <p className="mt-1 text-xs text-faint">{t("settings.ebay.keys.certNote")}</p>
           </div>
         </div>
       </Section>
@@ -1490,7 +1501,7 @@ function EbayTab({
                 <LogIn className="h-4 w-4" />{" "}
                 {connecting ? t("settings.ebay.account.waiting") : t("settings.ebay.account.connect")}
               </button>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-faint">
                 {keysChanged
                   ? t("settings.ebay.account.saveKeysFirst")
                   : !keysReady
@@ -1501,7 +1512,10 @@ function EbayTab({
               </span>
               <div className="flex-1" />
               {pasted === null && keysReady && (
-                <button className="text-xs text-accent hover:underline" onClick={() => setPasted("")}>
+                <button
+                  className="text-xs text-accent dark:text-blue-400 hover:underline"
+                  onClick={() => setPasted("")}
+                >
                   {t("settings.ebay.account.pasteInstead")}
                 </button>
               )}
@@ -1525,7 +1539,7 @@ function EbayTab({
                     {t("settings.ebay.account.connectButton")}
                   </button>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">{t("settings.ebay.account.pasteHelp")}</p>
+                <p className="mt-1 text-xs text-faint">{t("settings.ebay.account.pasteHelp")}</p>
               </div>
             )}
           </div>
@@ -1539,7 +1553,7 @@ function EbayTab({
           text={t("settings.ebay.listings.text")}
         >
           {!current ? (
-            <p className="text-sm text-slate-500">{t("settings.ebay.listings.loading")}</p>
+            <p className="text-sm text-faint">{t("settings.ebay.listings.loading")}</p>
           ) : current.error ? (
             <ErrorNote>{current.error}</ErrorNote>
           ) : (
@@ -1626,7 +1640,7 @@ function EbayTab({
                   <button className="btn" onClick={() => setReloads((n) => n + 1)}>
                     <RefreshCw className="h-4 w-4" /> {t("settings.ebay.listings.reload")}
                   </button>
-                  <span className="text-xs text-slate-500">{t("settings.ebay.listings.reloadHint")}</span>
+                  <span className="text-xs text-faint">{t("settings.ebay.listings.reloadHint")}</span>
                 </div>
               </>
             )
@@ -1639,7 +1653,10 @@ function EbayTab({
         done={view.imgbbKeySet}
         text={rich(t("settings.ebay.hosting.text"), {
           link: (s) => (
-            <button className="text-accent underline" onClick={() => openLink("https://api.imgbb.com/")}>
+            <button
+              className="text-accent dark:text-blue-400 underline"
+              onClick={() => openLink("https://api.imgbb.com/")}
+            >
               {s}
             </button>
           ),
@@ -1696,7 +1713,7 @@ function Section({
           {title}
           {done && <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-label={t("settings.tokenSaved")} />}
         </h2>
-        {text && <p className="mt-0.5 text-sm text-slate-500">{text}</p>}
+        {text && <p className="mt-0.5 text-sm text-faint">{text}</p>}
       </div>
       {children}
     </section>
@@ -1760,7 +1777,12 @@ function colorOptions(): SelectOption<Settings["scan"]["color"]>[] {
 
 function Status({ ok, text }: { ok: boolean; text: string }) {
   return (
-    <div className={clsx("flex items-center gap-1.5", ok ? "text-emerald-600" : "text-red-600")}>
+    <div
+      className={clsx(
+        "flex items-center gap-1.5",
+        ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400",
+      )}
+    >
       {ok ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
       <span className="selectable">{text}</span>
     </div>
@@ -1792,12 +1814,12 @@ function EngineOption({
           : "border-slate-200 hover:border-slate-300 dark:border-slate-700",
       )}
     >
-      <span className="flex items-center gap-2 text-accent">
+      <span className="flex items-center gap-2 text-accent dark:text-blue-400">
         {icon}
         <span className="text-sm font-medium text-slate-900 dark:text-slate-100">{title}</span>
-        {badge && <span className="text-[11px] text-slate-400">{badge}</span>}
+        {badge && <span className="text-[11px] text-slate-600 dark:text-slate-400">{badge}</span>}
       </span>
-      <span className="text-xs text-slate-500">{text}</span>
+      <span className="text-xs text-slate-600 dark:text-slate-400">{text}</span>
     </button>
   );
 }

@@ -23,7 +23,7 @@ const STYLES: Record<string, string> = {
   stopped: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
   completed: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
   failed: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
-  queued: "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
+  queued: "bg-slate-100 text-faint dark:bg-slate-800",
   recognizing: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
   grading: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
   done: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
@@ -89,7 +89,7 @@ export default function StatusChip({
 
 export function ConfidenceChip({ value }: { value: string | null }) {
   const t = useT();
-  if (!value) return <span className="text-slate-400">—</span>;
+  if (!value) return <span className="text-faint">—</span>;
   // Neither has a match score: a neutral chip says who read the card.
   if (value === "local" || value === "agent")
     return (
@@ -139,7 +139,7 @@ export function ReviewMark() {
   const t = useT();
   return (
     <span className="shrink-0" title={t("status.toReviewTitle")} aria-label={t("status.toReview")}>
-      <CircleQuestionMark className="h-[18px] w-[18px] text-orange-500" strokeWidth={2.5} />
+      <CircleQuestionMark className="h-[18px] w-[18px] text-orange-600 dark:text-orange-500" strokeWidth={2.5} />
     </span>
   );
 }

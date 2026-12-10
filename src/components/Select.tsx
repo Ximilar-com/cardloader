@@ -148,9 +148,9 @@ export default function Select<T extends string>({
         {selected ? (
           <Line option={selected} />
         ) : (
-          <span className="flex-1 text-slate-400">{placeholder ?? t("common.select")}</span>
+          <span className="flex-1 text-faint">{placeholder ?? t("common.select")}</span>
         )}
-        <ChevronDown className={clsx("h-4 w-4 shrink-0 text-slate-400 transition-transform", open && "rotate-180")} />
+        <ChevronDown className={clsx("h-4 w-4 shrink-0 text-icon transition-transform", open && "rotate-180")} />
       </button>
       {at && (
         <div
@@ -181,7 +181,9 @@ export default function Select<T extends string>({
               onMouseEnter={() => !o.disabled && setActive(i)}
               onClick={() => pick(o)}
             >
-              <Check className={clsx("h-4 w-4 shrink-0 text-accent", o.value !== value && "invisible")} />
+              <Check
+                className={clsx("h-4 w-4 shrink-0 text-accent dark:text-blue-400", o.value !== value && "invisible")}
+              />
               <Line option={o} />
             </div>
           ))}
@@ -195,10 +197,10 @@ function Line<T extends string>({ option: o }: { option: SelectOption<T> }) {
   const Icon = o.icon;
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
-      {Icon && <Icon className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />}
+      {Icon && <Icon className="h-4 w-4 shrink-0 text-faint" />}
       {/* The label keeps its room; a hint that doesn't fit is cut first (long languages). */}
       <span className="max-w-full shrink-0 truncate">{o.label}</span>
-      {o.hint && <span className="min-w-0 truncate text-xs text-slate-400">{o.hint}</span>}
+      {o.hint && <span className="min-w-0 truncate text-xs text-faint">{o.hint}</span>}
       {o.badge && (
         <>
           <span className="flex-1" />
