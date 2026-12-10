@@ -237,6 +237,13 @@ function SessionView({ id }: { id: string }) {
       .catch((e) => setError(errorText(e)));
   }, []);
 
+  /** Analyses cards again: the given ones, else every failed one. No new card comes, so the list stays where it is
+   * instead of following the run to its end. */
+  const analyseAgain = (itemIds?: number[]) => {
+    setFollow(false);
+    return api.retryItems(id, itemIds).then(() => api.runSession(id, false));
+  };
+
   const rows = useMemo(() => items.map(rowFromItem), [items]);
   const shown = useMemo(() => sortRows(filterRows(rows, filter, query), sort), [rows, filter, query, sort]);
   const tally = useMemo(
@@ -493,10 +500,7 @@ function SessionView({ id }: { id: string }) {
                 </button>
               )}
               {!active && counts.errors > 0 && (
-                <button
-                  className="btn"
-                  onClick={() => act(() => api.retryItems(id).then(() => api.runSession(id, false)))}
-                >
+                <button className="btn" onClick={() => act(() => analyseAgain())}>
                   <RotateCcw className="h-4 w-4" /> {t("session.retryFailed", { count: counts.errors })}
                 </button>
               )}
@@ -735,14 +739,7 @@ function SessionView({ id }: { id: string }) {
                 className="btn px-2 py-1 text-xs"
                 disabled={active}
                 title={active ? t("session.bulk.waitUntilFinished") : t("session.bulk.analyseAgainTitle")}
-                onClick={() =>
-                  act(() =>
-                    api.retryItems(id, checkedIds).then(() => {
-                      setChecked(new Set());
-                      return api.runSession(id, false);
-                    }),
-                  )
-                }
+                onClick={() => act(() => analyseAgain(checkedIds).then(() => setChecked(new Set())))}
               >
                 <RotateCcw className="h-3.5 w-3.5" /> {t("session.bulk.analyseAgain")}
               </button>
@@ -903,11 +900,7 @@ function SessionView({ id }: { id: string }) {
             setSelected(null);
             setDetail(null);
           }}
-          onRetry={
-            detail.status === "error" && !active
-              ? () => act(() => api.retryItems(id, [detail.id]).then(() => api.runSession(id, false)))
-              : undefined
-          }
+          onRetry={detail.status === "error" && !active ? () => act(() => analyseAgain([detail.id])) : undefined}
           ebay={
             detail.ebay && (
               <EbaySection

@@ -256,8 +256,15 @@ function counts(id: string) {
 }
 
 /** A copy, as the real IPC delivers: React must see a new object. */
+/** A number no session has, even after one was deleted. */
+function newSessionId(): string {
+  return `demo-${Math.max(0, ...sessions.map((x) => Number(x.id.replace("demo-", "")) || 0)) + 1}`;
+}
+
 function session(id: string): Session {
-  const s = sessions.find((x) => x.id === id)!;
+  const s = sessions.find((x) => x.id === id);
+  // As `Db::session`: the preview keeps nothing over a reload, so a session made before one isn't there any more.
+  if (!s) throw `session ${id} not found`;
   s.counts = counts(id);
   return structuredClone(s);
 }
@@ -1025,6 +1032,31 @@ function simulate(id: string) {
       }, 3000);
     }
   }, 700);
+}
+
+/** Analyses the queued cards again, one after another, as `Runner::analyse_queued` does: no new cards. */
+function analyseQueued(id: string) {
+  const s = sessions.find((x) => x.id === id)!;
+  const queue = (items.get(id) ?? []).filter((i) => i.status === "queued");
+  s.status = "running";
+  void emit("session-updated", session(id));
+  const step = (i: ItemDetail, status: ItemDetail["status"]) => {
+    i.status = status;
+    void emit("item-updated", summary(i));
+    void emit("session-updated", session(id));
+  };
+  queue.forEach((i, n) => {
+    setTimeout(() => step(i, "recognizing"), n * 2500);
+    setTimeout(() => step(i, "grading"), n * 2500 + 1200);
+    setTimeout(() => step(i, "done"), n * 2500 + 2400);
+  });
+  setTimeout(
+    () => {
+      s.status = "completed";
+      void emit("session-updated", session(id));
+    },
+    queue.length * 2500 + 200,
+  );
 }
 
 const remote = {
@@ -1808,7 +1840,7 @@ export function installDemo(snapshot?: Snapshot) {
           const n = a.session as unknown as Session;
           const s: Session = {
             ...n,
-            id: `demo-${sessions.length + 1}`,
+            id: newSessionId(),
             status: "draft",
             error: null,
             createdAt: now(),
@@ -1859,7 +1891,7 @@ export function installDemo(snapshot?: Snapshot) {
           const n = a.session as unknown as Session;
           const s: Session = {
             ...n,
-            id: `demo-${sessions.length + 1}`,
+            id: newSessionId(),
             status: "completed",
             error: null,
             createdAt: now(),
@@ -1979,7 +2011,21 @@ export function installDemo(snapshot?: Snapshot) {
         case "get_remote_session":
           return { session: { ...remote, id: a.id }, summary: null };
         case "run_session":
-          return simulate(a.id);
+          // As in Rust: `source: false` analyses only the queued cards again, nothing new from the source.
+          return a.source === false ? analyseQueued(a.id) : simulate(a.id);
+        case "retry_items": {
+          // As `db::requeue`: the chosen finished or failed cards (else every failed one) go back to the queue.
+          const wanted = a.itemIds as number[] | null | undefined;
+          const again = (items.get(a.id) ?? []).filter((i) =>
+            wanted ? wanted.includes(i.id) && (i.status === "done" || i.status === "error") : i.status === "error",
+          );
+          for (const i of again) {
+            Object.assign(i, { status: "queued", error: null });
+            void emit("item-updated", summary(i));
+          }
+          void emit("session-updated", session(a.id));
+          return again.length;
+        }
         case "add_to_cards": {
           // The finished identified cards get a price, a grade or a crop, as a run of only those stages would give.
           const add = a.add as { prices?: string | null; grading?: string | null; crops?: boolean };
