@@ -86,7 +86,7 @@ const messages: Messages<typeof en> = {
   },
   ximilarApp: {
     view: "Ver no Ximilar App",
-    viewTitle: "Abre esta sessão no Ximilar App, no navegador. As alterações feitas lá não voltam para o Cardloader.",
+    viewTitle: "Ver no Ximilar App – as alterações feitas lá não voltam",
     cardsCloud: "Cards Cloud no Ximilar App",
   },
 };

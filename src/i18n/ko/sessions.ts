@@ -83,7 +83,7 @@ const messages: Messages<typeof en> = {
   },
   ximilarApp: {
     view: "Ximilar App에서 보기",
-    viewTitle: "이 세션을 브라우저의 Ximilar App에서 엽니다. 그곳에서 변경한 내용은 Cardloader에 반영되지 않습니다.",
+    viewTitle: "Ximilar App에서 보기(그곳의 변경 내용은 돌아오지 않음)",
     cardsCloud: "Ximilar App의 Cards Cloud",
   },
 };

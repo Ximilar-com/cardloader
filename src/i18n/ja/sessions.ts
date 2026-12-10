@@ -83,7 +83,7 @@ const messages: Messages<typeof en> = {
   },
   ximilarApp: {
     view: "Ximilar Appで表示",
-    viewTitle: "このセッションをブラウザーのXimilar Appで開きます。そこでの変更はCardloaderには反映されません。",
+    viewTitle: "Ximilar Appで表示（そこでの変更は戻りません）",
     cardsCloud: "Ximilar AppのCards Cloud",
   },
 };

@@ -85,8 +85,7 @@ export default {
   },
   ximilarApp: {
     view: "View in Ximilar App",
-    viewTitle:
-      "Opens this session in the Ximilar App, in your browser. Changes made there don’t come back to Cardloader.",
+    viewTitle: "View in the Ximilar App – changes made there don’t come back",
     cardsCloud: "Cards Cloud in Ximilar App",
   },
 };
