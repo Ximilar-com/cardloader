@@ -6,7 +6,7 @@ export default {
   lastWeek: "Last 7 days",
   defaultsTitle: "Defaults for new sessions",
   runSetupAgain: "Run setup again",
-  activity: "Activity",
+  activity: "Cards analysed per week",
   lastSessions: "Last sessions",
   allSessions: "All sessions",
   week: {
@@ -14,16 +14,12 @@ export default {
     dayCards: { one: "{date}: {count} card", other: "{date}: {count} cards" },
     today: "Today",
   },
-  heatmap: {
-    activeDays: {
-      one: "Cards were analysed on {count} day in the last year.",
-      other: "Cards were analysed on {count} days in the last year.",
-    },
-    dayCards: { one: "{date}: {count} card", other: "{date}: {count} cards" },
-    dayNone: "{date}: no scanning",
-    noScanning: "No scanning",
-    fewer: "Fewer",
-    moreCards: "More cards",
+  weekly: {
+    total: { one: "card in the last 12 months", other: "cards in the last 12 months" },
+    activeDays: { one: "day with cards analysed", other: "days with cards analysed" },
+    busiest: { one: "card in the busiest week ({range})", other: "cards in the busiest week ({range})" },
+    weekCards: { one: "{range}: {count} card", other: "{range}: {count} cards" },
+    none: "No cards analysed in the last 12 months.",
   },
   totals: {
     cards: "Cards",

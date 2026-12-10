@@ -7,7 +7,7 @@ const messages: Messages<typeof en> = {
   lastWeek: "Últimos 7 dias",
   defaultsTitle: "Padrões para novas sessões",
   runSetupAgain: "Refazer a configuração",
-  activity: "Atividade",
+  activity: "Cartas analisadas por semana",
   lastSessions: "Últimas sessões",
   allSessions: "Todas as sessões",
   week: {
@@ -15,16 +15,15 @@ const messages: Messages<typeof en> = {
     dayCards: { one: "{date}: {count} carta", other: "{date}: {count} cartas" },
     today: "Hoje",
   },
-  heatmap: {
-    activeDays: {
-      one: "Cartas foram analisadas em {count} dia no último ano.",
-      other: "Cartas foram analisadas em {count} dias no último ano.",
+  weekly: {
+    total: { one: "carta nos últimos 12 meses", other: "cartas nos últimos 12 meses" },
+    activeDays: { one: "dia com cartas analisadas", other: "dias com cartas analisadas" },
+    busiest: {
+      one: "carta na semana mais movimentada ({range})",
+      other: "cartas na semana mais movimentada ({range})",
     },
-    dayCards: { one: "{date}: {count} carta", other: "{date}: {count} cartas" },
-    dayNone: "{date}: nada escaneado",
-    noScanning: "Nada escaneado",
-    fewer: "Menos",
-    moreCards: "Mais cartas",
+    weekCards: { one: "{range}: {count} carta", other: "{range}: {count} cartas" },
+    none: "Nenhuma carta analisada nos últimos 12 meses.",
   },
   totals: {
     cards: "Cartas",

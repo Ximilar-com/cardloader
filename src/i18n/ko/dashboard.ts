@@ -7,7 +7,7 @@ const messages: Messages<typeof en> = {
   lastWeek: "최근 7일",
   defaultsTitle: "새 세션 기본값",
   runSetupAgain: "설정 마법사 다시 실행",
-  activity: "활동",
+  activity: "주별 분석한 카드",
   lastSessions: "최근 세션",
   allSessions: "모든 세션",
   week: {
@@ -15,15 +15,12 @@ const messages: Messages<typeof en> = {
     dayCards: { other: "{date}: 카드 {count}장" },
     today: "오늘",
   },
-  heatmap: {
-    activeDays: {
-      other: "지난 1년 동안 {count}일 카드를 분석했습니다.",
-    },
-    dayCards: { other: "{date}: 카드 {count}장" },
-    dayNone: "{date}: 스캔 없음",
-    noScanning: "스캔 없음",
-    fewer: "적음",
-    moreCards: "많음",
+  weekly: {
+    total: { other: "지난 12개월 동안 분석한 카드 수" },
+    activeDays: { other: "카드를 분석한 일수" },
+    busiest: { other: "가장 많이 분석한 주의 카드 수({range})" },
+    weekCards: { other: "{range}: 카드 {count}장" },
+    none: "지난 12개월 동안 분석한 카드가 없습니다.",
   },
   totals: {
     cards: "카드",
