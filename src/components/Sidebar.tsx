@@ -30,7 +30,7 @@ export default function Sidebar() {
     <nav className="flex w-[84px] shrink-0 flex-col items-center bg-rail py-3 text-white print:hidden">
       <div className="mb-5 flex flex-col items-center" title="Cardloader">
         <Logo className="h-10 w-10" />
-        <span className="mt-1 text-[10px] font-semibold tracking-wide text-white/80">cardloader</span>
+        <span className="mt-1 text-2xs font-semibold tracking-wide text-white/80">cardloader</span>
       </div>
       <div className="flex flex-1 flex-col items-center gap-1">
         {NAV.map(({ to, label, icon: Icon, match }) => (
@@ -41,7 +41,7 @@ export default function Sidebar() {
             className={({ isActive }) => {
               const active = isActive || match.some((m) => pathname.startsWith(m));
               return clsx(
-                "flex w-[72px] flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-medium transition-colors",
+                "flex w-[72px] flex-col items-center gap-1 rounded-lg py-2 text-2xs font-medium transition-colors",
                 active ? "bg-rail-active text-white" : "text-white/70 hover:bg-rail-hover hover:text-white",
               );
             }}
@@ -50,7 +50,7 @@ export default function Sidebar() {
               <Icon className="h-5 w-5" strokeWidth={1.8} />
               {to === "/picklist" && toPull > 0 && (
                 <span
-                  className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-amber-400 px-1 text-center text-[10px] leading-4 font-semibold text-slate-900 tabular-nums"
+                  className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-amber-400 px-1 text-center text-2xs leading-4 font-semibold text-slate-900 tabular-nums"
                   title={t("inventory.toPull", { count: toPull })}
                 >
                   {toPull > 99 ? "99+" : toPull}
@@ -72,7 +72,7 @@ export default function Sidebar() {
       {/* In Settings the About tab carries the dot instead. */}
       {update && !pathname.startsWith("/settings") && (
         <button
-          className="mb-2 flex w-16 flex-col items-center gap-1 rounded-lg bg-emerald-600/90 py-2 text-[11px] font-medium text-white hover:bg-emerald-600"
+          className="mb-2 flex w-16 flex-col items-center gap-1 rounded-lg bg-emerald-600/90 py-2 text-2xs font-medium text-white hover:bg-emerald-600"
           title={t("sidebar.updateAvailable", { version: update })}
           onClick={() => navigate("/settings", { state: { section: "about" } })}
         >

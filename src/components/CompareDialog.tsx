@@ -69,7 +69,7 @@ export default function CompareDialog({ session, onClose }: { session: Session; 
         )}
         {results.length > 1 && (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-slate-500">
+            <thead className="text-left text-xs text-faint">
               <tr>
                 <th className="py-1 font-medium">{t("models.compare.model")}</th>
                 <th className="py-1 text-right font-medium">{t("models.compare.sameName")}</th>
@@ -172,7 +172,7 @@ function CompareRun({
               style={{ width: total ? `${(rows.length / total) * 100}%` : "5%" }}
             />
           </div>
-          <p className="text-xs text-slate-500 tabular-nums">
+          <p className="text-xs text-faint tabular-nums">
             {total == null
               ? t("models.compare.loadingModel")
               : t("models.compare.progress", { done: rows.length, count: total })}
@@ -201,7 +201,7 @@ function CompareRun({
       {done.length > 0 && (
         <div className="max-h-80 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-800">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-slate-50 text-left text-xs text-slate-500 dark:bg-slate-900">
+            <thead className="sticky top-0 bg-slate-50 text-left text-xs text-faint dark:bg-slate-900">
               <tr>
                 <th className="px-3 py-1.5 font-medium">#</th>
                 <th className="px-3 py-1.5 font-medium">Ximilar</th>
@@ -213,15 +213,15 @@ function CompareRun({
             <tbody className="selectable">
               {done.map((r) => (
                 <tr key={r.itemId} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="px-3 py-1.5 text-xs text-slate-400 tabular-nums">{r.seq}</td>
+                  <td className="px-3 py-1.5 text-xs text-faint tabular-nums">{r.seq}</td>
                   <td className="max-w-56 truncate px-3 py-1.5" title={r.ximilar}>
                     {r.ximilar}
                   </td>
                   <td
-                    className={clsx("max-w-56 truncate px-3 py-1.5", r.error && "text-red-600")}
+                    className={clsx("max-w-56 truncate px-3 py-1.5", r.error && "text-red-600 dark:text-red-400")}
                     title={r.error ?? r.local}
                   >
-                    {r.error ?? (r.local || <span className="text-slate-400">{t("models.compare.nothingRead")}</span>)}
+                    {r.error ?? (r.local || <span className="text-faint">{t("models.compare.nothingRead")}</span>)}
                   </td>
                   <td className="px-3 py-1.5">
                     <Mark ok={r.nameMatches} />
@@ -235,7 +235,7 @@ function CompareRun({
           </table>
         </div>
       )}
-      {report && report.cards === 0 && <p className="text-sm text-slate-500">{t("models.compare.noCards")}</p>}
+      {report && report.cards === 0 && <p className="text-sm text-faint">{t("models.compare.noCards")}</p>}
     </div>
   );
 }
@@ -245,16 +245,16 @@ function Mark({ ok }: { ok: boolean }) {
   return ok ? (
     <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-label={t("models.compare.same")} />
   ) : (
-    <XCircle className="h-4 w-4 text-slate-300 dark:text-slate-600" aria-label={t("models.compare.different")} />
+    <XCircle className="h-4 w-4 text-icon" aria-label={t("models.compare.different")} />
   );
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-900">
-      <div className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">{label}</div>
+      <div className="text-2xs font-medium tracking-wide text-faint uppercase">{label}</div>
       <div className="text-xl font-semibold tabular-nums">{value}</div>
-      {sub && <div className="text-xs text-slate-500">{sub}</div>}
+      {sub && <div className="text-xs text-faint">{sub}</div>}
     </div>
   );
 }

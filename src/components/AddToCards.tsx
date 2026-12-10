@@ -185,7 +185,7 @@ export default function AddToCardsDialog({
             <label className="label">{t("detail.market.site")}</label>
             <Select value={site ?? defaultSite} onChange={setSite} options={ebaySiteOptions()} />
           </div>
-          <p className="col-span-2 -mt-2 text-xs text-slate-500">{t(`newSession.priceNotes.${pricesBy}`)}</p>
+          <p className="col-span-2 -mt-2 text-xs text-faint">{t(`newSession.priceNotes.${pricesBy}`)}</p>
           {pricesLocally && modelField}
         </Part>
 
@@ -219,7 +219,7 @@ export default function AddToCardsDialog({
             <Select value={cropBy} onChange={setCropBy} options={engineOptions()} />
           </div>
           {cropsLocally && !gradesLocally && !pricesLocally ? modelField : <div />}
-          <p className="col-span-2 -mt-2 text-xs text-slate-500">{t(`newSession.cropNotes.${cropBy}`)}</p>
+          <p className="col-span-2 -mt-2 text-xs text-faint">{t(`newSession.cropNotes.${cropBy}`)}</p>
           <div className="col-span-2">
             <label className="label">{t("newSession.crop.folder")}</label>
             <div className="flex gap-2">
@@ -236,12 +236,7 @@ export default function AddToCardsDialog({
                 <FolderOpen className="h-4 w-4" /> {t("newSession.browse")}
               </button>
             </div>
-            <p
-              className={clsx(
-                "mt-1 text-xs",
-                needsCropFolder ? "text-amber-700 dark:text-amber-400" : "text-slate-500",
-              )}
-            >
+            <p className={clsx("mt-1 text-xs", needsCropFolder ? "text-amber-700 dark:text-amber-400" : "text-faint")}>
               {needsCropFolder ? t("newSession.crop.choose") : t("newSession.crop.hint")}
             </p>
           </div>
@@ -252,7 +247,7 @@ export default function AddToCardsDialog({
           {cropBy === "ximilar" && (
             <div className="col-span-2">
               <Check label={t("newSession.crop.level")} checked={cropLevel} onChange={setCropLevel} />
-              <p className="mt-1 pl-6 text-xs text-slate-500">{t("newSession.crop.levelHint")}</p>
+              <p className="mt-1 pl-6 text-xs text-faint">{t("newSession.crop.levelHint")}</p>
             </div>
           )}
         </Part>

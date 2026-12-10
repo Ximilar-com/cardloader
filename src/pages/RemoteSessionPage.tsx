@@ -69,7 +69,7 @@ export default function RemoteSessionPage() {
             <Link to="/sessions?tab=remote" className="btn btn-ghost px-1.5" aria-label={t("common.back")}>
               <ArrowLeft className="h-4 w-4" />
             </Link>
-            <Cloud className="h-5 w-5 text-accent" />
+            <Cloud className="h-5 w-5 text-accent dark:text-blue-400" />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <h1 className="truncate text-lg font-semibold">
@@ -78,7 +78,7 @@ export default function RemoteSessionPage() {
                 {session && <StatusChip status={session.status} />}
               </div>
               {session && (
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-faint">
                   {session.ended
                     ? t("sessions.remoteSession.startedEnded", {
                         client: session.client?.name ?? session.platform,
@@ -115,7 +115,7 @@ export default function RemoteSessionPage() {
         <div className="min-h-0 flex-1">
           <SessionTable rows={rows} selected={selected} onSelect={setSelected} showStatus={false} />
         </div>
-        <div className="flex items-center justify-between border-t border-slate-200 px-6 py-2 text-xs text-slate-500 dark:border-slate-800">
+        <div className="flex items-center justify-between border-t border-slate-200 px-6 py-2 text-xs text-faint dark:border-slate-800">
           <span>{t("sessions.remoteSession.loadedOf", { shown: items.length, count })}</span>
           {nextPage && (
             <button className="btn" disabled={loading} onClick={() => loadMore(nextPage)}>
@@ -133,7 +133,7 @@ export default function RemoteSessionPage() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-900">
-      <div className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">{label}</div>
+      <div className="text-2xs font-medium tracking-wide text-faint uppercase">{label}</div>
       <div className="text-lg font-semibold tabular-nums">{value}</div>
     </div>
   );

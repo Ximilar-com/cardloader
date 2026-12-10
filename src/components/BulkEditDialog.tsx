@@ -105,7 +105,7 @@ export default function BulkEditDialog({
       footer={
         <>
           {current && (
-            <span className="mr-auto self-center text-sm text-slate-500">
+            <span className="mr-auto self-center text-sm text-faint">
               {refused > 0
                 ? t("titles.bulk.summarySkipped", { count: changing, skipped: refused })
                 : t("titles.bulk.summary", { count: changing })}
@@ -155,7 +155,7 @@ export default function BulkEditDialog({
             />
           </div>
         </div>
-        <p className="text-sm text-slate-500">{hint}</p>
+        <p className="text-sm text-faint">{hint}</p>
 
         <ul className="max-h-[45vh] divide-y divide-slate-100 overflow-y-auto rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {(shown ?? []).map((row) => (
@@ -178,20 +178,20 @@ function Row({ row, asked }: { row: TitlePreview; asked: boolean }) {
       ) : (
         <span className="h-10 w-[30px] shrink-0 rounded bg-slate-100 dark:bg-slate-800" />
       )}
-      <span className="w-6 shrink-0 text-xs text-slate-400 tabular-nums">{row.seq}</span>
+      <span className="w-6 shrink-0 text-xs text-faint tabular-nums">{row.seq}</span>
       <div className="min-w-0 flex-1 text-sm">
         {row.changed && row.before !== row.title && (
-          <div className="truncate text-xs text-slate-400 line-through" title={row.before}>
+          <div className="truncate text-xs text-faint line-through" title={row.before}>
             {row.before}
           </div>
         )}
         <div className="selectable flex items-start gap-1.5 font-medium">
-          {row.changed && row.before !== row.title && (
-            <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
-          )}
+          {row.changed && row.before !== row.title && <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-icon" />}
           <span className="break-words">{row.title || "—"}</span>
         </div>
-        {note && <div className={clsx("text-xs", row.problem ? "text-red-600" : "text-slate-500")}>{note}</div>}
+        {note && (
+          <div className={clsx("text-xs", row.problem ? "text-red-600 dark:text-red-400" : "text-faint")}>{note}</div>
+        )}
       </div>
       {row.custom && <CustomTitleMark />}
       {row.title && <TitleCount text={row.title} />}

@@ -48,7 +48,7 @@ export default function CollectionsPage() {
                 "flex items-center gap-1.5 rounded px-3 py-1 text-sm font-medium",
                 tab === key
                   ? "bg-white shadow-xs dark:bg-slate-800"
-                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200",
+                  : "text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200",
               )}
             >
               <Icon className="h-4 w-4" />
@@ -61,14 +61,14 @@ export default function CollectionsPage() {
           <Plus className="h-4 w-4" /> {boxes ? t("inventory.box.create") : t("inventory.collection.create")}
         </button>
       </header>
-      <p className="border-b border-slate-200 px-6 py-2 text-xs text-slate-500 dark:border-slate-800">
+      <p className="border-b border-slate-200 px-6 py-2 text-xs text-faint dark:border-slate-800">
         {boxes ? t("inventory.box.hint") : t("inventory.collection.hint")}
       </p>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {groups && groups.length > 0 && (
           <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 bg-white text-left text-xs text-slate-500 uppercase dark:bg-slate-950">
+            <thead className="sticky top-0 z-10 bg-white text-left text-xs text-faint uppercase dark:bg-slate-950">
               <tr className="border-b border-slate-200 dark:border-slate-800">
                 <th className="px-6 py-2 font-medium">{t("inventory.places.name")}</th>
                 <th className="px-3 py-2 text-right font-medium">{t("inventory.places.inStock")}</th>
@@ -106,7 +106,7 @@ export default function CollectionsPage() {
           </table>
         )}
         {groups && groups.length === 0 && (
-          <p className="p-10 text-center text-sm text-slate-500">
+          <p className="p-10 text-center text-sm text-faint">
             {boxes ? t("inventory.box.empty") : t("inventory.collection.empty")}
           </p>
         )}

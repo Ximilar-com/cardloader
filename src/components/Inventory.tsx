@@ -162,7 +162,7 @@ export function LabelDialog({
           onFocus={(e) => e.target.select()}
         />
         <Suggestions names={suggestions} value={name} onPick={setName} />
-        {hint && <p className="text-xs text-slate-500">{hint}</p>}
+        {hint && <p className="text-xs text-faint">{hint}</p>}
         <ErrorNote>{error}</ErrorNote>
       </form>
     </Modal>
@@ -339,7 +339,7 @@ export function SoldDialog({
               onChange={(e) => setDate(e.target.value)}
             />
           </div>
-          {!one && <p className="col-span-3 -mt-1 text-xs text-slate-500">{t("inventory.sold.priceHint")}</p>}
+          {!one && <p className="col-span-3 -mt-1 text-xs text-faint">{t("inventory.sold.priceHint")}</p>}
         </div>
         <label className="flex items-start gap-2 text-sm">
           <input
@@ -350,7 +350,7 @@ export function SoldDialog({
           />
           <span>
             {t("inventory.sold.toPull")}
-            <span className="block text-xs text-slate-500">{t("inventory.sold.toPullHint")}</span>
+            <span className="block text-xs text-faint">{t("inventory.sold.toPullHint")}</span>
           </span>
         </label>
         <ErrorNote>{error}</ErrorNote>
@@ -373,8 +373,8 @@ export function SoldChip({ sale }: { sale: Sale }) {
     <span
       className={
         sale.picked
-          ? "shrink-0 rounded bg-slate-200 px-1 text-[11px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300"
-          : "shrink-0 rounded bg-amber-100 px-1 text-[11px] font-medium text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"
+          ? "shrink-0 rounded bg-slate-200 px-1 text-2xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+          : "shrink-0 rounded bg-amber-100 px-1 text-2xs font-medium text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"
       }
       title={`${saleText(t, sale)} · ${sale.picked ? t("inventory.sold.pulled") : t("inventory.sold.waiting")}`}
     >
@@ -396,12 +396,12 @@ export function CardStock({ card, collections }: { card: ItemSummary; collection
   return (
     <div className="space-y-2 rounded-md border border-slate-200 px-3 py-2 text-sm dark:border-slate-800">
       <div className="flex items-center gap-2">
-        <Folder className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+        <Folder className="h-3.5 w-3.5 shrink-0 text-icon" />
         <span className="flex min-w-0 flex-1">
           {card.collection ? (
             <CollectionBadge name={card.collection} color={colorsOf(collections).get(card.collectionId ?? NO_GROUP)} />
           ) : (
-            <span className="truncate text-slate-400">{t("inventory.collection.none")}</span>
+            <span className="truncate text-faint">{t("inventory.collection.none")}</span>
           )}
         </span>
         {button(t("inventory.collection.set"), <Pencil className="h-3.5 w-3.5" />, () => setDialog("collection"))}
@@ -410,10 +410,10 @@ export function CardStock({ card, collections }: { card: ItemSummary; collection
       {sale && (
         <>
           <div className="flex items-start gap-2">
-            <PackageCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <PackageCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-icon" />
             <span className="min-w-0 flex-1">
               {saleText(t, sale)}
-              <span className="block text-xs text-slate-500">
+              <span className="block text-xs text-faint">
                 {sale.picked ? t("inventory.sold.pulled") : t("inventory.sold.waiting")}
               </span>
             </span>
@@ -590,7 +590,7 @@ export function CollectionEditor({
             onChange={(e) => setName(e.target.value)}
             autoFocus
           />
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-faint">
             {collection
               ? t(box ? "inventory.box.renameHint" : "inventory.collection.renameHint")
               : t(box ? "inventory.box.hint" : "inventory.collection.hint")}

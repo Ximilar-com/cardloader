@@ -36,7 +36,7 @@ function Section({ title, text, children }: { title: string; text: string; child
     <section className="card space-y-4 p-5">
       <div>
         <h2 className="text-base font-semibold">{title}</h2>
-        <p className="mt-0.5 text-sm text-slate-500">{text}</p>
+        <p className="mt-0.5 text-sm text-faint">{text}</p>
       </div>
       {children}
     </section>
@@ -92,7 +92,7 @@ export default function Backup() {
           />
           <span>
             {t("settings.backup.originals")}
-            <span className="block text-xs text-slate-500">{t("settings.backup.originalsHint")}</span>
+            <span className="block text-xs text-faint">{t("settings.backup.originalsHint")}</span>
           </span>
         </label>
         <div className="flex flex-wrap items-center gap-3">
@@ -101,7 +101,7 @@ export default function Backup() {
             {t("settings.backup.save")}
           </button>
           {saving && (
-            <span className="text-sm text-slate-500">
+            <span className="text-sm text-faint">
               {progress ? t("settings.backup.files", { ...progress }) : t("settings.backup.starting")}
             </span>
           )}
@@ -111,7 +111,7 @@ export default function Backup() {
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
             <span className="min-w-0">
               {t("settings.backup.saved", { size: bytes(saved.bytes) })}
-              <span className="selectable block truncate font-mono text-xs text-slate-500" title={saved.path}>
+              <span className="selectable block truncate font-mono text-xs text-faint" title={saved.path}>
                 {saved.path}
               </span>
             </span>
@@ -120,7 +120,7 @@ export default function Backup() {
             </button>
           </div>
         )}
-        <p className="text-xs text-slate-500">{t("settings.backup.notIncluded")}</p>
+        <p className="text-xs text-faint">{t("settings.backup.notIncluded")}</p>
       </Section>
       <Section title={t("settings.backup.restore.title")} text={t("settings.backup.restore.text")}>
         <button className="btn" onClick={() => void choose()} disabled={saving}>
@@ -185,13 +185,13 @@ function Restore({ backup, onClose }: { backup: BackupInfo; onClose: () => void 
       }
     >
       <div className="space-y-4">
-        <p className="selectable truncate font-mono text-xs text-slate-500" title={backup.path}>
+        <p className="selectable truncate font-mono text-xs text-faint" title={backup.path}>
           {backup.path}
         </p>
         <dl className="grid grid-cols-[150px_1fr] gap-x-4 gap-y-1.5 text-sm">
           {rows.map(([label, value]) => (
             <div key={label} className="contents">
-              <dt className="text-slate-500">{label}</dt>
+              <dt className="text-faint">{label}</dt>
               <dd>{value}</dd>
             </div>
           ))}
@@ -201,11 +201,11 @@ function Restore({ backup, onClose }: { backup: BackupInfo; onClose: () => void 
           <span>{t("settings.backup.restore.warning")}</span>
         </div>
         {state === "reading" && (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-faint">
             {progress ? t("settings.backup.files", { ...progress }) : t("settings.backup.starting")}
           </p>
         )}
-        {state === "restarting" && <p className="text-sm text-slate-500">{t("settings.backup.restore.restarting")}</p>}
+        {state === "restarting" && <p className="text-sm text-faint">{t("settings.backup.restore.restarting")}</p>}
         {error && <ErrorNote>{error}</ErrorNote>}
       </div>
     </Modal>

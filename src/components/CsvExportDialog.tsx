@@ -90,7 +90,7 @@ export default function CsvExportDialog({ session, onClose }: { session: Session
   const chip =
     "inline-flex items-center rounded-md border text-sm font-mono border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-800";
   const arrow =
-    "px-0.5 py-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-slate-700 dark:hover:text-slate-200";
+    "px-0.5 py-1 text-faint hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-slate-700 dark:hover:text-slate-200";
 
   return (
     <Modal
@@ -151,7 +151,7 @@ export default function CsvExportDialog({ session, onClose }: { session: Session
               </button>
             </div>
           </div>
-          <p className="mb-2 text-xs text-slate-500">{t("session.csvExport.columnsHint")}</p>
+          <p className="mb-2 text-xs text-faint">{t("session.csvExport.columnsHint")}</p>
           <div className="flex flex-wrap gap-1.5">
             {chosen.map((column, at) => {
               const name = csvHeader(column);
@@ -210,7 +210,7 @@ export default function CsvExportDialog({ session, onClose }: { session: Session
               {left.map((column) => (
                 <button
                   key={column}
-                  className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 px-1.5 py-1 font-mono text-sm text-slate-500 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-800 dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                  className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 px-1.5 py-1 font-mono text-sm text-faint hover:border-slate-400 hover:bg-slate-50 hover:text-slate-800 dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                   onClick={() => setColumns([...chosen, column])}
                   title={t("session.csvExport.add", { column: csvHeader(column) })}
                 >

@@ -83,7 +83,7 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
   return (
     <Modal title={t("session.keys.title")} width="max-w-md" onClose={onClose}>
       <ShortcutsList />
-      <p className="mt-4 text-xs text-slate-500">{t("session.keys.tip")}</p>
+      <p className="mt-4 text-xs text-faint">{t("session.keys.tip")}</p>
     </Modal>
   );
 }
@@ -94,7 +94,7 @@ export function ShortcutsList() {
     <div className="space-y-5">
       {shortcutGroups().map((group) => (
         <div key={group.title}>
-          <h3 className="mb-2 text-xs font-medium tracking-wide text-slate-500 uppercase">{group.title}</h3>
+          <h3 className="mb-2 text-xs font-medium tracking-wide text-faint uppercase">{group.title}</h3>
           <dl className="grid grid-cols-[130px_1fr] gap-y-2 text-sm">
             {group.keys.map(([k, v]) => (
               <div key={k + v} className="contents">
