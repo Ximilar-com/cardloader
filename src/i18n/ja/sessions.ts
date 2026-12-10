@@ -81,5 +81,10 @@ const messages: Messages<typeof en> = {
     ebayRange: "eBay",
     ebayRangeTitle: { other: "eBayに{count}件 · 平均 {average} · 中央値 {median}" },
   },
+  ximilarApp: {
+    view: "Ximilar Appで表示",
+    viewTitle: "このセッションをブラウザーのXimilar Appで開きます。そこでの変更はCardloaderには反映されません。",
+    cardsCloud: "Ximilar AppのCards Cloud",
+  },
 };
 export default messages;

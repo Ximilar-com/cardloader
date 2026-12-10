@@ -83,4 +83,10 @@ export default {
       other: "{count} listings on eBay · average {average} · median {median}",
     },
   },
+  ximilarApp: {
+    view: "View in Ximilar App",
+    viewTitle:
+      "Opens this session in the Ximilar App, in your browser. Changes made there don’t come back to Cardloader.",
+    cardsCloud: "Cards Cloud in Ximilar App",
+  },
 };

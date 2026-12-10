@@ -84,5 +84,10 @@ const messages: Messages<typeof en> = {
       other: "{count} anúncios no eBay · média {average} · mediana {median}",
     },
   },
+  ximilarApp: {
+    view: "Ver no Ximilar App",
+    viewTitle: "Abre esta sessão no Ximilar App, no navegador. As alterações feitas lá não voltam para o Cardloader.",
+    cardsCloud: "Cards Cloud no Ximilar App",
+  },
 };
 export default messages;

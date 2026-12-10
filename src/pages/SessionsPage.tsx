@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import {
   Cloud,
+  ExternalLink,
   Eye,
   FileSpreadsheet,
   FileUp,
@@ -31,6 +32,7 @@ import {
 } from "../lib/api";
 import { rich, useT } from "../i18n";
 import { amounts, basename, dateTime, price } from "../lib/format";
+import { openLink, ximilarCardsCloud, ximilarCardsCloudSession } from "../lib/open";
 import Select, { type SelectOption } from "../components/Select";
 
 const SOURCE_ICONS = { folder: FolderOpen, watch_folder: Eye, scanner: ScanLine, csv: FileSpreadsheet };
@@ -267,9 +269,17 @@ function LocalSessions() {
                   <td className="px-3 py-2.5 whitespace-nowrap text-slate-500">{dateTime(s.createdAt)}</td>
                   <td className="px-3 py-2.5 text-slate-500">
                     {s.remoteSessionId ? (
-                      <span className="flex items-center gap-1 text-xs whitespace-nowrap">
+                      <button
+                        className="flex items-center gap-1 text-xs whitespace-nowrap hover:text-accent hover:underline dark:hover:text-blue-400"
+                        title={t("sessions.ximilarApp.viewTitle")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openLink(ximilarCardsCloudSession(s.remoteSessionId!, "sessions-list"));
+                        }}
+                      >
                         <Cloud className="h-3.5 w-3.5" /> {t("sessions.local.synced", { count: s.counts.synced })}
-                      </span>
+                        <ExternalLink className="h-3 w-3" />
+                      </button>
                     ) : (
                       "—"
                     )}
@@ -382,6 +392,10 @@ function RemoteSessions() {
     <div>
       <div className="flex items-center gap-2 px-6 py-3">
         <SearchBox value={query} onChange={setQuery} placeholder={t("sessions.remote.search")} />
+        <span className="flex-1" />
+        <button className="btn" onClick={() => openLink(ximilarCardsCloud("cards-cloud-tab"))}>
+          <ExternalLink className="h-4 w-4" /> {t("sessions.ximilarApp.cardsCloud")}
+        </button>
       </div>
       <table className="w-full text-sm">
         <thead className="sticky top-0 bg-white text-left text-xs text-slate-500 uppercase dark:bg-slate-950">

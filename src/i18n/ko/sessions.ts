@@ -81,5 +81,10 @@ const messages: Messages<typeof en> = {
     ebayRange: "eBay",
     ebayRangeTitle: { other: "eBay에 {count}건 · 평균 {average} · 중앙값 {median}" },
   },
+  ximilarApp: {
+    view: "Ximilar App에서 보기",
+    viewTitle: "이 세션을 브라우저의 Ximilar App에서 엽니다. 그곳에서 변경한 내용은 Cardloader에 반영되지 않습니다.",
+    cardsCloud: "Ximilar App의 Cards Cloud",
+  },
 };
 export default messages;
