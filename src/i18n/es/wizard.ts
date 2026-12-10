@@ -24,7 +24,7 @@ const messages: Messages<typeof en> = {
     text: "Elige uno y cada sesión nueva se configura con él, así Ximilar solo busca coincidencias de ese juego. Elige varios, o ninguno, para decidirlo en cada sesión.",
   },
   goals: {
-    title: "¿Qué quieres saber?",
+    title: "¿Qué deben incluir los resultados?",
     text: "Elige todo lo que necesites.",
     identification: "Identificación",
     identificationHint: "Nombre, set y número de cada carta",
@@ -38,11 +38,11 @@ const messages: Messages<typeof en> = {
     cropsHint: "Cada carta recortada y enderezada, guardada en una carpeta",
   },
   sources: {
-    title: "¿Cómo vas a añadir las cartas?",
-    text: "Elige todo lo que uses. La primera opción se abre con Nueva sesión.",
+    title: "¿De dónde vienen tus cartas?",
+    text: "Elige todo lo que uses. Nueva sesión preselecciona la primera de ellas en el orden de esta lista.",
     scanner: "Escáner",
     scannerHint: "Un escáner de documentos con alimentador, p. ej. RICOH fi-8170",
-    folder: "Carpeta de imágenes",
+    folder: "Carpeta",
     folderHint: "Fotos o escaneos que ya están en este ordenador",
     watchFolder: "Carpeta vigilada",
     watchFolderHint: "Las cartas se analizan a medida que llegan imágenes nuevas a una carpeta",

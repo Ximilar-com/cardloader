@@ -24,7 +24,7 @@ const messages: Messages<typeof en> = {
     text: "Escolha um e toda nova sessão já vem com ele, para o Ximilar buscar só cartas desse jogo. Escolha vários, ou nenhum, para decidir em cada sessão.",
   },
   goals: {
-    title: "O que você quer descobrir?",
+    title: "O que os resultados devem incluir?",
     text: "Escolha tudo o que precisar.",
     identification: "Identificação",
     identificationHint: "Nome, coleção e número de cada carta",
@@ -38,11 +38,11 @@ const messages: Messages<typeof en> = {
     cropsHint: "Cada carta recortada e endireitada, salva em uma pasta",
   },
   sources: {
-    title: "Como você vai trazer as cartas?",
-    text: "Escolha tudo o que usa. A primeira opção abre com Nova sessão.",
+    title: "De onde vêm suas cartas?",
+    text: "Escolha tudo o que usa. Nova sessão pré-seleciona a primeira das escolhidas, na ordem desta lista.",
     scanner: "Scanner",
     scannerHint: "Um scanner de documentos com alimentador, ex. RICOH fi-8170",
-    folder: "Pasta de imagens",
+    folder: "Pasta",
     folderHint: "Fotos ou digitalizações que já estão neste computador",
     watchFolder: "Pasta monitorada",
     watchFolderHint: "As cartas são analisadas conforme novas imagens chegam a uma pasta",

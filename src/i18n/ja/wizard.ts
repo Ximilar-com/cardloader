@@ -24,7 +24,7 @@ const messages: Messages<typeof en> = {
     text: "1つ選ぶと新しいセッションはすべてそのゲームに設定され、Ximilarはそのゲームのカードだけを照合します。複数選ぶか何も選ばなければ、セッションごとに選べます。",
   },
   goals: {
-    title: "何を調べたいですか？",
+    title: "結果に何を含めますか？",
     text: "必要なものをすべて選んでください。",
     identification: "識別",
     identificationHint: "各カードの名前、セット、番号",
@@ -38,11 +38,11 @@ const messages: Messages<typeof en> = {
     cropsHint: "各カードを切り抜いてまっすぐにし、フォルダーに保存",
   },
   sources: {
-    title: "カードをどう取り込みますか？",
-    text: "使うものをすべて選んでください。最初のものが「新しいセッション」で開きます。",
+    title: "カードの取り込み元はどこですか？",
+    text: "使うものをすべて選んでください。「新しいセッション」では、選んだもののうちこの一覧で最初のものがあらかじめ選ばれます。",
     scanner: "スキャナー",
     scannerHint: "フィーダー付きドキュメントスキャナー（例：RICOH fi-8170）",
-    folder: "画像フォルダー",
+    folder: "フォルダー",
     folderHint: "このパソコンにある写真やスキャン画像",
     watchFolder: "監視フォルダー",
     watchFolderHint: "フォルダーに新しい画像が追加されるたびにカードを解析します",
