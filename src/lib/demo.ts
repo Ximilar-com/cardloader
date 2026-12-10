@@ -1046,16 +1046,16 @@ function analyseQueued(id: string) {
     void emit("session-updated", session(id));
   };
   queue.forEach((i, n) => {
-    setTimeout(() => step(i, "recognizing"), n * 1500);
-    setTimeout(() => step(i, "grading"), n * 1500 + 700);
-    setTimeout(() => step(i, "done"), n * 1500 + 1400);
+    setTimeout(() => step(i, "recognizing"), n * 2500);
+    setTimeout(() => step(i, "grading"), n * 2500 + 1200);
+    setTimeout(() => step(i, "done"), n * 2500 + 2400);
   });
   setTimeout(
     () => {
       s.status = "completed";
       void emit("session-updated", session(id));
     },
-    queue.length * 1500 + 200,
+    queue.length * 2500 + 200,
   );
 }
 
