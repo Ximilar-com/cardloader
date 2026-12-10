@@ -55,6 +55,13 @@ const messages: Messages<typeof en> = {
     comics: "Fumetti",
     slab: "Slab gradati",
   },
+  idModeShort: {
+    auto: "Auto",
+    tcg: "TCG",
+    sport: "Sport",
+    comics: "Fumetti",
+    slab: "Slab",
+  },
   grading: {
     off: "Disattivata",
     condition: "Condizione (rapida)",

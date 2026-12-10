@@ -55,6 +55,13 @@ const messages: Messages<typeof en> = {
     comics: "만화",
     slab: "그레이딩 슬랩",
   },
+  idModeShort: {
+    auto: "자동",
+    tcg: "TCG",
+    sport: "스포츠",
+    comics: "만화",
+    slab: "슬랩",
+  },
   grading: {
     off: "끔",
     condition: "상태(빠름)",

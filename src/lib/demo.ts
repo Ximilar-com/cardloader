@@ -727,6 +727,7 @@ function seed() {
         prices: "ebay" as const,
         priceStats: false,
         conditionMode: "tcgplayer",
+        subcategory: "Magic The Gathering",
       },
       status: "stopped",
       createdAt: "2026-10-12T09:05:00Z",

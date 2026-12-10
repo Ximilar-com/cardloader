@@ -55,6 +55,13 @@ const messages: Messages<typeof en> = {
     comics: "コミック",
     slab: "鑑定済みスラブ",
   },
+  idModeShort: {
+    auto: "自動",
+    tcg: "TCG",
+    sport: "スポーツ",
+    comics: "コミック",
+    slab: "スラブ",
+  },
   grading: {
     off: "オフ",
     condition: "コンディション（高速）",

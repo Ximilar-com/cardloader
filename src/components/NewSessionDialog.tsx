@@ -1242,7 +1242,14 @@ export const TCG_GAMES = [
   "Weiss Schwarz",
   "YuGiOh!",
 ];
-const SPORTS = ["Baseball", "Basketball", "Football", "Hockey", "MMA", "Soccer"];
+export const SPORTS = ["Baseball", "Basketball", "Football", "Hockey", "MMA", "Soccer"];
+
+/** The game or sport a session tells Ximilar every card is, as the user reads it; null when it sends none (the
+ * request sends only one of its type's list, `recognition::request`). */
+export function knownGame(idMode: IdMode, subcategory: string): string | null {
+  const list = idMode === "tcg" ? TCG_GAMES : idMode === "sport" ? SPORTS : [];
+  return list.includes(subcategory) ? (GAME_LABELS[subcategory] ?? subcategory) : null;
+}
 
 const subcategoryOptions = (values: string[], any: string): SelectOption<string>[] => [
   { value: "", label: any, hint: t("newSession.subcategory.readFromCard") },

@@ -33,6 +33,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import AddToCardsDialog from "../components/AddToCards";
 import BulkEditDialog from "../components/BulkEditDialog";
 import DetailPanel from "../components/DetailPanel";
+import { knownGame } from "../components/NewSessionDialog";
 import { EbaySection } from "../components/Ebay";
 import Menu from "../components/Menu";
 import { ErrorNote } from "../components/Modal";
@@ -337,6 +338,9 @@ function SessionView({ id }: { id: string }) {
   const prompt = agentTasks ? t(`session.agentPrompt.${agentTasks}`, { name: session.name, id: session.id }) : "";
   const agentPrompt =
     agent && writesTitlesOf(session.options) ? t("session.agentPrompt.withTitles", { prompt }) : prompt;
+  // Ximilar is told what the cards are: badges, instead of the type in the line under the name.
+  const ximilarIds = identifies && session.options.engine === "ximilar";
+  const game = ximilarIds ? knownGame(session.idMode, session.options.subcategory) : null;
   // A card waiting only for its crop job shows "Cropping", not "Grading".
   const cropping = savesCrops && gradingOf(session.options) === "off";
 
@@ -361,6 +365,19 @@ function SessionView({ id }: { id: string }) {
                   }
                 />
                 <StatusChip status={status} />
+                {ximilarIds && (
+                  <span
+                    className="rounded-full bg-yellow-100 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-yellow-800 uppercase dark:bg-yellow-950 dark:text-yellow-300"
+                    title={idModeLabels()[session.idMode]}
+                  >
+                    {t(`status.idModeShort.${session.idMode}`)}
+                  </span>
+                )}
+                {game && (
+                  <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-medium text-orange-800 dark:bg-orange-950 dark:text-orange-300">
+                    {game}
+                  </span>
+                )}
               </div>
               <p className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs whitespace-nowrap text-slate-500">
                 <span>{sourceLabels()[session.sourceKind]}</span>
@@ -375,14 +392,14 @@ function SessionView({ id }: { id: string }) {
                 ) : (
                   <span className="truncate">{session.sourceRef}</span>
                 )}
-                <span>·</span>
-                <span>
-                  {!identifies
-                    ? taskLabels()[session.options.task]
-                    : session.options.engine === "local" || session.options.engine === "agent"
-                      ? engineLabels()[session.options.engine]
-                      : idModeLabels()[session.idMode]}
-                </span>
+                {!ximilarIds && (
+                  <>
+                    <span>·</span>
+                    <span>
+                      {identifies ? engineLabels()[session.options.engine] : taskLabels()[session.options.task]}
+                    </span>
+                  </>
+                )}
                 {savesCrops && (
                   <button
                     className="flex shrink-0 items-center gap-1 hover:underline"

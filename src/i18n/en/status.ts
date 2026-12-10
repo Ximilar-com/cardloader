@@ -66,6 +66,14 @@ export default {
     comics: "Comics",
     slab: "Graded slabs",
   },
+  /** The session header's badge: what Ximilar is told the cards are. */
+  idModeShort: {
+    auto: "Auto",
+    tcg: "TCG",
+    sport: "Sport",
+    comics: "Comics",
+    slab: "Slab",
+  },
   grading: {
     off: "Off",
     condition: "Condition (fast)",
