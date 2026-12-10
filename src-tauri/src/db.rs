@@ -27,6 +27,12 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/012_only_stages.sql"),
     include_str!("../migrations/013_price_currency.sql"),
     include_str!("../migrations/014_titles.sql"),
+    include_str!("../migrations/015_inventory.sql"),
+    include_str!("../migrations/016_collections.sql"),
+    include_str!("../migrations/017_collection_color.sql"),
+    include_str!("../migrations/018_locations.sql"),
+    include_str!("../migrations/019_location_color.sql"),
+    include_str!("../migrations/020_groups_by_id.sql"),
 ];
 
 #[derive(Clone)]
@@ -83,6 +89,14 @@ const ITEM_SUMMARY: &[&str] = &[
     "features",
     "title",
     "stage",
+    "collection",
+    "sold_at",
+    "sold_price",
+    "sold_currency",
+    "sold_via",
+    "picked_at",
+    "location_id",
+    "collection_id",
 ];
 
 /// Totals by currency, as a query's `json_group_array` gives them.
@@ -124,11 +138,18 @@ macro_rules! col {
     };
 }
 
-/// The `ItemSummary` columns for a SELECT, each after `prefix` ("" or "i.").
+/// The `ItemSummary` columns for a SELECT, each after `prefix` ("" or "i."). A card refers to its location and
+/// its collection by id; their names are read with it.
 fn item_columns(prefix: &str) -> String {
     ITEM_SUMMARY
         .iter()
-        .map(|column| format!("{prefix}{column}"))
+        .map(|column| match *column {
+            "location" => format!("(SELECT name FROM locations WHERE id = {prefix}location_id)"),
+            "collection" => {
+                format!("(SELECT name FROM collections WHERE id = {prefix}collection_id)")
+            }
+            _ => format!("{prefix}{column}"),
+        })
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -143,6 +164,115 @@ const TO_REVIEW: &str =
 /// found for what it was, and the agent's reasons for its price, say nothing about it. Nor does the listing title
 /// written for it, which a typed field keeps: correcting a name isn't a reason to lose a title someone wrote.
 const OTHER_CARD: &str = "market = NULL, market_range = NULL, price_note = NULL, title = NULL";
+
+/// What a card takes from its session (`?1`) as it comes in: where the session's cards are kept and the
+/// collection they go into (`SessionOptions::location_id`, `collection_id`; one deleted since is none). A card's
+/// own can be changed afterwards.
+const FROM_SESSION: &str = "(SELECT id FROM locations WHERE id =
+        (SELECT json_extract(options, '$.locationId') FROM sessions WHERE id = ?1)),
+    (SELECT id FROM collections WHERE id =
+        (SELECT json_extract(options, '$.collectionId') FROM sessions WHERE id = ?1))";
+
+/// An identified card (`items` as `i`): what the Cards page, the collections and the locations count.
+const IDENTIFIED: &str = "(i.status IN ('done', 'grading')
+    AND (COALESCE(i.name, '') != '' OR COALESCE(i.full_name, '') != ''))";
+
+/// The id of the collection or location called `name`, made if there is none yet; no name = none. Names differ
+/// by more than case ("box 3" is "Box 3": the tables' `name` is NOCASE).
+fn group_id(c: &Connection, kind: GroupKind, name: &str) -> rusqlite::Result<Option<i64>> {
+    let (table, name) = (kind.table(), name.trim());
+    if name.is_empty() {
+        return Ok(None);
+    }
+    c.execute(
+        &format!("INSERT OR IGNORE INTO {table} (name) VALUES (?1)"),
+        params![name],
+    )?;
+    c.query_row(
+        &format!("SELECT id FROM {table} WHERE name = ?1"),
+        params![name],
+        |r| r.get(0),
+    )
+    .map(Some)
+}
+
+/// A collection or a location with its identified cards in stock (not what they are worth).
+fn group(c: &Connection, kind: GroupKind, id: i64) -> rusqlite::Result<Option<CardGroup>> {
+    c.query_row(
+        &format!("{} WHERE g.id = ?1", groups_sql(kind)),
+        params![id],
+        group_row,
+    )
+    .optional()
+}
+
+fn groups_sql(kind: GroupKind) -> String {
+    let (table, column) = (kind.table(), kind.column());
+    format!(
+        "SELECT g.id, g.name, g.color, (SELECT COUNT(*) FROM items i
+            WHERE i.{column} = g.id AND {IDENTIFIED} AND i.sold_at IS NULL)
+         FROM {table} g"
+    )
+}
+
+fn group_row(r: &Row<'_>) -> rusqlite::Result<CardGroup> {
+    Ok(CardGroup {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        color: r.get::<_, Option<String>>(2)?.unwrap_or_default(),
+        cards: r.get(3)?,
+        values: Vec::new(),
+    })
+}
+
+/// Which cards a `CardQuery::stock` asks for (`items` as `i`).
+fn stock(name: &str) -> &'static str {
+    match name {
+        "in_stock" => "i.sold_at IS NULL",
+        "listed" => "(i.sold_at IS NULL AND i.ebay_status = 'listed')",
+        "unlisted" => "(i.sold_at IS NULL AND COALESCE(i.ebay_status, '') != 'listed')",
+        "sold" => "i.sold_at IS NOT NULL",
+        "to_pick" => "(i.sold_at IS NOT NULL AND i.picked_at IS NULL)",
+        _ => "1",
+    }
+}
+
+/// Orders names as one walks shelves: runs of digits by their number ("Box 2" before "Box 10"), the rest
+/// without regard to case.
+pub fn natural_order(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let (a, b) = (a.to_lowercase(), b.to_lowercase());
+    let (mut a, mut b) = (a.chars().peekable(), b.chars().peekable());
+    loop {
+        match (a.peek().copied(), b.peek().copied()) {
+            (None, None) => return Ordering::Equal,
+            (None, _) => return Ordering::Less,
+            (_, None) => return Ordering::Greater,
+            (Some(x), Some(y)) if x.is_ascii_digit() && y.is_ascii_digit() => {
+                let number = |it: &mut std::iter::Peekable<std::str::Chars>| {
+                    let mut digits = String::new();
+                    while let Some(d) = it.peek().copied().filter(char::is_ascii_digit) {
+                        digits.push(d);
+                        it.next();
+                    }
+                    digits.trim_start_matches('0').to_string()
+                };
+                let (x, y) = (number(&mut a), number(&mut b));
+                match x.len().cmp(&y.len()).then_with(|| x.cmp(&y)) {
+                    Ordering::Equal => {}
+                    other => return other,
+                }
+            }
+            (Some(x), Some(y)) => {
+                if x != y {
+                    return x.cmp(&y);
+                }
+                a.next();
+                b.next();
+            }
+        }
+    }
+}
 
 /// The async card-grader jobs a card can wait for at once, each a row of `item_jobs` (migration 010). A price
 /// is never a job that is out: its row only keeps why the card's price stage failed.
@@ -290,6 +420,15 @@ impl Db {
     fn with<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T> {
         let conn = self.0.lock().unwrap();
         Ok(f(&conn)?)
+    }
+
+    /// As `with`, for several statements that must all happen or none.
+    fn transaction<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T> {
+        let mut conn = self.0.lock().unwrap();
+        let tx = conn.transaction()?;
+        let out = f(&tx)?;
+        tx.commit()?;
+        Ok(out)
     }
 
     // ---- sessions ----------------------------------------------------------------------------
@@ -532,10 +671,12 @@ impl Db {
         self.with(|c| {
             let event_id = new_event_id(c, session_id, key)?;
             c.execute(
-                "INSERT INTO items (session_id, seq, event_id, front_path, back_path, thumb_path, preview_path,
-                    back_preview_path, status, error, created_at, updated_at)
+                &format!(
+                    "INSERT INTO items (session_id, seq, event_id, front_path, back_path, thumb_path, preview_path,
+                    back_preview_path, status, error, created_at, updated_at, location_id, collection_id)
                  VALUES (?1, (SELECT COALESCE(MAX(seq), 0) + 1 FROM items WHERE session_id = ?1),
-                    ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
+                    ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, {FROM_SESSION})"
+                ),
                 params![
                     session_id,
                     event_id,
@@ -578,14 +719,17 @@ impl Db {
         self.with(|c| {
             let event_id = new_event_id(c, session_id, key.as_deref())?;
             c.execute(
-                "INSERT INTO items (session_id, seq, event_id, front_path, back_path, thumb_path, preview_path,
+                &format!(
+                    "INSERT INTO items (session_id, seq, event_id, front_path, back_path, thumb_path, preview_path,
                     back_preview_path, status, id_type, name, full_name, set_name, set_code, card_number, series,
                     year, subcategory, confidence, distance, price, grade, condition, grading, rev,
                     analyzed_at, created_at, updated_at, reviewed, price_currency, brand, team, serial,
-                    features, title)
+                    features, title, location_id, collection_id)
                  VALUES (?1, (SELECT COALESCE(MAX(seq), 0) + 1 FROM items WHERE session_id = ?1),
                     ?2, ?3, ?4, ?5, ?6, ?7, 'done', ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19,
-                    ?20, ?21, ?22, 1, ?23, ?23, ?23, 1, ?24, ?25, ?26, ?27, ?28, NULLIF(?29, ''))",
+                    ?20, ?21, ?22, 1, ?23, ?23, ?23, 1, ?24, ?25, ?26, ?27, ?28, NULLIF(?29, ''),
+                    {FROM_SESSION})"
+                ),
                 params![
                     session_id,
                     event_id,
@@ -640,57 +784,72 @@ impl Db {
         })
     }
 
-    /// Identified cards of every session matching `query` (name, set, number, location, notes) and `filter`
-    /// (`review`, `graded`, `duplicates`, else all), newest first: the first `limit` and the totals.
-    pub fn search_cards(&self, query: &str, filter: &str, limit: usize) -> Result<CardSearch> {
-        let condition = match filter {
+    /// Identified cards of every session matching `query`: its text (name, set, number, location, collection,
+    /// notes), its `filter` (`review`, `graded`, `duplicates`, `agent`, else all), whether they are in stock, and
+    /// their collection and location. Newest first: `limit` of them after the first `offset`, and the totals of all.
+    pub fn search_cards(
+        &self,
+        query: &CardQuery,
+        limit: usize,
+        offset: usize,
+    ) -> Result<CardSearch> {
+        let condition = match query.filter.as_str() {
             "review" => TO_REVIEW.to_string(),
             "graded" => "(i.grade IS NOT NULL OR i.slab_company IS NOT NULL)".into(),
             "agent" => "(i.reviewed = 1 AND i.agent_reviewed = 1)".into(),
             "duplicates" => "copies > 1".into(),
             _ => "1".into(),
         };
+        let stock = stock(&query.stock);
         let columns = item_columns("i.");
         // Copies are counted over all identified cards, before the search narrows them.
         let sql = format!(
             "WITH i AS (
-                SELECT *, COUNT(*) OVER (PARTITION BY lower(COALESCE(name, '')), lower(COALESCE(set_name, '')),
+                SELECT i.*, COUNT(*) OVER (PARTITION BY lower(COALESCE(name, '')), lower(COALESCE(set_name, '')),
                     lower(COALESCE(card_number, ''))) AS copies
-                FROM items WHERE status IN ('done', 'grading')
-                    AND (COALESCE(name, '') != '' OR COALESCE(full_name, '') != '')
+                FROM items i WHERE {IDENTIFIED}
              ), found AS (
                 SELECT i.*, s.name AS session_name FROM i JOIN sessions s ON s.id = i.session_id
-                WHERE {condition} AND (?1 = '' OR i.name LIKE ?1 OR i.full_name LIKE ?1 OR i.set_name LIKE ?1
-                    OR i.card_number LIKE ?1 OR i.location LIKE ?1 OR i.notes LIKE ?1)
+                WHERE {condition} AND {stock}
+                    AND (?1 = '' OR i.name LIKE ?1 OR i.full_name LIKE ?1 OR i.set_name LIKE ?1
+                        OR i.card_number LIKE ?1 OR i.notes LIKE ?1
+                        OR i.location_id IN (SELECT id FROM locations WHERE name LIKE ?1)
+                        OR i.collection_id IN (SELECT id FROM collections WHERE name LIKE ?1))
+                    AND (?4 IS NULL OR COALESCE(i.collection_id, {NO_GROUP}) = ?4)
+                    AND (?5 IS NULL OR COALESCE(i.location_id, {NO_GROUP}) = ?5)
              )
              SELECT {columns}, i.session_name, i.copies, COUNT(*) OVER (),
                 COALESCE(SUM(CASE WHEN i.price_currency IS NULL THEN i.price END) OVER (), 0),
                 (SELECT json_group_array(json_object('currency', cur, 'total', total)) FROM (
                     SELECT COALESCE(price_currency, 'USD') AS cur, SUM(price) AS total FROM found
                     WHERE price IS NOT NULL GROUP BY cur ORDER BY total DESC))
-             FROM found i ORDER BY i.analyzed_at DESC, i.id DESC LIMIT ?2"
+             FROM found i ORDER BY i.analyzed_at DESC, i.id DESC LIMIT ?2 OFFSET ?3"
         );
-        let pattern = match query.trim() {
+        let pattern = match query.text.trim() {
             "" => String::new(),
             q => format!("%{q}%"),
         };
+        let (collection, location) = (query.collection_id, query.location_id);
         // What the query selects after the card's own columns.
         const MORE: usize = ITEM_SUMMARY.len();
         self.with(|c| {
             let mut stmt = c.prepare(&sql)?;
             let mut search = CardSearch::default();
-            let rows = stmt.query_map(params![pattern, limit as i64], |r| {
-                Ok((
-                    CardRow {
-                        item: item_summary(r)?,
-                        session_name: r.get(MORE)?,
-                        copies: r.get(MORE + 1)?,
-                    },
-                    r.get::<_, i64>(MORE + 2)?,
-                    r.get::<_, f64>(MORE + 3)?,
-                    r.get::<_, Option<String>>(MORE + 4)?,
-                ))
-            })?;
+            let rows = stmt.query_map(
+                params![pattern, limit as i64, offset as i64, collection, location],
+                |r| {
+                    Ok((
+                        CardRow {
+                            item: item_summary(r)?,
+                            session_name: r.get(MORE)?,
+                            copies: r.get(MORE + 1)?,
+                        },
+                        r.get::<_, i64>(MORE + 2)?,
+                        r.get::<_, f64>(MORE + 3)?,
+                        r.get::<_, Option<String>>(MORE + 4)?,
+                    ))
+                },
+            )?;
             for row in rows {
                 let (card, total, value, values) = row?;
                 search.total = total;
@@ -699,6 +858,251 @@ impl Db {
                 search.cards.push(card);
             }
             Ok(search)
+        })
+    }
+
+    // ---- inventory ---------------------------------------------------------------------------
+
+    /// The collections and the locations (boxes), each with its identified cards in stock and what they are
+    /// worth, and how many sold cards still have to be pulled. Each is a row of its table from when it is made
+    /// (`create_group`: the page's "New collection" / "New box", or a new name given to a card or a session)
+    /// until it is deleted, with or without cards.
+    pub fn inventory(&self) -> Result<Inventory> {
+        let groups = |kind: GroupKind| -> Result<Vec<CardGroup>> {
+            let mut groups: Vec<CardGroup> = self.with(|c| {
+                let mut stmt = c.prepare(&groups_sql(kind))?;
+                let rows = stmt.query_map([], group_row)?;
+                rows.collect()
+            })?;
+            // What each one's cards in stock are worth, the largest currency first.
+            let column = kind.column();
+            let worth: Vec<(i64, Money)> = self.with(|c| {
+                let mut stmt = c.prepare(&format!(
+                    "SELECT i.{column}, COALESCE(i.price_currency, '{USD}'), SUM(i.price) FROM items i
+                     WHERE {IDENTIFIED} AND i.sold_at IS NULL AND i.price > 0 AND i.{column} IS NOT NULL
+                     GROUP BY 1, 2 ORDER BY 3 DESC"
+                ))?;
+                let rows = stmt.query_map([], |r| {
+                    Ok((
+                        r.get(0)?,
+                        Money {
+                            currency: r.get(1)?,
+                            total: r.get(2)?,
+                        },
+                    ))
+                })?;
+                rows.collect()
+            })?;
+            for group in &mut groups {
+                group.values = worth
+                    .iter()
+                    .filter(|(of, _)| *of == group.id)
+                    .map(|(_, money)| money.clone())
+                    .collect();
+            }
+            groups.sort_by(|a, b| natural_order(&a.name, &b.name));
+            Ok(groups)
+        };
+        Ok(Inventory {
+            collections: groups(GroupKind::Collection)?,
+            locations: groups(GroupKind::Location)?,
+            to_pick: self.with(|c| {
+                c.query_row(
+                    &format!(
+                        "SELECT COUNT(*) FROM items i WHERE {IDENTIFIED} AND {}",
+                        stock("to_pick")
+                    ),
+                    [],
+                    |r| r.get(0),
+                )
+            })?,
+        })
+    }
+
+    /// The collection or location called `name`, made if there is none yet (whatever its case: "box 3" is
+    /// "Box 3"). A colour given becomes its badge's.
+    pub fn create_group(&self, kind: GroupKind, name: &str, color: &str) -> Result<CardGroup> {
+        if name.trim().is_empty() {
+            return Err(Error::msg(format!("a {} needs a name", kind.what())));
+        }
+        let made = self.transaction(|c| {
+            let Some(id) = group_id(c, kind, name)? else {
+                return Ok(None);
+            };
+            if !color.trim().is_empty() {
+                c.execute(
+                    &format!("UPDATE {} SET color = ?2 WHERE id = ?1", kind.table()),
+                    params![id, color.trim()],
+                )?;
+            }
+            group(c, kind, id)
+        })?;
+        made.ok_or_else(|| Error::msg(format!("no such {}", kind.what())))
+    }
+
+    /// A collection or a location with its identified cards in stock, if there is one with this id.
+    pub fn group_by_id(&self, kind: GroupKind, id: i64) -> Result<Option<CardGroup>> {
+        self.with(|c| group(c, kind, id))
+    }
+
+    /// The id of the collection or location called `name` (whatever its case), if there is one.
+    pub fn find_group(&self, kind: GroupKind, name: &str) -> Result<Option<i64>> {
+        self.with(|c| {
+            c.query_row(
+                &format!("SELECT id FROM {} WHERE name = ?1", kind.table()),
+                params![name.trim()],
+                |r| r.get(0),
+            )
+            .optional()
+        })
+    }
+
+    /// A collection's or a location's name and colour (empty = the plain one). Nothing else changes: its cards,
+    /// the sessions giving it to theirs and the saved views of it refer to its id. The name of another one joins
+    /// the two instead: this one's cards and sessions go to that one, which keeps its own colour, and this one
+    /// is gone. Returns the id it has now.
+    pub fn edit_group(&self, kind: GroupKind, id: i64, name: &str, color: &str) -> Result<i64> {
+        let (table, column, option) = (kind.table(), kind.column(), kind.option());
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(Error::msg(format!("a {} needs a name", kind.what())));
+        }
+        let now = self.transaction(|c| {
+            let other: Option<i64> = c
+                .query_row(
+                    &format!("SELECT id FROM {table} WHERE name = ?1 AND id != ?2"),
+                    params![name, id],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            let Some(other) = other else {
+                let n = c.execute(
+                    &format!("UPDATE {table} SET name = ?2, color = NULLIF(?3, '') WHERE id = ?1"),
+                    params![id, name, color.trim()],
+                )?;
+                return Ok((n > 0).then_some(id));
+            };
+            c.execute(
+                &format!("UPDATE items SET {column} = ?2 WHERE {column} = ?1"),
+                params![id, other],
+            )?;
+            c.execute(
+                &format!(
+                    "UPDATE sessions SET options = json_set(options, '{option}', ?2)
+                     WHERE json_extract(options, '{option}') = ?1"
+                ),
+                params![id, other],
+            )?;
+            let n = c.execute(&format!("DELETE FROM {table} WHERE id = ?1"), params![id])?;
+            Ok((n > 0).then_some(other))
+        })?;
+        now.ok_or_else(|| Error::msg(format!("no such {}", kind.what())))
+    }
+
+    /// Deletes a collection or a location: its cards are in none then (kept nowhere), and its sessions give
+    /// none to theirs. Returns how many cards it had.
+    pub fn delete_group(&self, kind: GroupKind, id: i64) -> Result<usize> {
+        let (table, column, option) = (kind.table(), kind.column(), kind.option());
+        self.transaction(|c| {
+            let cards = c.execute(
+                &format!("UPDATE items SET {column} = NULL WHERE {column} = ?1"),
+                params![id],
+            )?;
+            c.execute(
+                &format!(
+                    "UPDATE sessions SET options = json_remove(options, '{option}')
+                     WHERE json_extract(options, '{option}') = ?1"
+                ),
+                params![id],
+            )?;
+            c.execute(&format!("DELETE FROM {table} WHERE id = ?1"), params![id])?;
+            Ok(cards)
+        })
+    }
+
+    /// Puts the cards into a collection, or where they are kept (`None` = out of any); returns how many changed.
+    pub fn set_group(&self, kind: GroupKind, ids: &[i64], group: Option<i64>) -> Result<usize> {
+        let (table, column) = (kind.table(), kind.column());
+        let changed = self.transaction(|c| {
+            if let Some(id) = group {
+                let known: bool = c.query_row(
+                    &format!("SELECT EXISTS (SELECT 1 FROM {table} WHERE id = ?1)"),
+                    params![id],
+                    |r| r.get(0),
+                )?;
+                if !known {
+                    return Ok(None);
+                }
+            }
+            let mut n = 0;
+            for id in ids {
+                n += c.execute(
+                    &format!("UPDATE items SET {column} = ?2 WHERE id = ?1 AND {column} IS NOT ?2"),
+                    params![id, group],
+                )?;
+            }
+            Ok(Some(n))
+        })?;
+        changed.ok_or_else(|| Error::msg(format!("no such {}", kind.what())))
+    }
+
+    /// The cards sold: when, for how much (`sale.price`, else each card's own price in its currency) and where.
+    /// A card sold before keeps its sale. Returns the cards as they were, those that are sold now.
+    pub fn mark_sold(&self, ids: &[i64], sale: &SaleInput) -> Result<Vec<ItemSummary>> {
+        let at = sale.at.clone().unwrap_or_else(now);
+        let picked = (!sale.to_pick).then(|| at.clone());
+        let currency = stored_currency(&sale.currency);
+        let mut sold = Vec::new();
+        for &id in ids {
+            let Ok(before) = self.item_summary(id) else {
+                continue;
+            };
+            let changed = self.with(|c| {
+                c.execute(
+                    "UPDATE items SET sold_at = ?2, sold_via = NULLIF(?3, ''), picked_at = ?4,
+                        sold_price = COALESCE(?5, price),
+                        sold_currency = CASE WHEN ?5 IS NULL THEN price_currency ELSE ?6 END
+                     WHERE id = ?1 AND sold_at IS NULL",
+                    params![id, at, sale.via.trim(), picked, sale.price, currency],
+                )
+            })?;
+            if changed > 0 {
+                sold.push(before);
+            }
+        }
+        Ok(sold)
+    }
+
+    /// The cards are in stock again: their sales are forgotten. Returns how many changed.
+    pub fn restock(&self, ids: &[i64]) -> Result<usize> {
+        self.with(|c| {
+            let mut n = 0;
+            for id in ids {
+                n += c.execute(
+                    "UPDATE items SET sold_at = NULL, sold_price = NULL, sold_currency = NULL, sold_via = NULL,
+                        picked_at = NULL
+                     WHERE id = ?1 AND sold_at IS NOT NULL",
+                    params![id],
+                )?;
+            }
+            Ok(n)
+        })
+    }
+
+    /// Sold cards were pulled from where they are kept (or, with `picked: false`, still have to be); returns how
+    /// many changed.
+    pub fn set_picked(&self, ids: &[i64], picked: bool) -> Result<usize> {
+        let at = picked.then(now);
+        self.with(|c| {
+            let mut n = 0;
+            for id in ids {
+                n += c.execute(
+                    "UPDATE items SET picked_at = ?2 WHERE id = ?1 AND sold_at IS NOT NULL
+                        AND (picked_at IS NULL) = (?2 IS NOT NULL)",
+                    params![id, at],
+                )?;
+            }
+            Ok(n)
         })
     }
 
@@ -914,6 +1318,8 @@ impl Db {
     ) -> Result<()> {
         let card = &edit.card;
         self.with(|c| {
+            // A location typed is the box of that name, or a new one.
+            let location = group_id(c, GroupKind::Location, &edit.location)?;
             c.execute(
                 "WITH fields AS (SELECT COALESCE(name, '') IS NOT ?2 OR COALESCE(full_name, '') IS NOT ?3
                     OR COALESCE(set_name, '') IS NOT ?4 OR COALESCE(set_code, '') IS NOT ?5
@@ -926,7 +1332,7 @@ impl Db {
                     market_range = CASE WHEN (SELECT stale FROM card) THEN NULL ELSE market_range END,
                     picks = picks + (SELECT changed FROM card), edited = edited OR (SELECT changed FROM card),
                     name = ?2, full_name = ?3, set_name = ?4, set_code = ?5, card_number = ?6, series = ?7,
-                    year = ?8, subcategory = ?9, price = ?10, notes = ?11, location = ?12,
+                    year = ?8, subcategory = ?9, price = ?10, notes = ?11, location_id = ?12,
                     brand = ?16, team = ?17, serial = ?18, features = ?19, title = NULLIF(?20, ''),
                     reviewed = reviewed OR (SELECT changed FROM card), updated_at = ?13,
                     agent_reviewed = CASE WHEN (SELECT changed FROM card) THEN ?14 ELSE agent_reviewed END,
@@ -944,7 +1350,7 @@ impl Db {
                     card.subcategory,
                     edit.price,
                     edit.notes,
-                    edit.location,
+                    location,
                     now(),
                     by.is_agent(),
                     by.note(),
@@ -971,10 +1377,13 @@ impl Db {
         Ok(())
     }
 
+    /// An imported row's notes and location (the box of that name, or a new one). A row without a location
+    /// keeps the one its session gave it.
     pub fn set_notes(&self, id: i64, notes: &str, location: &str) -> Result<()> {
         self.with(|c| {
+            let location = group_id(c, GroupKind::Location, location)?;
             c.execute(
-                "UPDATE items SET notes = ?2, location = ?3 WHERE id = ?1",
+                "UPDATE items SET notes = ?2, location_id = COALESCE(?3, location_id) WHERE id = ?1",
                 params![id, notes, location],
             )
         })?;
@@ -1039,20 +1448,6 @@ impl Db {
                         params![id, session_id, by.is_agent()],
                     )?
                 };
-            }
-            Ok(n)
-        })
-    }
-
-    /// Sets where the cards are kept; returns how many changed.
-    pub fn set_location(&self, session_id: &str, ids: &[i64], location: &str) -> Result<usize> {
-        self.with(|c| {
-            let mut n = 0;
-            for id in ids {
-                n += c.execute(
-                    "UPDATE items SET location = ?3 WHERE id = ?1 AND session_id = ?2",
-                    params![id, session_id, location],
-                )?;
             }
             Ok(n)
         })
@@ -1528,6 +1923,8 @@ impl Db {
         Ok(())
     }
 
+    /// Where the card's listing is. One eBay says sold is sold: at the listing's price, there, and still to be
+    /// pulled from where it is kept (the pick list), unless it was marked sold already.
     pub fn set_ebay_status(
         &self,
         id: i64,
@@ -1537,9 +1934,12 @@ impl Db {
         self.with(|c| {
             c.execute(
                 "UPDATE items SET ebay_status = ?2, ebay_listing_id = COALESCE(?3, ebay_listing_id),
-                    ebay_error = NULL
+                    ebay_error = NULL,
+                    sold_at = CASE WHEN ?2 = 'sold' THEN COALESCE(sold_at, ?4) ELSE sold_at END,
+                    sold_via = CASE WHEN ?2 = 'sold' AND sold_at IS NULL THEN 'eBay' ELSE sold_via END,
+                    sold_price = CASE WHEN ?2 = 'sold' AND sold_at IS NULL THEN ebay_price ELSE sold_price END
                  WHERE id = ?1",
-                params![id, status.as_str(), listing_id],
+                params![id, status.as_str(), listing_id, now()],
             )
         })?;
         Ok(())
@@ -1650,6 +2050,23 @@ fn item_summary(r: &Row) -> rusqlite::Result<ItemSummary> {
         review_note: text(col!("review_note"))?,
         notes: text(col!("notes"))?,
         location: text(col!("location"))?,
+        collection: text(col!("collection"))?,
+        location_id: r.get(col!("location_id"))?,
+        collection_id: r.get(col!("collection_id"))?,
+        sold: r
+            .get::<_, Option<String>>(col!("sold_at"))?
+            .map(|at| -> rusqlite::Result<Sale> {
+                Ok(Sale {
+                    at,
+                    price: r.get(col!("sold_price"))?,
+                    currency: r
+                        .get::<_, Option<String>>(col!("sold_currency"))?
+                        .unwrap_or_else(|| USD.into()),
+                    via: text(col!("sold_via"))?,
+                    picked: r.get::<_, Option<String>>(col!("picked_at"))?.is_some(),
+                })
+            })
+            .transpose()?,
         title: text(col!("title"))?,
         stage: r
             .get::<_, Option<String>>(col!("stage"))?
@@ -1944,6 +2361,15 @@ mod tests {
         assert!(db.item_summary(ids[1]).unwrap().reviewed);
     }
 
+    /// A search of the Cards page by text and filter.
+    fn asking(text: &str, filter: &str) -> CardQuery {
+        CardQuery {
+            text: text.into(),
+            filter: filter.into(),
+            ..Default::default()
+        }
+    }
+
     #[test]
     fn cards_are_searched_across_sessions() {
         let db = Db::memory().unwrap();
@@ -1984,9 +2410,11 @@ mod tests {
         let pikachu = add(&a, "Pikachu", "58", 4.0, "high");
         add(&b, "pikachu", "58", 5.0, "low");
         let charizard = add(&b, "Charizard", "4", 300.0, "high");
-        db.set_location(&a.id, &[pikachu], "Box 7").unwrap();
+        let box7 = db.create_group(GroupKind::Location, "Box 7", "").unwrap();
+        db.set_group(GroupKind::Location, &[pikachu], Some(box7.id))
+            .unwrap();
 
-        let all = db.search_cards("", "", 100).unwrap();
+        let all = db.search_cards(&asking("", ""), 100, 0).unwrap();
         assert_eq!((all.total, all.value), (3, 309.0));
         let copies: Vec<i64> = all.cards.iter().map(|c| c.copies).collect();
         assert_eq!(
@@ -1994,19 +2422,464 @@ mod tests {
             vec![1, 2, 2],
             "newest first; the two Pikachus are copies"
         );
-        let found = db.search_cards("box 7", "", 100).unwrap();
+        let found = db.search_cards(&asking("box 7", ""), 100, 0).unwrap();
         assert_eq!(found.cards[0].item.id, pikachu);
         assert_eq!(found.cards[0].session_name, "Test");
-        assert_eq!(db.search_cards("", "duplicates", 100).unwrap().total, 2);
+        assert_eq!(
+            db.search_cards(&asking("", "duplicates"), 100, 0)
+                .unwrap()
+                .total,
+            2
+        );
         db.set_reviewed(&b.id, &[charizard], true, &Reviewer::User)
             .unwrap();
-        assert_eq!(db.search_cards("", "review", 100).unwrap().total, 2);
-        let first = db.search_cards("", "", 1).unwrap();
+        assert_eq!(
+            db.search_cards(&asking("", "review"), 100, 0)
+                .unwrap()
+                .total,
+            2
+        );
+        let first = db.search_cards(&asking("", ""), 1, 0).unwrap();
         assert_eq!(
             (first.cards.len(), first.total),
             (1, 3),
             "totals count past the limit"
         );
+    }
+
+    #[test]
+    fn names_sort_as_shelves_are_walked() {
+        let mut boxes = vec![
+            "Box 10",
+            "box 2",
+            "Box 2, Row 11",
+            "Binder",
+            "Box 2, Row 3",
+            "Box 02",
+        ];
+        boxes.sort_by(|a, b| natural_order(a, b));
+        assert_eq!(
+            boxes,
+            [
+                "Binder",
+                "box 2",
+                "Box 02",
+                "Box 2, Row 3",
+                "Box 2, Row 11",
+                "Box 10"
+            ]
+        );
+    }
+
+    /// An identified card of a session, at $`price`.
+    fn identified(db: &Db, s: &Session, name: &str, price: f64) -> i64 {
+        let n = db.items(&s.id).unwrap().len();
+        let id = db
+            .insert_item(
+                &s.id,
+                &format!("/{n}.jpg"),
+                None,
+                &ItemImages::default(),
+                None,
+            )
+            .unwrap();
+        db.claim_next(&s.id).unwrap();
+        let card = CardFields {
+            name: name.into(),
+            ..Default::default()
+        };
+        db.save_recognition(
+            id,
+            "tcg",
+            &card,
+            Some("high"),
+            None,
+            Some(price),
+            None,
+            &Value::Null,
+            1,
+            ItemStatus::Done,
+        )
+        .unwrap();
+        id
+    }
+
+    #[test]
+    fn cards_come_into_their_sessions_box_and_collection() {
+        let db = Db::memory().unwrap();
+        let plain = session(&db);
+        let shelf = db
+            .create_group(GroupKind::Location, " Box 3, Row B ", "")
+            .unwrap();
+        let for_sale = db
+            .create_group(GroupKind::Collection, "For sale", "")
+            .unwrap();
+        let boxed = db
+            .create_session(&NewSession {
+                name: "Boxed".into(),
+                source_kind: SourceKind::Folder,
+                source_ref: "/tmp/cards".into(),
+                id_mode: IdMode::Auto,
+                options: SessionOptions {
+                    location_id: Some(shelf.id),
+                    collection_id: Some(for_sale.id),
+                    ..SessionOptions::default()
+                },
+            })
+            .unwrap();
+        // The collection is one before it has a card.
+        let inventory = db.inventory().unwrap();
+        assert_eq!(
+            inventory.collections,
+            [CardGroup {
+                id: for_sale.id,
+                name: "For sale".into(),
+                cards: 0,
+                color: String::new(),
+                values: Vec::new(),
+            }]
+        );
+        let loose = identified(&db, &plain, "Pikachu", 4.0);
+        let kept = identified(&db, &boxed, "Charizard", 300.0);
+        let loose = db.item_summary(loose).unwrap();
+        assert_eq!((&*loose.location, &*loose.collection), ("", ""));
+        let kept = db.item_summary(kept).unwrap();
+        assert_eq!(
+            (&*kept.location, &*kept.collection),
+            ("Box 3, Row B", "For sale")
+        );
+        assert_eq!(
+            (kept.location_id, kept.collection_id),
+            (Some(shelf.id), Some(for_sale.id))
+        );
+        // An imported card too.
+        let imported = db
+            .insert_imported(
+                &boxed.id,
+                "",
+                None,
+                &ItemImages::default(),
+                "tcg",
+                &CardFields {
+                    name: "Mew".into(),
+                    ..Default::default()
+                },
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                "",
+            )
+            .unwrap();
+        assert_eq!(db.item_summary(imported).unwrap().collection, "For sale");
+
+        let query = |collection_id: Option<i64>, location_id: Option<i64>| CardQuery {
+            collection_id,
+            location_id,
+            ..Default::default()
+        };
+        let total = |q: CardQuery| db.search_cards(&q, 100, 0).unwrap().total;
+        assert_eq!(total(query(None, None)), 3);
+        assert_eq!(total(query(Some(for_sale.id), None)), 2);
+        assert_eq!(total(query(Some(NO_GROUP), None)), 1, "in no collection");
+        assert_eq!(total(query(None, Some(shelf.id))), 2);
+        assert_eq!(total(query(None, Some(NO_GROUP))), 1, "kept nowhere");
+        // The text of a search is looked for in their names too.
+        let text = |text: &str| CardQuery {
+            text: text.into(),
+            ..Default::default()
+        };
+        assert_eq!(total(text("row b")), 2);
+        assert_eq!(total(text("for sa")), 2);
+
+        // A session whose box is gone gives its next cards none, and keeps its collection.
+        assert_eq!(db.delete_group(GroupKind::Location, shelf.id).unwrap(), 2);
+        let options = db.session(&boxed.id).unwrap().options;
+        assert_eq!(
+            (options.location_id, options.collection_id),
+            (None, Some(for_sale.id))
+        );
+        let next = db
+            .item_summary(identified(&db, &boxed, "Eevee", 2.0))
+            .unwrap();
+        assert_eq!((&*next.location, &*next.collection), ("", "For sale"));
+    }
+
+    /// Migration 020 on a database of names: every name becomes one row, whatever its case, and the cards and
+    /// sessions that had it refer to that row.
+    #[test]
+    fn names_become_rows() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON").unwrap();
+        const BY_ID: usize = 19;
+        assert!(MIGRATIONS[BY_ID].contains("collections_by_id"));
+        for sql in &MIGRATIONS[..BY_ID] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.execute_batch(
+            r#"INSERT INTO collections (name, color) VALUES ('For sale', 'green'), ('Empty', NULL);
+               INSERT INTO locations (name, color) VALUES ('Box 1', 'amber');
+               INSERT INTO sessions (id, name, source_kind, source_ref, id_mode, options, status, created_at)
+               VALUES ('s', 'S', 'folder', '/tmp/cards', 'auto',
+                    '{"grading":"off","location":"box 1","collection":"Trade"}', 'draft', '2026-01-01'),
+                   ('t', 'T', 'folder', '/tmp/cards', 'auto', '{"grading":"off","location":""}', 'draft',
+                    '2026-01-01');
+               INSERT INTO items (session_id, seq, event_id, front_path, status, created_at, updated_at, location,
+                    collection)
+               VALUES ('s', 1, 'a', 'a.jpg', 'done', '2026-01-01', '2026-01-01', ' Box 1 ', 'for sale'),
+                   ('s', 2, 'b', 'b.jpg', 'done', '2026-01-01', '2026-01-01', 'Binder', NULL),
+                   ('s', 3, 'c', 'c.jpg', 'done', '2026-01-01', '2026-01-01', '', '  ');"#,
+        )
+        .unwrap();
+        conn.execute_batch(MIGRATIONS[BY_ID]).unwrap();
+
+        let rows = |sql: &str| -> Vec<String> {
+            let mut stmt = conn.prepare(sql).unwrap();
+            let rows = stmt.query_map([], |r| r.get(0)).unwrap();
+            rows.map(|r| r.unwrap()).collect()
+        };
+        assert_eq!(
+            rows("SELECT name || '/' || COALESCE(color, '') FROM collections ORDER BY id"),
+            ["For sale/green", "Empty/", "Trade/"]
+        );
+        assert_eq!(
+            rows("SELECT name || '/' || COALESCE(color, '') FROM locations ORDER BY id"),
+            ["Box 1/amber", "Binder/"]
+        );
+        assert_eq!(
+            rows(&format!(
+                "SELECT event_id || ': ' || COALESCE({}, '') || ', ' || COALESCE({}, '') FROM items i ORDER BY seq",
+                "(SELECT name FROM locations WHERE id = i.location_id)",
+                "(SELECT name FROM collections WHERE id = i.collection_id)"
+            )),
+            ["a: Box 1, For sale", "b: Binder, ", "c: , "]
+        );
+        // The sessions name rows too, and the names are gone from their options.
+        let options = |id: &str| -> SessionOptions {
+            let json: String = conn
+                .query_row("SELECT options FROM sessions WHERE id = ?1", [id], |r| {
+                    r.get(0)
+                })
+                .unwrap();
+            assert!(!json.contains("\"location\"") && !json.contains("\"collection\""));
+            serde_json::from_str(&json).unwrap()
+        };
+        let s = options("s");
+        assert_eq!((s.location_id, s.collection_id), (Some(1), Some(3)));
+        let t = options("t");
+        assert_eq!((t.location_id, t.collection_id), (None, None));
+        let broken: i64 = conn
+            .query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(broken, 0);
+    }
+
+    #[test]
+    fn groups_are_rows_cards_refer_to() {
+        use GroupKind::{Collection, Location};
+        let db = Db::memory().unwrap();
+        let s = session(&db);
+        let (a, b, c) = (
+            identified(&db, &s, "Pikachu", 4.0),
+            identified(&db, &s, "Charizard", 300.0),
+            identified(&db, &s, "Mew", 20.0),
+        );
+        let names = |db: &Db, kind: GroupKind| -> Vec<(String, i64)> {
+            let inventory = db.inventory().unwrap();
+            let groups = match kind {
+                Collection => inventory.collections,
+                Location => inventory.locations,
+            };
+            groups.into_iter().map(|g| (g.name, g.cards)).collect()
+        };
+        for kind in [Collection, Location] {
+            let name_of = |id: i64| -> String {
+                let card = db.item_summary(id).unwrap();
+                match kind {
+                    Collection => card.collection,
+                    Location => card.location,
+                }
+            };
+            // One is there before a card is in it, once whatever its case, in the order shelves are walked.
+            let ten = db.create_group(kind, " Box 10 ", "").unwrap();
+            assert_eq!((&*ten.name, ten.cards), ("Box 10", 0));
+            assert_eq!(db.create_group(kind, "box 10", "").unwrap().id, ten.id);
+            assert_eq!(db.find_group(kind, "BOX 10").unwrap(), Some(ten.id));
+            assert_eq!(db.find_group(kind, "Box 11").unwrap(), None);
+            assert!(db.create_group(kind, " ", "").is_err());
+            let two = db.create_group(kind, "Box 2", "teal").unwrap();
+            assert_eq!(two.color, "teal");
+            assert_eq!(db.set_group(kind, &[a, b], Some(two.id)).unwrap(), 2);
+            assert_eq!(db.set_group(kind, &[a, b, c], Some(two.id)).unwrap(), 1);
+            assert_eq!(db.set_group(kind, &[c], None).unwrap(), 1);
+            assert!(db.set_group(kind, &[c], Some(9_999)).is_err());
+            assert_eq!(
+                names(&db, kind),
+                [("Box 2".to_string(), 2), ("Box 10".to_string(), 0)]
+            );
+            let listed = match kind {
+                Collection => db.inventory().unwrap().collections,
+                Location => db.inventory().unwrap().locations,
+            };
+            assert_eq!(
+                listed[0].values,
+                [Money {
+                    currency: "USD".into(),
+                    total: 304.0
+                }]
+            );
+
+            // A new name and colour change its row; the cards still refer to it.
+            assert_eq!(
+                db.edit_group(kind, two.id, "Shelf A", "amber").unwrap(),
+                two.id
+            );
+            assert_eq!(name_of(a), "Shelf A");
+            assert!(db.edit_group(kind, two.id, " ", "").is_err());
+            assert!(db.edit_group(kind, 9_999, "Nowhere", "").is_err());
+            // Another one's name joins the two: that one stays, with its own colour.
+            let sessions_of = |id: i64| {
+                let mut options = db.session(&s.id).unwrap().options;
+                match kind {
+                    Collection => options.collection_id = Some(id),
+                    Location => options.location_id = Some(id),
+                }
+                db.update_session_meta(&s.id, "Session", IdMode::Auto, &options)
+                    .unwrap();
+            };
+            sessions_of(two.id);
+            assert_eq!(
+                db.edit_group(kind, two.id, "BOX 10", "red").unwrap(),
+                ten.id
+            );
+            assert_eq!(names(&db, kind), [("Box 10".to_string(), 2)]);
+            assert_eq!(name_of(b), "Box 10");
+            let options = db.session(&s.id).unwrap().options;
+            assert_eq!(
+                match kind {
+                    Collection => options.collection_id,
+                    Location => options.location_id,
+                },
+                Some(ten.id),
+                "the session's cards go where the joined ones are"
+            );
+            // Deleted, its cards are in none.
+            assert_eq!(db.delete_group(kind, ten.id).unwrap(), 2);
+            assert!(names(&db, kind).is_empty());
+            assert_eq!(name_of(b), "");
+        }
+
+        // A location typed on a card is the box of that name, or a new one.
+        let mut edit = ItemEdit {
+            card: db.item_summary(a).unwrap().card,
+            price: Some(4.0),
+            notes: String::new(),
+            location: "binder 1".into(),
+            title: String::new(),
+        };
+        let binder = db.create_group(Location, "Binder 1", "").unwrap();
+        db.save_edit(a, &edit, &Reviewer::User, false).unwrap();
+        assert_eq!(db.item_summary(a).unwrap().location_id, Some(binder.id));
+        edit.location = "Binder 2".into();
+        db.save_edit(a, &edit, &Reviewer::User, false).unwrap();
+        assert_eq!(
+            names(&db, Location),
+            [("Binder 1".to_string(), 0), ("Binder 2".to_string(), 1)]
+        );
+        edit.location = String::new();
+        db.save_edit(a, &edit, &Reviewer::User, false).unwrap();
+        assert_eq!(db.item_summary(a).unwrap().location_id, None);
+    }
+
+    #[test]
+    fn sold_cards_leave_the_stock_and_wait_to_be_pulled() {
+        let db = Db::memory().unwrap();
+        let s = session(&db);
+        let (a, b, c) = (
+            identified(&db, &s, "Pikachu", 4.0),
+            identified(&db, &s, "Charizard", 300.0),
+            identified(&db, &s, "Mew", 20.0),
+        );
+        let box1 = db.create_group(GroupKind::Location, "Box 1", "").unwrap();
+        db.set_group(GroupKind::Location, &[a, b, c], Some(box1.id))
+            .unwrap();
+        let stock = |name: &str| {
+            let q = CardQuery {
+                stock: name.into(),
+                ..Default::default()
+            };
+            db.search_cards(&q, 100, 0).unwrap().total
+        };
+        assert_eq!((stock("in_stock"), stock("sold")), (3, 0));
+
+        // At a show: handed over, at the card's own price.
+        let at_show = SaleInput {
+            via: "Card show".into(),
+            ..Default::default()
+        };
+        let sold = db.mark_sold(&[a], &at_show).unwrap();
+        assert_eq!(sold.len(), 1);
+        let sale = db.item_summary(a).unwrap().sold.unwrap();
+        assert_eq!(
+            (sale.price, &*sale.currency, &*sale.via, sale.picked),
+            (Some(4.0), "USD", "Card show", true)
+        );
+        // Online: at what it went for, and still in its box.
+        let online = SaleInput {
+            price: Some(250.0),
+            currency: "eur".into(),
+            via: "Whatnot".into(),
+            at: Some("2026-12-10T12:00:00.000Z".into()),
+            to_pick: true,
+        };
+        assert_eq!(db.mark_sold(&[a, b], &online).unwrap().len(), 1);
+        assert_eq!(
+            db.item_summary(a).unwrap().sold.unwrap().via,
+            "Card show",
+            "a sale isn't written over"
+        );
+        let sale = db.item_summary(b).unwrap().sold.unwrap();
+        assert_eq!(
+            (sale.price, &*sale.currency, &*sale.at, sale.picked),
+            (Some(250.0), "EUR", "2026-12-10T12:00:00.000Z", false)
+        );
+        assert_eq!(
+            (
+                stock("in_stock"),
+                stock("sold"),
+                stock("to_pick"),
+                stock("")
+            ),
+            (1, 2, 1, 3)
+        );
+        let inventory = db.inventory().unwrap();
+        assert_eq!(inventory.to_pick, 1);
+        assert_eq!(inventory.locations[0].cards, 1, "only cards in stock");
+
+        assert_eq!(db.set_picked(&[a, b, c], true).unwrap(), 1);
+        assert_eq!(stock("to_pick"), 0);
+        assert_eq!(db.set_picked(&[b], false).unwrap(), 1);
+        assert_eq!(stock("to_pick"), 1);
+        assert_eq!(db.restock(&[a, b, c]).unwrap(), 2);
+        assert_eq!((stock("in_stock"), stock("sold")), (3, 0));
+
+        // eBay says a listing sold: at its price, and the card is still in its box.
+        db.set_ebay_offer(c, "offer-1", 18.0).unwrap();
+        db.set_ebay_status(c, EbayStatus::Listed, Some("110"))
+            .unwrap();
+        assert_eq!((stock("listed"), stock("unlisted")), (1, 2));
+        db.set_ebay_status(c, EbayStatus::Sold, None).unwrap();
+        let sale = db.item_summary(c).unwrap().sold.unwrap();
+        assert_eq!(
+            (sale.price, &*sale.via, sale.picked),
+            (Some(18.0), "eBay", false)
+        );
+        assert_eq!((stock("listed"), stock("to_pick")), (0, 1));
     }
 
     #[test]

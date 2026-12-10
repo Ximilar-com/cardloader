@@ -84,7 +84,8 @@ src/
                   native names, flags), en/<area>.ts (the English source) and one folder per language mirroring it
   pages/          DashboardPage (home: totals, needs attention, 7-day bars, activity heatmap, last sessions,
                   defaults), SessionsPage (local + Cards Cloud tabs), SessionPage, RemoteSessionPage, CardsPage
-                  (identified cards of all sessions: `search_cards`), SettingsPage
+                  (identified cards of all sessions: `search_cards`), CollectionsPage ("Collections & Boxes":
+                  two tables to make, name and delete collections, coloured, and locations), PickListPage (sold cards to pull, by location), SettingsPage
   components/     SetupWizard (shown while `setupDone` is false; rerun from Home or Settings), SessionTable
                   (virtualized), DetailPanel, NewSessionDialog, SessionActions, Menu, …
 ```
@@ -454,10 +455,60 @@ state from them.
 - **TWAIN driver settings**: `scanner_driver_settings` opens the driver's own dialog through the sidecar's
   `configure` (automatic crop, deskew, …) and keeps them in `<config>/twain/<device>.bin`; every scan replays
   them (`settings_path`) before Cardloader sets resolution, colour and page size.
-- **Cards page** (`Db::search_cards`): identified cards of every session, newest first, at most 5000 rows with the
+- **Cards page** (`Db::search_cards(&CardQuery, limit, offset)`): identified cards of every session, newest first,
+  1000 at a time ("Show more" asks for the next ones by `offset`; a call gives at most `CARDS_AT_ONCE`) with the
   totals of all matches; `copies` counts identified cards with the same name, set and number (case-insensitive).
-  Export dialogs can set the chosen cards' prices from the market price (`PricedCards::adjustPrice`); nothing
-  about pricing is stored.
+  A `CardQuery` is the text, the filter, the stock (`db::stock`: `in_stock`, the page's start, `listed`,
+  `unlisted`, `sold`, `to_pick`, anything else = all), a collection and a location by id (`None` = any, `NO_GROUP` = cards
+  with none). `stock` is a plain string, not a `str_enum!`: queries are stored in settings (`settings.card_views`,
+  `SavedView`, the page's Views menu; `save_card_views` replaces the list and gives ids), and a value of a newer
+  version must parse. **The table's columns** are the user's choice there (`lib/cardColumns.ts`: `CARD_COLUMNS`,
+  `USUAL_CARD_COLUMNS`; `settings.card_columns`, plain names for the same reason, `None` = the usual ones, kept by
+  `save_card_columns`): `SessionTable` takes them as `columns`, and without that prop shows a session's own (the
+  slab column by `showSlab`, the eBay range once a card has one). What has no column (session, collection,
+  location) is said under the card's name. Export dialogs can set the chosen cards' prices from the market price
+  (`PricedCards::adjustPrice`); nothing about pricing is stored.
+- **Inventory** (migrations 015 to 020; `components/Inventory.tsx`, `i18n/<lang>/inventory.ts`; the user chose locations,
+  collections, sales, the pick list and the filters above, and left cost and profit out). **Collections and
+  locations are rows a card refers to by id** (the user's decision, after renames by name had to rewrite every
+  card): tables `collections` and `locations` (`id`, `name` unique without case, `color`; "boxes" in the UI's
+  page, "location" on a card), `items.collection_id` / `location_id`, a session's `options.collection_id` /
+  `location_id` and a saved view's `CardQuery`; `model::GroupKind` names the table, the column and the option for
+  the code both share. Migration 020 made the rows from the names that 006 to 019 kept on the cards and dropped
+  `items.location` and `items.collection`, so an older version can't read a migrated database. A card's
+  `location` and `collection` are still in `ItemSummary`, as the names read with it (`item_columns` selects them
+  by id), beside `location_id` and `collection_id`. A new name or colour is one row changed (`Db::edit_group`);
+  the name of another one joins the two (cards and sessions go to that one, which keeps its colour) and deleting
+  one (`delete_group`) leaves its cards with none, both in one transaction (`Db::transaction`), with the saved
+  views following in `AppState::views_follow`. What knows only a name finds the row of that name or makes one
+  (`db::group_id`, `Db::create_group`): a location typed in a card's edit form, a CSV's location column, an
+  agent's tools (which stay by name: `AppState::group_named`, `Handler::group_called`), and the UI's dialogs
+  where a name is typed (`groupNamed` / `groupByName` in `Inventory.tsx`: New session, "Set location…",
+  "Collection…"). So a mistyped location stays a box, empty, until it is deleted. Commands: `create_group`,
+  `edit_group`, `delete_group`, `group_items` (`None` = out of any), each with a `kind`. The colour is the
+  badge's (`COLLECTION_COLORS` in `model.rs` and `Inventory.tsx`, NULL or one this version doesn't know = the
+  plain one; one editor for both, `CollectionEditor`); a row of the table looks it up by id (`colorsOf`), and a
+  location without a colour stays plain text there. A session gives both to its cards (the INSERTs read its
+  options, `db::FROM_SESSION`, so every source and the CSV import get them; a CSV's own location column wins),
+  and changing them later is for cards still to come. `Db::inventory` lists both with their cards in stock and
+  what those are worth by currency (`CardGroup.values`), in shelf order (`db::natural_order`, "Box 2" before
+  "Box 10"; `byShelf` in `format.ts` is the same order for the pick list). None of this touches review,
+  `edited`, `picks` or Cards Cloud.
+  **A sale** is `items.sold_at`, `sold_price`, `sold_currency`, `sold_via`, `picked_at` (`ItemSummary.sold`,
+  `Sale`): `AppState::sell_items` (Tauri `sell_items`, MCP `mark_sold`) records it for cards not sold yet (no
+  price given = each card's own price and currency; a date is RFC 3339 or `YYYY-MM-DD`), starts `Job::Remove` for
+  those with an eBay draft or listing when eBay is connected, and otherwise counts them as `still_listed`.
+  `set_ebay_status` records the sale itself when eBay says `sold` (via "eBay", the listing's price), and the
+  migration did so for cards sold before. `restock` forgets the sale. A sold card is out of eBay previews and
+  drafts (`sync::prepare` refuses it), marketplace export previews and agents' default export choice; session
+  totals and CSV exports keep it (columns `collection`, `sold_at`, …). **The pick list** is sold cards with
+  `picked_at` NULL (`stock: to_pick`; `to_pick: false` when marking sold means the card was handed over):
+  `set_picked` ticks one off or back. UI words: cards are "pulled", since "picked" already means the user chose a
+  match. Printing is `print_page` (`WebviewWindow::print`; the demo calls `window.print()`), with `print:` classes
+  hiding the sidebar and letting the page run over sheets. Agents: `get_inventory` (read), `create_collection`, `create_location`,
+  `edit_collection`, `edit_location`, `set_collection`, `set_location`, `mark_sold`, `mark_picked` (run),
+  `delete_collection`, `delete_location` (delete), `search_cards` with `stock`, `collection`, `location`
+  (names; an unknown one is an error), `offset`.
 - Settings left unsaved survive leaving the page (`useUnsavedSettings`, a dot on the sidebar). `save_settings`
   replaces everything, so the draft is rebased onto what is stored when the page opens and again before saving
   (`lib/settings.ts`): only what the user changed is sent, and settings saved meanwhile by the New session dialog,
@@ -598,6 +649,8 @@ state from them.
 
 Real Ximilar API calls, real eBay calls (use a sandbox keyset), whether eBay takes a comic's category 259104,
 conditions and item specifics (`real_ebay_comics_category` prints what it says), real updates (need a published signed release), real scanners (SANE/TWAIN), signed release builds,
+printing the pick list from the real window (`print_page`; only the print layout was looked at in a browser),
+ending a real eBay listing when a card is marked sold (the job is `Job::Remove`, as for "Remove listing"),
 the real local model (CI uses a fake `VisionModel`; see the opt-in tests above), how well a local model or an
 agent finds a card's corners (nothing measures the crops they give; the fake never runs the corners grammar), the
 `company`, `team` and `serial_number` keys of Ximilar's sports matches (seen in stored answers, in no documentation;

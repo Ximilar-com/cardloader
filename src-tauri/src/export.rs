@@ -47,6 +47,11 @@ pub enum CsvColumn {
     Serial,
     Features,
     ListingTitle,
+    Collection,
+    SoldAt,
+    SoldPrice,
+    SoldCurrency,
+    SoldVia,
     #[serde(other)]
     #[schemars(skip)]
     Unknown,
@@ -87,6 +92,11 @@ pub const ALL: &[CsvColumn] = &[
     C::Serial,
     C::Features,
     C::ListingTitle,
+    C::Collection,
+    C::SoldAt,
+    C::SoldPrice,
+    C::SoldCurrency,
+    C::SoldVia,
 ];
 
 impl CsvColumn {
@@ -123,6 +133,11 @@ impl CsvColumn {
             C::Serial => "serial",
             C::Features => "features",
             C::ListingTitle => "listing_title",
+            C::Collection => "collection",
+            C::SoldAt => "sold_at",
+            C::SoldPrice => "sold_price",
+            C::SoldCurrency => "sold_currency",
+            C::SoldVia => "sold_via",
             C::Unknown => "",
         }
     }
@@ -130,6 +145,8 @@ impl CsvColumn {
     fn value(self, i: &ItemSummary) -> String {
         let c = &i.card;
         let slab = || i.slab.clone().unwrap_or_default();
+        let sale =
+            |of: fn(&crate::model::Sale) -> String| i.sold.as_ref().map(of).unwrap_or_default();
         match self {
             C::Seq => i.seq.to_string(),
             C::Status => i.status.as_str().to_string(),
@@ -169,6 +186,12 @@ impl CsvColumn {
             C::Features => c.features.clone(),
             // Only a title someone wrote: the automatic one depends on the templates of the day.
             C::ListingTitle => i.title.clone(),
+            C::Collection => i.collection.clone(),
+            // The sale's day: the time of day says nothing in a spreadsheet.
+            C::SoldAt => sale(|s| s.at.chars().take(10).collect()),
+            C::SoldPrice => sale(|s| number(s.price)),
+            C::SoldCurrency => sale(|s| s.price.map(|_| s.currency.clone()).unwrap_or_default()),
+            C::SoldVia => sale(|s| s.via.clone()),
             C::Unknown => String::new(),
         }
     }
@@ -324,6 +347,16 @@ mod tests {
             review_note: String::new(),
             notes: String::new(),
             location: String::new(),
+            collection: "For sale".into(),
+            location_id: None,
+            collection_id: None,
+            sold: Some(crate::model::Sale {
+                at: "2026-12-10T18:30:00.000Z".into(),
+                price: Some(11.0),
+                currency: "USD".into(),
+                via: "Card show".into(),
+                picked: true,
+            }),
             title: "Say hi RC".into(),
             stage: None,
             ebay: None,
@@ -339,8 +372,10 @@ mod tests {
             .lines()
             .next()
             .unwrap()
-            .ends_with(",location,brand,team,serial,features,listing_title"));
-        assert!(row.ends_with(",Topps,,,\"RC, Auto\",Say hi RC"));
+            .ends_with(",listing_title,collection,sold_at,sold_price,sold_currency,sold_via"));
+        assert!(
+            row.ends_with(",Topps,,,\"RC, Auto\",Say hi RC,For sale,2026-12-10,11,USD,Card show")
+        );
 
         // The columns chosen, in their order, each once; one of a newer version is left out.
         let chosen = [

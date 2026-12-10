@@ -11,6 +11,7 @@ import type {
   ItemSummary,
   Json,
   RemoteItem,
+  Sale,
   SlabLabel,
   Stage,
 } from "./api";
@@ -51,6 +52,12 @@ export interface Row {
   byAgent?: boolean;
   reviewNote?: string;
   location?: string;
+  collection?: string;
+  /** The location and the collection themselves (`CardGroup.id`), whose colours a row looks up. */
+  locationId?: number | null;
+  collectionId?: number | null;
+  /** The card's sale, once it sold. */
+  sold?: Sale | null;
   /** Cards page: the session it is in, and how many identified cards are the same card. */
   sessionName?: string;
   copies?: number;
@@ -248,12 +255,16 @@ export function rowFromItem(i: ItemSummary): Row {
     byAgent: byAgent(i),
     reviewNote: i.reviewNote,
     location: i.location,
+    collection: i.collection,
+    locationId: i.locationId,
+    collectionId: i.collectionId,
+    sold: i.sold,
     ebay: i.ebay,
     marketRange: i.marketRange,
   };
 }
 
-export type SortKey = "seq" | "name" | "set" | "confidence" | "price" | "grade";
+export type SortKey = "seq" | "name" | "set" | "confidence" | "price" | "grade" | "collection" | "location";
 export interface Sort {
   key: SortKey;
   desc: boolean;
@@ -275,6 +286,10 @@ function sortValue(r: Row, key: SortKey): string | number | null {
       return r.price;
     case "grade":
       return r.grade;
+    case "collection":
+      return r.collection?.toLowerCase() || null;
+    case "location":
+      return r.location?.toLowerCase() || null;
   }
 }
 

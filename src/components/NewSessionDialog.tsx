@@ -31,6 +31,7 @@ import {
   type IdMode,
   type NewSession,
   type Pairing,
+  type CardGroup,
   type CsvPreview,
   type Engine,
   type GradingMode,
@@ -76,6 +77,7 @@ import {
 import { ebaySite as siteName, ebaySiteOptions } from "../lib/ebaySites";
 import { patternOf } from "../lib/titlePattern";
 import { modelOption, useModels } from "./LocalModels";
+import { groupNamed, Suggestions, useInventory } from "./Inventory";
 import Modal, { ErrorNote } from "./Modal";
 import Select, { optionsOf, type SelectOption } from "./Select";
 
@@ -133,6 +135,18 @@ export default function NewSessionDialog({
     from && from.sourceKind !== "scanner" && !from.options.bothSides ? from.options.pairing : null,
   );
   const [options, setOptions] = useState<SessionOptions | null>(from?.options ?? null);
+  const [inventory] = useInventory();
+  // The session's box and collection are typed by name; until then they are the ones its options refer to.
+  const [typed, setTyped] = useState<{ location?: string; collection?: string }>({});
+  const nameOf = (groups: CardGroup[] | undefined, id?: number | null) => groups?.find((g) => g.id === id)?.name ?? "";
+  const locationName = typed.location ?? nameOf(inventory?.locations, options?.locationId);
+  const collectionName = typed.collection ?? nameOf(inventory?.collections, options?.collectionId);
+  /** The options with the box and the collection typed: the ones of those names, or new ones. */
+  const withGroups = async (o: SessionOptions): Promise<SessionOptions> => ({
+    ...o,
+    ...(typed.location !== undefined ? { locationId: await groupNamed("location", typed.location) } : {}),
+    ...(typed.collection !== undefined ? { collectionId: await groupNamed("collection", typed.collection) } : {}),
+  });
   const [tokenSet, setTokenSet] = useState(true);
   /** Whether agents can connect and run sessions (Settings → AI agents): an agent session needs both. */
   const [agentsReady, setAgentsReady] = useState(true);
@@ -442,7 +456,7 @@ export default function NewSessionDialog({
     setError(null);
     try {
       await saveScan();
-      const saved = await api.updateSession(from.id, name, sessionIdMode, chosen);
+      const saved = await api.updateSession(from.id, name, sessionIdMode, await withGroups(chosen));
       onSaved?.(saved);
       onClose();
     } catch (e) {
@@ -455,14 +469,14 @@ export default function NewSessionDialog({
     if (!chosen) return;
     setBusy(true);
     setError(null);
-    const session: NewSession = {
-      name,
-      sourceKind: kind,
-      sourceRef: kind === "scanner" ? scanner : kind === "csv" ? csvPath : folder,
-      idMode: sessionIdMode,
-      options: chosen,
-    };
     try {
+      const session: NewSession = {
+        name,
+        sourceKind: kind,
+        sourceRef: kind === "scanner" ? scanner : kind === "csv" ? csvPath : folder,
+        idMode: sessionIdMode,
+        options: await withGroups(chosen),
+      };
       await saveScan();
       const created =
         kind === "csv"
@@ -584,6 +598,52 @@ export default function NewSessionDialog({
           <label className="label">{t("newSession.name")}</label>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
+
+        {/* Where the cards go once scanned: their box, and what they are for. Each new card takes both. */}
+        {options && (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+            <div className="space-y-1.5">
+              <label className="label" htmlFor="session-location">
+                {t("inventory.session.location")}
+              </label>
+              <input
+                id="session-location"
+                className="input"
+                value={locationName}
+                maxLength={80}
+                placeholder={t("inventory.session.locationPlaceholder")}
+                onChange={(e) => setTyped({ ...typed, location: e.target.value })}
+              />
+              <Suggestions
+                names={(inventory?.locations ?? []).slice(0, 6)}
+                value={locationName}
+                onPick={(location) => setTyped({ ...typed, location })}
+              />
+              <p className="text-xs text-slate-500">{t("inventory.session.locationHint")}</p>
+            </div>
+            {identifies && (
+              <div className="space-y-1.5">
+                <label className="label" htmlFor="session-collection">
+                  {t("inventory.session.collection")}
+                </label>
+                <input
+                  id="session-collection"
+                  className="input"
+                  value={collectionName}
+                  maxLength={80}
+                  placeholder={t("inventory.session.collectionPlaceholder")}
+                  onChange={(e) => setTyped({ ...typed, collection: e.target.value })}
+                />
+                <Suggestions
+                  names={(inventory?.collections ?? []).slice(0, 6)}
+                  value={collectionName}
+                  onPick={(collection) => setTyped({ ...typed, collection })}
+                />
+                <p className="text-xs text-slate-500">{t("inventory.session.collectionHint")}</p>
+              </div>
+            )}
+          </div>
+        )}
 
         {options && (
           <div>

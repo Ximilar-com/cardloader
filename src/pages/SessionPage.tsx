@@ -7,6 +7,7 @@ import {
   Check,
   Copy,
   ChevronDown,
+  Folder,
   ListPlus,
   Cloud,
   CloudUpload,
@@ -24,6 +25,7 @@ import {
   RefreshCw,
   Send,
   Store,
+  Tag,
   Trash2,
   Undo2,
   X,
@@ -35,9 +37,17 @@ import BulkEditDialog from "../components/BulkEditDialog";
 import DetailPanel from "../components/DetailPanel";
 import { knownGame } from "../components/NewSessionDialog";
 import { EbaySection } from "../components/Ebay";
+import {
+  CardStock,
+  CollectionDialog,
+  groupByName,
+  LabelDialog,
+  SoldDialog,
+  useInventory,
+} from "../components/Inventory";
 import Menu from "../components/Menu";
 import { ErrorNote } from "../components/Modal";
-import { ConfirmDialog, RenameDialog, useSessionActions } from "../components/SessionActions";
+import { ConfirmDialog, useSessionActions } from "../components/SessionActions";
 import ProgressBar from "../components/ProgressBar";
 import SessionTable from "../components/SessionTable";
 import StatusChip from "../components/StatusChip";
@@ -132,6 +142,10 @@ function SessionView({ id }: { id: string }) {
   /** Cards to delete, or to give a location, awaiting the dialog. */
   const [deleting, setDeleting] = useState<number[] | null>(null);
   const [locating, setLocating] = useState<number[] | null>(null);
+  /** The ticked cards being moved into a collection, or marked sold. */
+  const [collecting, setCollecting] = useState<number[] | null>(null);
+  const [selling, setSelling] = useState<ItemSummary[] | null>(null);
+  const [inventory] = useInventory();
   const showHelp = useShortcuts((s) => s.showHelp);
   /** The ticked cards prices or grading are being added to. */
   const [adding, setAdding] = useState<number[] | null>(null);
@@ -630,7 +644,7 @@ function SessionView({ id }: { id: string }) {
 
         {rows.length > 0 &&
           (checkedRows.length > 0 ? (
-            <div className="flex items-center gap-2 border-b border-slate-200 bg-accent/5 px-4 py-2 text-sm dark:border-slate-800 dark:bg-accent/10">
+            <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-accent/5 px-4 py-2 text-sm dark:border-slate-800 dark:bg-accent/10">
               <span className="font-medium">{t("session.bulk.selected", { count: checkedRows.length })}</span>
               <span className="flex-1" />
               {/* Accept and Unaccept share the first place: a card shows the one it can do. */}
@@ -669,6 +683,35 @@ function SessionView({ id }: { id: string }) {
               <button className="btn px-2 py-1 text-xs" onClick={() => setLocating(checkedIds)}>
                 <MapPin className="h-3.5 w-3.5" /> {t("session.bulk.setLocation")}
               </button>
+              {identifies && (
+                <button className="btn px-2 py-1 text-xs" onClick={() => setCollecting(checkedIds)}>
+                  <Folder className="h-3.5 w-3.5" /> {t("inventory.collection.set")}
+                </button>
+              )}
+              {identifies && checkedRows.some((r) => !r.sold) && (
+                <button
+                  className="btn px-2 py-1 text-xs"
+                  onClick={() => setSelling(items.filter((i) => checkedIds.includes(i.id) && !i.sold))}
+                >
+                  <Tag className="h-3.5 w-3.5" /> {t("inventory.sold.mark")}
+                </button>
+              )}
+              {identifies && checkedRows.some((r) => r.sold) && (
+                <button
+                  className="btn px-2 py-1 text-xs"
+                  onClick={() =>
+                    api
+                      .restockItems(checkedRows.filter((r) => r.sold).map((r) => Number(r.key)))
+                      .then((n) => {
+                        setChecked(new Set());
+                        toast(t("inventory.sold.restocked", { count: n }));
+                      })
+                      .catch(toastError)
+                  }
+                >
+                  <Undo2 className="h-3.5 w-3.5" /> {t("inventory.sold.restock")}
+                </button>
+              )}
               {identifies && (
                 <button
                   className="btn px-2 py-1 text-xs"
@@ -830,6 +873,11 @@ function SessionView({ id }: { id: string }) {
           onPrev={step(-1)}
           onNext={step(1)}
           cropping={cropping}
+          extra={
+            identifies && detail.idType ? (
+              <CardStock card={detail} collections={inventory?.collections ?? []} />
+            ) : undefined
+          }
           onFindListings={
             ebaySearch && detail.idType && (detail.name || detail.fullName)
               ? (site: string) => api.findEbayListings(detail.id, undefined, site).then(showDetail)
@@ -906,15 +954,25 @@ function SessionView({ id }: { id: string }) {
         </ConfirmDialog>
       )}
 
+      {collecting && (
+        <CollectionDialog
+          itemIds={collecting}
+          collections={inventory?.collections ?? []}
+          onClose={() => setCollecting(null)}
+          onDone={() => setChecked(new Set())}
+        />
+      )}
+      {selling && <SoldDialog cards={selling} onClose={() => setSelling(null)} onDone={() => setChecked(new Set())} />}
+
       {locating && (
-        <RenameDialog
+        <LabelDialog
           title={t("session.location.title", { count: locating.length })}
-          initial=""
           hint={t("session.location.hint")}
           confirm={t("session.location.confirm")}
+          suggestions={inventory?.locations ?? []}
           onClose={() => setLocating(null)}
           onSave={(location) =>
-            api.locateItems(id, locating, location).then((n) => {
+            groupByName("location", locating, location).then((n) => {
               setChecked(new Set());
               toast(t("session.toast.located", { count: n, location: location.trim() }));
             })

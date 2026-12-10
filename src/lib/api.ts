@@ -103,6 +103,11 @@ export interface SessionOptions {
   titleTemplate?: string;
   /** The user's instructions for the AI agent that identifies, prices or crops the cards, after Settings' own. */
   agentInstructions?: string;
+  /** Where its cards are kept ("Box 3, Row B"), by the location's id: each card gets it as its own location
+   * when it comes in. */
+  locationId?: number | null;
+  /** The collection its cards go into as they come in ("For sale"), by its id; none = none. */
+  collectionId?: number | null;
 }
 
 /** Prices, grading or crops added to a finished session's identified cards, and what does it. */
@@ -243,8 +248,15 @@ export interface ItemSummary extends CardFields {
   /** What the agent said about the card when it did. */
   reviewNote: string;
   notes: string;
-  /** Where the card is kept: a box, a binder page. */
+  /** Where the card is kept (a box, a binder page): the name of its location. */
   location: string;
+  /** The name of the collection the card is in ("For sale", "Personal"); "" = none. A card is in one at most. */
+  collection: string;
+  /** The card's location and collection themselves (`CardGroup.id`); none = it has none. */
+  locationId?: number | null;
+  collectionId?: number | null;
+  /** The card's sale, once it sold (on eBay, or wherever the user says): it is out of stock. */
+  sold: Sale | null;
   /** The listing title someone wrote for this card; "" = the one its template makes. */
   title: string;
   /** The stage of its pass the card is in or still owes after its first: what an identified card in `grading` waits
@@ -295,6 +307,88 @@ export interface EbayMarket {
   /** Why only some listings count (an AI agent's note). */
   note: string;
   range: PriceRange | null;
+}
+
+/** A card's sale: it is no longer in stock. */
+export interface Sale {
+  /** When it sold (RFC 3339). */
+  at: string;
+  price: number | null;
+  currency: string;
+  /** Where it sold: "eBay", "Whatnot", "Card show". */
+  via: string;
+  /** It was pulled from where it is kept; until then it is on the pick list. */
+  picked: boolean;
+}
+
+/** What someone says of a sale when marking cards sold. */
+export interface SaleInput {
+  /** What each card sold for; null = each card's own price, in its currency. */
+  price: number | null;
+  /** The currency of `price`; "" = US dollars. */
+  currency: string;
+  via: string;
+  /** The day they sold (`2026-12-10`), or a time; null = now. */
+  at: string | null;
+  /** The cards still have to be pulled from where they are kept: they go on the pick list. */
+  toPick: boolean;
+}
+
+/** What marking cards sold did. */
+export interface SoldItems {
+  sold: number;
+  /** Of those, cards whose eBay draft or listing is being taken off eBay. */
+  ending: number;
+  /** Of those, cards that stay on eBay: their listing couldn't be ended from here. */
+  stillListed: number;
+}
+
+/** Which cards a search asks for by their stock: all, not sold, live on eBay, in stock but not live on eBay, sold,
+ * or sold and not pulled from where they are kept yet (the pick list). */
+export type Stock = "all" | "in_stock" | "listed" | "unlisted" | "sold" | "to_pick";
+
+/** In a `CardQuery`: the cards in no collection, or kept nowhere. No collection or location has this id. */
+export const NO_GROUP = 0;
+
+/** What cards are grouped by: a collection (what they are for) or a location (the box they are kept in). Each has
+ * an id that cards, sessions and saved views refer to, so its name and colour change in one place. */
+export type GroupKind = "collection" | "location";
+
+/** Which cards the Cards page asks for (`CardQuery` in Rust; every part is plain text or a number there). */
+export interface CardQuery {
+  /** Text in the name, set, number, location, collection or notes. */
+  text: string;
+  filter: CardFilter;
+  stock: Stock;
+  /** Only cards of this collection, by its id; `NO_GROUP` = of none, null = of any. */
+  collectionId: number | null;
+  /** Only cards kept at this location; `NO_GROUP` = without one, null = anywhere. */
+  locationId: number | null;
+}
+
+/** A search of the Cards page the user named, to come back to. */
+export interface SavedView extends CardQuery {
+  id: string;
+  name: string;
+}
+
+/** A collection or a location with how many identified cards in stock it has. */
+export interface CardGroup {
+  id: number;
+  name: string;
+  cards: number;
+  /** The badge's colour (`COLLECTION_COLORS` in `Inventory.tsx`); none = the plain one. */
+  color?: string;
+  /** What its cards in stock are worth, by currency. */
+  values?: Money[];
+}
+
+/** The collections and locations in use, and how many sold cards wait to be pulled. */
+export interface Inventory {
+  collections: CardGroup[];
+  /** In the order one walks them: "Box 2" before "Box 10". */
+  locations: CardGroup[];
+  toPick: number;
 }
 
 /** A card on the Cards page: an identified card of any session. */
@@ -399,6 +493,10 @@ export interface Settings {
   csvHeaders: CsvHeaders;
   /** The folder a session's CSV was last exported to. */
   csvFolder: string | null;
+  /** Searches of the Cards page the user named. */
+  cardViews: SavedView[];
+  /** The columns the Cards page's table shows (`lib/cardColumns.ts`); null = the usual ones. */
+  cardColumns: string[] | null;
   mcp: McpSettings;
 }
 
@@ -508,7 +606,12 @@ export type CsvColumn =
   | "team"
   | "serial"
   | "features"
-  | "listing_title";
+  | "listing_title"
+  | "collection"
+  | "sold_at"
+  | "sold_price"
+  | "sold_currency"
+  | "sold_via";
 
 /** Headers to write instead of the columns' own, by column (`export::Headers`). */
 export type CsvHeaders = Partial<Record<CsvColumn, string>>;
@@ -916,9 +1019,36 @@ export const api = {
   getItem: (id: number) => invoke<ItemDetail>("get_item", { id }),
   /** Makes candidate `index` (into the response's alternatives) the card's match. */
   selectMatch: (id: number, index: number) => invoke<ItemDetail>("select_match", { id, index }),
-  /** Identified cards of every session, newest first, searched by name, set, number, location and notes. */
-  searchCards: (query: string, filter: CardFilter, limit?: number) =>
-    invoke<CardSearch>("search_cards", { query, filter, limit }),
+  /** Identified cards of every session, newest first: `limit` of those the query asks for, after the first
+   * `offset`, with the totals of all of them. */
+  searchCards: (query: CardQuery, limit?: number, offset?: number) =>
+    invoke<CardSearch>("search_cards", { query, limit, offset }),
+  /** The collections and locations in use, and how many sold cards wait to be pulled. */
+  getInventory: () => invoke<Inventory>("get_inventory"),
+  /** Puts the cards into a collection, or where they are kept; null takes them out of theirs. */
+  groupItems: (kind: GroupKind, itemIds: number[], group: number | null) =>
+    invoke<number>("group_items", { kind, itemIds, group }),
+  /** The collection or location (box) of that name, made if there is none yet (whatever its case); a colour given
+   * (`COLLECTION_COLORS`) becomes its badge's. */
+  createGroup: (kind: GroupKind, name: string, color = "") => invoke<CardGroup>("create_group", { kind, name, color }),
+  /** A collection's or a location's name and colour ("" = the plain one). The name of another one joins the two;
+   * the answer is the id it has now. */
+  editGroup: (kind: GroupKind, id: number, name: string, color: string) =>
+    invoke<number>("edit_group", { kind, id, name, color }),
+  /** Deletes a collection or a location; its cards stay, in none. */
+  deleteGroup: (kind: GroupKind, id: number) => invoke<number>("delete_group", { kind, id }),
+  /** Keeps the columns the Cards page's table shows (null = the usual ones) and answers them. */
+  saveCardColumns: (columns: string[] | null) => invoke<string[] | null>("save_card_columns", { columns }),
+  /** Marks the cards sold; one that is a draft or live on eBay is taken off eBay. */
+  sellItems: (itemIds: number[], sale: SaleInput) => invoke<SoldItems>("sell_items", { itemIds, sale }),
+  /** Takes the cards' sales back: they are in stock again. */
+  restockItems: (itemIds: number[]) => invoke<number>("restock_items", { itemIds }),
+  /** Sold cards were pulled from where they are kept, or with `picked: false` weren't yet. */
+  pickItems: (itemIds: number[], picked = true) => invoke<number>("pick_items", { itemIds, picked }),
+  /** Keeps the Cards page's saved views as given (one without an id gets one) and returns them. */
+  saveCardViews: (views: SavedView[]) => invoke<SavedView[]>("save_card_views", { views }),
+  /** Opens the system's print dialog for the page shown. */
+  printPage: () => invoke<void>("print_page"),
   /** Saves what the user typed: the card fields and price (once identified), notes and location. */
   updateItem: (id: number, edit: ItemEdit) => invoke<ItemDetail>("update_item", { id, edit }),
   /**
@@ -937,9 +1067,6 @@ export const api = {
   /** Accepts the cards' matches, or with `reviewed: false` takes that back. */
   reviewItems: (sessionId: string, itemIds: number[], reviewed = true) =>
     invoke<number>("review_items", { sessionId, itemIds, reviewed }),
-  /** Sets where the cards are kept; empty clears it. */
-  locateItems: (sessionId: string, itemIds: number[], location: string) =>
-    invoke<number>("locate_items", { sessionId, itemIds, location }),
   /** Deletes cards from a stopped session; running the folder again doesn't bring them back. */
   deleteItems: (sessionId: string, itemIds: number[]) => invoke<number>("delete_items", { sessionId, itemIds }),
   countImages: (path: string) => invoke<number>("count_images", { path }),

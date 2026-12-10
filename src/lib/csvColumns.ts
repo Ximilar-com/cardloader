@@ -35,6 +35,11 @@ export const CSV_COLUMNS: CsvColumn[] = [
   "serial",
   "features",
   "listing_title",
+  "collection",
+  "sold_at",
+  "sold_price",
+  "sold_currency",
+  "sold_via",
 ];
 
 /** The column's header in the file: the user's name for it (`headers`), else its own, `#` for the card's number in

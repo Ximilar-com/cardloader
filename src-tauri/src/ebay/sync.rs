@@ -265,6 +265,10 @@ impl Work {
             self.item_error(id, "this card was sold on eBay");
             return Ok(None);
         }
+        if item.summary.sold.is_some() {
+            self.item_error(id, "this card is marked sold");
+            return Ok(None);
+        }
         if !(price.is_finite() && price > 0.0) {
             self.item_error(id, "the card needs a price");
             return Ok(None);

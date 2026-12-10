@@ -104,10 +104,30 @@ Cardloader is an open-source desktop app for Windows, macOS and Linux, built wit
 - **Home.** Your cards, their total value, the cards to review and the API calls of the last 7 days; a list of
   what needs attention (sessions to review, failed cards, interrupted sessions to resume, upload errors); and a year
   of activity. **New session** estimates the API calls before you start.
-- **Cards.** Every identified card of your sessions in one list: search by name, set, number, location or notes,
-  filter to cards to review, graded cards or duplicates (×3 shows you have three), with the total value. Tick cards
-  to set where they are kept (a box, a binder page). When listing or exporting, **Adjust prices** sets the chosen
-  cards to a percentage of the market price, ending in .99, with a minimum.
+- **Cards.** Every identified card of your sessions in one list: search by name, set, number, location, collection
+  or notes, filter to cards to review, graded cards or duplicates (×3 shows you have three), with the total value.
+  It opens on the cards **in stock**; choose **On eBay**, **Not on eBay**, **Sold**, **Sold, to pull** or
+  **All cards** instead, one collection, or one location. **Views** saves the search and filters shown under a
+  name, and **Columns** chooses what the table shows next to each card: set and number, collection, location,
+  session, match, price, eBay price range, grade, slab, what it sold for, status (collection instead of the eBay
+  range until you choose). Long lists come 1,000 cards at a time (**Show more**). When listing or exporting, **Adjust prices** sets the
+  chosen cards to a percentage of the market price, ending in .99, with a minimum.
+- **Inventory: where a card is, what it is for, whether it sold.**
+  - *Location*: where cards are kept ("Box 3, Row B", a binder page). Name it in **New session** and every card
+    scanned in that session gets it; tick cards and **Set location…** to move them. The **Boxes** tab of
+    **Collections & Boxes** lists them with their cards in stock and value, makes one before a card is in it
+    (**New box**), gives one a name and a colour for its badge (**Edit**; renamed onto another's name, the two
+    become one) and deletes one (the cards stay).
+  - *Collections*: what cards are for ("For sale", "Personal", a consignor's name). A card is in one collection.
+    **Collections & Boxes** in the sidebar lists them with their cards in stock and value, makes them (**New
+    collection**), gives each a name and the colour of its badge (**Edit**; renamed onto another's name, the two
+    become one), opens a collection's cards and deletes one (the cards stay). To fill one, name it in **New session**, or tick cards and click **Collection…**; a new name
+    typed there makes a collection too.
+  - *Sold*: tick cards (or open one) and **Mark sold…**: where it sold, for how much and when. The card leaves the
+    stock, its eBay draft or listing is taken down (when eBay is connected), and it is left out of new listings and
+    marketplace files. A card that sells on eBay is marked sold by itself. **Back in stock** undoes it.
+  - *Pick list*: the sold cards still in their boxes, grouped by location in the order you walk the boxes
+    ("Box 2" before "Box 10"). Tick each as you pull it, or print the list. The sidebar shows how many wait.
 - **Upside-down cards.** When Ximilar finds a card upside down in its image, the card shows an **Upside down**
   badge; click it and **Turn upright** to turn the pictures the app shows and exports upload, front and back (and
   the scans, for scanner sessions). Tick several cards and click **Turn upright** to turn those that are upside
@@ -557,8 +577,8 @@ Agents can always read sessions, cards and their pictures. Everything else needs
 
 | Switch | Lets agents |
 | --- | --- |
-| **Run and review** (on by default) | Create, run, pause and stop sessions, wait for them, accept cards, pick another candidate, edit cards (one, or a text added to many cards' listing titles or features at once), analyse cards again, sync to Cards Cloud, and export CSV and TCGplayer files |
-| **Delete** | Delete cards and sessions, and Cards Cloud sessions |
+| **Run and review** (on by default) | Create, run, pause and stop sessions, wait for them, accept cards, pick another candidate, edit cards (one, or a text added to many cards' listing titles or features at once), make, rename and colour collections and boxes and move cards into them, mark cards sold, back in stock or pulled, analyse cards again, sync to Cards Cloud, and export CSV and TCGplayer files |
+| **Delete** | Delete cards and sessions, collections and boxes (their cards stay), and Cards Cloud sessions |
 | **Marketplaces** | Create eBay drafts, publish and remove listings, and export Whatnot and Shopify files (these upload pictures) |
 | **Settings** | Change the defaults of new sessions |
 
@@ -579,8 +599,9 @@ the names in the table below. The file has one row per card (UTF-8, comma-separa
 Excel); the columns are number (`#`), status, type, name, full name, set, set code, card number, series, year,
 category, confidence, distance, whether you picked the match, price, currency, grade, condition, the graded slab's
 company, grade and certificate number, front and back image paths, error, notes, location, brand, team, serial
-number, features and `listing_title` (only a title written for the card: the automatic one depends on your
-templates). AI agents' `export_csv` takes the same `columns` and `headers`; without them it uses the ones you last
+number, features, `listing_title` (only a title written for the card: the automatic one depends on your
+templates), collection, and a sold card's date, price, currency and where it sold (`sold_at`, `sold_price`,
+`sold_currency`, `sold_via`). AI agents' `export_csv` takes the same `columns` and `headers`; without them it uses the ones you last
 chose.
 
 **Import:** **Sessions → Import CSV** (or the **CSV file** source in **New session**) shows what the file

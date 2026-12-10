@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
 use crate::model::{
-    CropFormat, Engine, GradingMode, IdMode, Pairing, ScanSettings, SourceKind, Task, TitleTemplate,
+    CropFormat, Engine, GradingMode, IdMode, Pairing, SavedView, ScanSettings, SourceKind, Task,
+    TitleTemplate,
 };
 
 pub const DEFAULT_API_BASE: &str = "https://api.ximilar.com";
@@ -98,6 +99,11 @@ pub struct Settings {
     pub csv_headers: crate::export::Headers,
     /// The folder a session's CSV was last exported to: the next export starts there.
     pub csv_folder: Option<String>,
+    /// Searches of the Cards page the user named, to come back to.
+    pub card_views: Vec<SavedView>,
+    /// The columns the Cards page's table shows, as the UI names them (`CARD_COLUMNS` in `SessionTable.tsx`);
+    /// `None` = the usual ones. Plain names: a column of a newer version must parse.
+    pub card_columns: Option<Vec<String>>,
     /// AI agents driving the app over MCP.
     pub mcp: McpSettings,
     /// Replaces ImgBB's API host (tests); empty = ImgBB.
@@ -235,6 +241,8 @@ impl Default for Settings {
             csv_columns: Vec::new(),
             csv_headers: Default::default(),
             csv_folder: None,
+            card_views: Vec::new(),
+            card_columns: None,
             mcp: McpSettings::default(),
             image_host_base: String::new(),
             fallback_token: None,

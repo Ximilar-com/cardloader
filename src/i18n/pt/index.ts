@@ -5,6 +5,7 @@ import common from "./common";
 import dashboard from "./dashboard";
 import detail from "./detail";
 import ebay from "./ebay";
+import inventory from "./inventory";
 import market from "./market";
 import models from "./models";
 import newSession from "./newSession";
@@ -25,6 +26,7 @@ const messages: Messages<typeof en> = {
   sessions,
   session,
   cards,
+  inventory,
   detail,
   newSession,
   settings,

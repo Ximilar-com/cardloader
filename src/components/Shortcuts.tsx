@@ -6,7 +6,14 @@ import { SEARCH_FIELD, shortcutGroups, typing, useShortcuts, withMod } from "../
 import Modal from "./Modal";
 import NewSessionDialog from "./NewSessionDialog";
 
-const PAGES: Record<string, string> = { "1": "/", "2": "/sessions", "3": "/cards", ",": "/settings" };
+const PAGES: Record<string, string> = {
+  "1": "/",
+  "2": "/sessions",
+  "3": "/cards",
+  "4": "/collections",
+  "5": "/picklist",
+  ",": "/settings",
+};
 
 /** The app-wide shortcuts (⌘ on macOS, Ctrl elsewhere), and what they open: the help and a new session. */
 export function AppShortcuts() {

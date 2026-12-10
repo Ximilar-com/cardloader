@@ -739,17 +739,289 @@ pub fn select_match(state: S, id: i64, index: usize) -> Result<ItemDetail> {
     state.runner.pick_match(id, index, &Reviewer::User)
 }
 
-/// Identified cards of every session for the Cards page (see `Db::search_cards`).
+/// The most cards one search of the Cards page brings: the page asks for the next ones as the user goes on.
+const CARDS_AT_ONCE: usize = 5000;
+
+/// Identified cards of every session for the Cards page (see `Db::search_cards`): `limit` of them after the
+/// first `offset`, newest first.
 #[tauri::command]
 pub fn search_cards(
     state: S,
-    query: String,
-    filter: String,
+    query: CardQuery,
     limit: Option<usize>,
+    offset: Option<usize>,
 ) -> Result<CardSearch> {
+    state.db.search_cards(
+        &query,
+        limit.unwrap_or(1000).min(CARDS_AT_ONCE),
+        offset.unwrap_or(0),
+    )
+}
+
+/// The collections and locations in use, and how many sold cards wait to be pulled.
+#[tauri::command]
+pub fn get_inventory(state: S) -> Result<Inventory> {
+    state.db.inventory()
+}
+
+/// Puts the cards into a collection, or where they are kept (no `group` = out of any).
+#[tauri::command]
+pub fn group_items(
+    state: S,
+    kind: GroupKind,
+    item_ids: Vec<i64>,
+    group: Option<i64>,
+) -> Result<usize> {
+    state.group_items(kind, &item_ids, group)
+}
+
+/// The collection or location (box) of that name, made if there is none yet, with its badge's colour (empty =
+/// the plain one, or the one it has).
+#[tauri::command]
+pub fn create_group(
+    state: S,
+    kind: GroupKind,
+    name: String,
+    color: Option<String>,
+) -> Result<CardGroup> {
+    state.create_group(kind, &name, color.as_deref().unwrap_or(""))
+}
+
+/// A collection's or a location's name and colour. The name of another one joins the two; the answer is the id
+/// it has now.
+#[tauri::command]
+pub fn edit_group(state: S, kind: GroupKind, id: i64, name: String, color: String) -> Result<i64> {
+    state.edit_group(kind, id, &name, &color)
+}
+
+/// Deletes a collection or a location; its cards stay, in none.
+#[tauri::command]
+pub fn delete_group(state: S, kind: GroupKind, id: i64) -> Result<usize> {
+    state.delete_group(kind, id)
+}
+
+/// Marks the cards sold and takes their listings off eBay.
+#[tauri::command]
+pub fn sell_items(state: S, item_ids: Vec<i64>, sale: SaleInput) -> Result<SoldItems> {
+    state.sell_items(&item_ids, &sale)
+}
+
+/// Takes the cards' sales back: they are in stock again.
+#[tauri::command]
+pub fn restock_items(state: S, item_ids: Vec<i64>) -> Result<usize> {
+    state.runner.restock_items(&item_ids)
+}
+
+/// Sold cards were pulled from where they are kept (the pick list), or with `picked: false` weren't yet.
+#[tauri::command]
+pub fn pick_items(state: S, item_ids: Vec<i64>, picked: bool) -> Result<usize> {
+    state.runner.pick_items(&item_ids, picked)
+}
+
+/// The most saved views kept.
+const MAX_VIEWS: usize = 50;
+
+/// Keeps the Cards page's saved views as given (each named; one without an id gets one) and returns them.
+/// Nothing else of the settings changes, so a draft open in Settings stays as it is.
+#[tauri::command]
+pub fn save_card_views(state: S, views: Vec<SavedView>) -> Result<Vec<SavedView>> {
+    let mut kept = Vec::new();
+    for mut view in views.into_iter().take(MAX_VIEWS) {
+        view.name = label(&view.name, "a view's name")?;
+        if view.name.is_empty() {
+            return Err(Error::msg("give the view a name"));
+        }
+        if view.id.trim().is_empty() {
+            view.id = uuid::Uuid::new_v4().simple().to_string();
+        }
+        kept.push(view);
+    }
     state
-        .db
-        .search_cards(&query, &filter, limit.unwrap_or(1000).min(5000))
+        .settings
+        .remember(|settings| settings.card_views = kept.clone())?;
+    Ok(kept)
+}
+
+/// Keeps the columns the Cards page's table shows (`None` = the usual ones again) and returns them. Nothing else
+/// of the settings changes.
+#[tauri::command]
+pub fn save_card_columns(state: S, columns: Option<Vec<String>>) -> Result<Option<Vec<String>>> {
+    let kept = columns.map(|list| {
+        let mut kept: Vec<String> = Vec::new();
+        for name in list {
+            let name = name.trim().to_string();
+            if !name.is_empty() && name.len() <= 24 && kept.len() < 24 && !kept.contains(&name) {
+                kept.push(name);
+            }
+        }
+        kept
+    });
+    state
+        .settings
+        .remember(|settings| settings.card_columns = kept.clone())?;
+    Ok(kept)
+}
+
+/// Opens the system's print dialog for the page shown (the pick list).
+#[tauri::command]
+pub fn print_page(window: tauri::WebviewWindow) -> Result<()> {
+    window.print().map_err(|e| Error::msg(e.to_string()))
+}
+
+/// The longest name a collection, a location or a place of sale takes.
+const MAX_LABEL: usize = 80;
+
+/// A collection's name, a location or where a card sold, as typed: one line, not too long.
+fn label(text: &str, what: &str) -> Result<String> {
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.chars().count() > MAX_LABEL {
+        return Err(Error::msg(format!(
+            "{what} takes at most {MAX_LABEL} characters"
+        )));
+    }
+    Ok(text)
+}
+
+/// A collection's or a box's name as typed.
+fn group_name(kind: GroupKind, name: &str) -> Result<String> {
+    label(
+        name,
+        match kind {
+            GroupKind::Collection => "a collection's name",
+            GroupKind::Location => "a box's name",
+        },
+    )
+}
+
+/// A badge colour as the UI names it, or none.
+fn badge_color(color: &str) -> Result<&str> {
+    let color = color.trim();
+    if color.is_empty() || COLLECTION_COLORS.contains(&color) {
+        return Ok(color);
+    }
+    Err(Error::msg(format!(
+        "no such colour: {color} (one of {})",
+        COLLECTION_COLORS.join(", ")
+    )))
+}
+
+impl AppState {
+    pub fn group_items(&self, kind: GroupKind, ids: &[i64], group: Option<i64>) -> Result<usize> {
+        self.runner.group_items(kind, ids, group)
+    }
+
+    /// The collection or location called `name`, made if there is none yet.
+    pub fn create_group(&self, kind: GroupKind, name: &str, color: &str) -> Result<CardGroup> {
+        let color = badge_color(color)?;
+        self.db.create_group(kind, &group_name(kind, name)?, color)
+    }
+
+    /// The id of the collection or location an agent or a file names: `None` for no name, a new one for a new
+    /// name.
+    pub fn group_named(&self, kind: GroupKind, name: &str) -> Result<Option<i64>> {
+        if name.trim().is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(self.create_group(kind, name, "")?.id))
+    }
+
+    /// A collection's or a location's name and colour. Joined to another by taking its name, the saved views
+    /// of this one show that one.
+    pub fn edit_group(&self, kind: GroupKind, id: i64, name: &str, color: &str) -> Result<i64> {
+        let color = badge_color(color)?;
+        let now = self
+            .db
+            .edit_group(kind, id, &group_name(kind, name)?, color)?;
+        if now != id {
+            self.views_follow(kind, id, Some(now))?;
+        }
+        Ok(now)
+    }
+
+    pub fn delete_group(&self, kind: GroupKind, id: i64) -> Result<usize> {
+        let cards = self.db.delete_group(kind, id)?;
+        // A view of one that is gone shows every collection, not the cards without one.
+        self.views_follow(kind, id, None)?;
+        Ok(cards)
+    }
+
+    /// The saved views of a collection or location that is gone show `to` instead.
+    fn views_follow(&self, kind: GroupKind, id: i64, to: Option<i64>) -> Result<()> {
+        fn of(kind: GroupKind, view: &mut SavedView) -> &mut Option<i64> {
+            match kind {
+                GroupKind::Collection => &mut view.query.collection_id,
+                GroupKind::Location => &mut view.query.location_id,
+            }
+        }
+        let mut views = self.settings.get().card_views;
+        if !views.iter_mut().any(|view| *of(kind, view) == Some(id)) {
+            return Ok(());
+        }
+        self.settings.remember(|settings| {
+            for view in &mut settings.card_views {
+                let group = of(kind, view);
+                if *group == Some(id) {
+                    *group = to;
+                }
+            }
+        })
+    }
+
+    /// Marks the cards sold. A card that is a draft or live on eBay is taken off it, since it can't sell twice:
+    /// by the session's eBay job, when the account is connected and eBay isn't busy with the session.
+    pub fn sell_items(&self, ids: &[i64], sale: &SaleInput) -> Result<SoldItems> {
+        if let Some(p) = sale.price {
+            if !p.is_finite() || p < 0.0 {
+                return Err(Error::msg("the price must be a positive number"));
+            }
+        }
+        let sale = SaleInput {
+            via: label(&sale.via, "where it sold")?,
+            at: sale.at.as_deref().map(sold_at).transpose()?,
+            ..sale.clone()
+        };
+        let sold = self.runner.sell_items(ids, &sale)?;
+        let mut on_ebay: Vec<(String, Vec<i64>)> = Vec::new();
+        for card in &sold {
+            let status = card.ebay.as_ref().and_then(|e| e.status);
+            if !matches!(status, Some(EbayStatus::Draft | EbayStatus::Listed)) {
+                continue;
+            }
+            match on_ebay.iter_mut().find(|(s, _)| *s == card.session_id) {
+                Some((_, cards)) => cards.push(card.id),
+                None => on_ebay.push((card.session_id.clone(), vec![card.id])),
+            }
+        }
+        let connected = self.settings.view().ebay_connected;
+        let mut out = SoldItems {
+            sold: sold.len(),
+            ..Default::default()
+        };
+        for (session, cards) in on_ebay {
+            let n = cards.len();
+            let started = connected && self.runner.ebay_start(&session, Job::Remove(cards)).is_ok();
+            if started {
+                out.ending += n;
+            } else {
+                out.still_listed += n;
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// When cards sold, as stored: the time given (RFC 3339), or noon UTC of a date (`2026-12-10`), so the day is the
+/// same wherever it is read.
+fn sold_at(text: &str) -> Result<String> {
+    let text = text.trim();
+    if let Ok(time) = chrono::DateTime::parse_from_rfc3339(text) {
+        return Ok(time
+            .with_timezone(&chrono::Utc)
+            .to_rfc3339_opts(chrono::SecondsFormat::Millis, true));
+    }
+    chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d")
+        .map(|day| format!("{day}T12:00:00.000Z"))
+        .map_err(|_| Error::msg("the date of a sale is written like 2026-12-10"))
 }
 
 /// Saves what the user typed for a card: its fields and price (once identified), notes and location.
@@ -785,7 +1057,7 @@ impl AppState {
             None => {
                 let newest: Vec<ItemSummary> = self
                     .db
-                    .search_cards("", "", TITLE_EXAMPLES)?
+                    .search_cards(&CardQuery::default(), TITLE_EXAMPLES, 0)?
                     .cards
                     .into_iter()
                     .map(|c| c.item)
@@ -888,17 +1160,6 @@ pub fn review_items(
     state
         .runner
         .review_items(&session_id, &item_ids, reviewed, &Reviewer::User)
-}
-
-/// Sets where the cards are kept (empty clears it).
-#[tauri::command]
-pub fn locate_items(
-    state: S,
-    session_id: String,
-    item_ids: Vec<i64>,
-    location: String,
-) -> Result<usize> {
-    state.runner.locate_items(&session_id, &item_ids, &location)
 }
 
 /// Deletes cards from a stopped session; running the folder again doesn't bring them back.
@@ -1310,7 +1571,7 @@ impl AppState {
             .db
             .items(session_id)?
             .iter()
-            .filter(|i| i.status == ItemStatus::Done)
+            .filter(|i| i.status == ItemStatus::Done && i.sold.is_none())
             .map(|i| ebay_listing::preview(i, &titles))
             .collect())
     }
@@ -1416,7 +1677,7 @@ impl AppState {
         self.db
             .items(session_id)?
             .iter()
-            .filter(|i| i.status == ItemStatus::Done)
+            .filter(|i| i.status == ItemStatus::Done && i.sold.is_none())
             .map(|i| {
                 // The grading record names the scale its condition is on, as the files read it; only a card
                 // with a condition needs it.

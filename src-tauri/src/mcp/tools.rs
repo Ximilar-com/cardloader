@@ -193,12 +193,22 @@ struct GetCard {
 
 #[derive(Deserialize, JsonSchema)]
 struct SearchCards {
-    /// Text in the name, set, number, location or notes; empty for all.
+    /// Text in the name, set, number, location, collection or notes; empty for all.
     #[serde(default)]
     query: String,
     /// review (not accepted yet), graded, duplicates, agent (accepted by AI); empty for all.
     #[serde(default)]
     filter: String,
+    /// in_stock (not sold), listed (live on eBay), unlisted (in stock, not live on eBay), sold, to_pick (sold and
+    /// still to be pulled from where it is kept: the pick list); empty for all.
+    #[serde(default)]
+    stock: String,
+    /// Only cards of this collection (get_inventory lists them); "" for cards in none.
+    collection: Option<String>,
+    /// Only cards kept at this location; "" for cards without one.
+    location: Option<String>,
+    /// Skip this many (for paging; default 0).
+    offset: Option<usize>,
     /// At most this many, newest first (default 50, at most 200).
     limit: Option<usize>,
 }
@@ -303,6 +313,10 @@ struct CreateSession {
     /// What the user wants from the agent that identifies, prices or crops this session's cards, in their words
     /// (e.g. how to tell the set's parallels apart). It comes with every batch of the session's cards.
     agent_instructions: Option<String>,
+    /// Where the session's cards are kept, e.g. "Box 3, Row B": each card gets it as its location.
+    location: Option<String>,
+    /// The collection the session's cards go into, e.g. "For sale" (get_inventory lists the collections).
+    collection: Option<String>,
     /// Mirror the session to Ximilar Cards Cloud ("store it in Ximilar"). Default: the user's default.
     store_in_cards_cloud: Option<bool>,
     /// A Cards Cloud session id or link to continue: files whose cards it has are skipped.
@@ -624,6 +638,74 @@ struct SetLocation {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct NewCollection {
+    /// The collection's name, e.g. "For sale".
+    name: String,
+    /// The colour of its badge in the app: gray, red, orange, amber, green, teal, blue, violet or pink. For a
+    /// collection that exists, this changes its colour.
+    color: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct NewLocation {
+    /// The location's name: a box, a row in it, a binder page, e.g. "Box 3, Row B".
+    name: String,
+    /// The colour of its badge in the app: gray, red, orange, amber, green, teal, blue, violet or pink. For a
+    /// location that exists, this changes its colour.
+    color: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct EditGroup {
+    /// The name it has now (get_inventory lists them).
+    name: String,
+    /// Its new name. Its cards, and the sessions that give it to their cards, stay with it. The name of another
+    /// one joins the two: that one stays, with its own colour.
+    new_name: Option<String>,
+    /// The colour of its badge in the app: gray, red, orange, amber, green, teal, blue, violet or pink.
+    color: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct GroupName {
+    /// Its name (get_inventory lists them).
+    name: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct SetCollection {
+    item_ids: Vec<i64>,
+    /// The collection's name, e.g. "For sale" (a new name makes the collection); empty takes the cards out of
+    /// theirs.
+    collection: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct MarkSold {
+    item_ids: Vec<i64>,
+    /// false takes the sales back: the cards are in stock again. Default true.
+    sold: Option<bool>,
+    /// What each card sold for. Default: each card's own price.
+    price: Option<f64>,
+    /// The price's currency (ISO 4217). Default USD.
+    currency: Option<String>,
+    /// Where they sold, e.g. "Whatnot", "Card show", "eBay".
+    via: Option<String>,
+    /// When they sold, as 2026-12-10. Default: now.
+    date: Option<String>,
+    /// The cards still have to be pulled from where they are kept, so they go on the pick list (default true;
+    /// false for cards already handed over).
+    to_pick: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct MarkPicked {
+    item_ids: Vec<i64>,
+    /// false puts them back on the pick list. Default true.
+    picked: Option<bool>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct ExportCsv {
     /// The session: its id, its name, or "latest".
     #[serde(rename = "session", alias = "session_id")]
@@ -797,7 +879,8 @@ fn specs() -> Vec<Spec> {
         spec::<SessionArg>(Read, "get_session", "Get a session", "One session with its counts and options."),
         spec::<ListCards>(Read, "list_cards", "List cards", "A session's cards in order, filtered and paged: the match, confidence, price and whether it is accepted."),
         spec::<GetCard>(Read, "get_card", "Get a card", "One card: its match, the other candidates (by index), price, grade, notes, and its front and back pictures. Compare the printed name, number and set with the match before accepting it."),
-        spec::<SearchCards>(Read, "search_cards", "Search cards", "Identified cards of every session, newest first, by text."),
+        spec::<SearchCards>(Read, "search_cards", "Search cards", "Identified cards of every session, newest first: by text, by whether they are in stock, listed or sold, and by collection and location. With stock to_pick it is the pick list: sold cards still to be pulled, each with its location."),
+        spec::<NoArgs>(Read, "get_inventory", "Collections and locations", "The collections cards are in and the locations they are kept at, each with how many identified cards in stock it has, and how many sold cards wait on the pick list."),
         spec::<PathArg>(Read, "inspect_folder", "Inspect a folder", "What a folder holds before analysing it: how many images, some file names, sessions already using it. For a CSV file: what importing it would bring in."),
         spec::<RemoteSessions>(Read, "list_cards_cloud_sessions", "List Cards Cloud sessions", "Sessions stored in Ximilar Cards Cloud (also those made by other apps)."),
         spec::<RemoteSession>(Read, "get_cards_cloud_session", "Get a Cards Cloud session", "A Cards Cloud session with its summary."),
@@ -825,9 +908,18 @@ fn specs() -> Vec<Spec> {
         spec::<RetryCards>(Run, "retry_cards", "Analyse cards again", "Puts the failed cards (or the given ones) back in the queue and analyses them."),
         spec::<ItemIds>(Run, "turn_cards_upright", "Turn cards upright", "Turns the pictures (front and back) of the cards Ximilar found upside down; other cards are left as they are."),
         spec::<SetLocation>(Run, "set_location", "Set where cards are kept", "Sets where the cards are kept (a box, a binder page)."),
+        spec::<NewCollection>(Run, "create_collection", "Make a collection", "Makes a collection with no cards yet, for set_collection or a session's collection to name later, optionally with the colour of its badge. get_inventory lists the collections."),
+        spec::<NewLocation>(Run, "create_location", "Make a location", "Makes a location (a box, a binder page) with no cards yet, for set_location or a session's location to name later, optionally with the colour of its badge. get_inventory lists the locations."),
+        spec::<EditGroup>(Run, "edit_collection", "Rename or colour a collection", "Gives a collection a new name, a new badge colour or both. Its cards stay in it. Taking another collection's name joins the two."),
+        spec::<EditGroup>(Run, "edit_location", "Rename or colour a location", "Gives a location (a box) a new name, a new badge colour or both. Its cards stay there. Taking another location's name joins the two."),
+        spec::<SetCollection>(Run, "set_collection", "Put cards into a collection", "Puts the cards into a collection (a card is in one at most), e.g. \"For sale\", \"Personal\" or a consignor's name."),
+        spec::<MarkSold>(Run, "mark_sold", "Mark cards sold", "Marks the cards sold: they leave the stock, with what they sold for, where and when, and wait on the pick list until pulled. A card that is a draft or live on eBay is taken off eBay. With sold false the sales are taken back."),
+        spec::<MarkPicked>(Run, "mark_picked", "Mark sold cards pulled", "Sold cards were pulled from where they are kept: they leave the pick list."),
         spec::<SessionArg>(Run, "sync_session", "Sync to Cards Cloud", "Sends the session's changes to Cards Cloud now."),
         spec::<ExportCsv>(Run, "export_csv", "Export a CSV", "Writes the session's cards to a CSV file."),
         spec::<ExportTcgplayer>(Run, "export_tcgplayer", "Export for TCGplayer", "Writes the TCGplayer list (ungraded trading cards) for Seller Portal."),
+        spec::<GroupName>(Delete, "delete_collection", "Delete a collection", "Deletes a collection. Its cards stay, in no collection."),
+        spec::<GroupName>(Delete, "delete_location", "Delete a location", "Deletes a location (a box). Its cards stay, with no location."),
         spec::<DeleteCards>(Delete, "delete_cards", "Delete cards", "Deletes cards from a stopped session; analysing the folder again doesn't bring them back."),
         spec::<DeleteSession>(Delete, "delete_session", "Delete a session", "Deletes a session and the files Cardloader made for it (never the user's images), optionally its Cards Cloud copy."),
         spec::<RemoteSession>(Delete, "delete_cards_cloud_session", "Delete a Cards Cloud session", "Deletes a session in Cards Cloud; local sessions linked to it keep their cards."),
@@ -1125,13 +1217,82 @@ impl Handler {
             }
             "set_location" => {
                 let a: SetLocation = args(a)?;
-                let mut n = 0;
-                for (session, ids) in self.by_session(&a.item_ids)? {
-                    n += self
-                        .state
-                        .runner
-                        .locate_items(&session, &ids, &a.location)?;
+                self.by_session(&a.item_ids)?;
+                // Agents name a box; the cards refer to its row.
+                let group = self.state.group_named(GroupKind::Location, &a.location)?;
+                let n = self
+                    .state
+                    .group_items(GroupKind::Location, &a.item_ids, group)?;
+                out(json!({"changed": n}))
+            }
+            "get_inventory" => out(json!(self.state.db.inventory()?)),
+            "create_collection" => {
+                let a: NewCollection = args(a)?;
+                let made = self.state.create_group(
+                    GroupKind::Collection,
+                    &a.name,
+                    a.color.as_deref().unwrap_or(""),
+                )?;
+                out(json!({"collection": made.name}))
+            }
+            "create_location" => {
+                let a: NewLocation = args(a)?;
+                let made = self.state.create_group(
+                    GroupKind::Location,
+                    &a.name,
+                    a.color.as_deref().unwrap_or(""),
+                )?;
+                out(json!({"location": made.name}))
+            }
+            "edit_collection" => self.edit_group(GroupKind::Collection, args(a)?),
+            "edit_location" => self.edit_group(GroupKind::Location, args(a)?),
+            "delete_collection" => self.delete_group(GroupKind::Collection, args(a)?),
+            "delete_location" => self.delete_group(GroupKind::Location, args(a)?),
+            "set_collection" => {
+                let a: SetCollection = args(a)?;
+                self.by_session(&a.item_ids)?;
+                let group = self
+                    .state
+                    .group_named(GroupKind::Collection, &a.collection)?;
+                let n = self
+                    .state
+                    .group_items(GroupKind::Collection, &a.item_ids, group)?;
+                out(json!({"changed": n}))
+            }
+            "mark_sold" => {
+                let a: MarkSold = args(a)?;
+                self.by_session(&a.item_ids)?;
+                if !a.sold.unwrap_or(true) {
+                    let n = self.state.runner.restock_items(&a.item_ids)?;
+                    return out(json!({"backInStock": n}));
                 }
+                let sold = self.state.sell_items(
+                    &a.item_ids,
+                    &SaleInput {
+                        price: a.price,
+                        currency: a.currency.unwrap_or_default(),
+                        via: a.via.unwrap_or_default(),
+                        at: a.date,
+                        to_pick: a.to_pick.unwrap_or(true),
+                    },
+                )?;
+                let mut v = json!({"sold": sold.sold, "alreadySold": a.item_ids.len() - sold.sold});
+                if sold.ending > 0 {
+                    v["takenOffEbay"] = json!(sold.ending);
+                }
+                if sold.still_listed > 0 {
+                    v["stillOnEbay"] = json!(sold.still_listed);
+                    v["next"] = json!("these are still drafts or live on eBay: take them off with ebay_remove, or tell the user to end them on eBay");
+                }
+                out(v)
+            }
+            "mark_picked" => {
+                let a: MarkPicked = args(a)?;
+                self.by_session(&a.item_ids)?;
+                let n = self
+                    .state
+                    .runner
+                    .pick_items(&a.item_ids, a.picked.unwrap_or(true))?;
                 out(json!({"changed": n}))
             }
             "sync_session" => {
@@ -2222,11 +2383,58 @@ impl Handler {
         })
     }
 
+    /// The collection or location an agent names: agents know them by name, the app by id.
+    fn group_called(&self, kind: GroupKind, name: &str) -> Result<CardGroup> {
+        let found = match self.state.db.find_group(kind, name)? {
+            Some(id) => self.state.db.group_by_id(kind, id)?,
+            None => None,
+        };
+        found.ok_or_else(|| {
+            Error::msg(format!(
+                "no {} is called {name:?}: get_inventory lists them",
+                kind.what()
+            ))
+        })
+    }
+
+    fn edit_group(&self, kind: GroupKind, a: EditGroup) -> Result<Vec<ContentBlock>> {
+        let was = self.group_called(kind, &a.name)?;
+        let id = self.state.edit_group(
+            kind,
+            was.id,
+            a.new_name.as_deref().unwrap_or(&was.name),
+            a.color.as_deref().unwrap_or(&was.color),
+        )?;
+        let now = self.state.db.group_by_id(kind, id)?;
+        out(json!({kind.what(): now, "joined": id != was.id}))
+    }
+
+    fn delete_group(&self, kind: GroupKind, a: GroupName) -> Result<Vec<ContentBlock>> {
+        let group = self.group_called(kind, &a.name)?;
+        let cards = self.state.delete_group(kind, group.id)?;
+        out(json!({"deleted": group.name, "cards": cards}))
+    }
+
     fn search_cards(&self, a: SearchCards) -> Result<Vec<ContentBlock>> {
-        let found =
-            self.state
-                .db
-                .search_cards(&a.query, &a.filter, a.limit.unwrap_or(50).clamp(1, 200))?;
+        // "" is the cards with none.
+        let group = |kind: GroupKind, name: Option<String>| -> Result<Option<i64>> {
+            match name {
+                None => Ok(None),
+                Some(name) if name.trim().is_empty() => Ok(Some(NO_GROUP)),
+                Some(name) => Ok(Some(self.group_called(kind, &name)?.id)),
+            }
+        };
+        let found = self.state.db.search_cards(
+            &CardQuery {
+                text: a.query,
+                filter: a.filter,
+                stock: a.stock,
+                collection_id: group(GroupKind::Collection, a.collection)?,
+                location_id: group(GroupKind::Location, a.location)?,
+            },
+            a.limit.unwrap_or(50).clamp(1, 200),
+            a.offset.unwrap_or(0),
+        )?;
         let cards: Vec<Value> = found
             .cards
             .iter()
@@ -2314,6 +2522,14 @@ impl Handler {
                 .unwrap_or_default()
                 .trim()
                 .to_string(),
+            location_id: self.state.group_named(
+                GroupKind::Location,
+                a.location.as_deref().unwrap_or_default(),
+            )?,
+            collection_id: self.state.group_named(
+                GroupKind::Collection,
+                a.collection.as_deref().unwrap_or_default(),
+            )?,
             grade_engine: a.grade_engine,
             crop_engine: a.crop_engine,
             ebay_site: a.ebay_site.clone().unwrap_or_default(),
@@ -2606,12 +2822,13 @@ impl Handler {
             .filter(|i| matches!(i.status, ItemStatus::Done | ItemStatus::Grading)))
     }
 
-    /// The cards to export: as given, else every identified card at its market price (0 without one).
+    /// The cards to export: as given, else every identified card in stock at its market price (0 without one).
     fn priced(&self, session_id: &str, items: Option<Vec<PricedItem>>) -> Result<Vec<PricedItem>> {
         match items {
             Some(items) => Ok(items),
             None => Ok(self
                 .identified(session_id)?
+                .filter(|i| i.sold.is_none())
                 .map(|i| PricedItem {
                     item_id: i.id,
                     price: i.usd_price().unwrap_or(0.0),
@@ -2929,6 +3146,8 @@ fn card_row(i: &ItemSummary) -> Value {
         "picked": i.picked,
         "edited": i.edited,
         "location": i.location,
+        "collection": i.collection,
+        "sold": i.sold,
         "error": i.error,
         "ebayRange": i.market_range,
     })

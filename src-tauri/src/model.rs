@@ -286,6 +286,11 @@ pub struct SessionOptions {
     /// The user's instructions for the AI agent that identifies, prices or crops this session's cards, given with
     /// them after Settings' own (`McpSettings::instructions`).
     pub agent_instructions: String,
+    /// Where its cards are kept ("Box 3, Row B"), a row of `locations`: each card gets it as its own location
+    /// when it comes in.
+    pub location_id: Option<i64>,
+    /// The collection its cards go into as they come in ("For sale"), a row of `collections`; none = none.
+    pub collection_id: Option<i64>,
 }
 
 impl Default for SessionOptions {
@@ -321,6 +326,8 @@ impl Default for SessionOptions {
             write_titles: false,
             title_template: String::new(),
             agent_instructions: String::new(),
+            location_id: None,
+            collection_id: None,
         }
     }
 }
@@ -940,8 +947,19 @@ pub struct ItemSummary {
     /// What the agent said about the card when it did.
     pub review_note: String,
     pub notes: String,
-    /// Where the card is kept: a box, a binder page.
+    /// Where the card is kept (a box, a binder page): the name of its location, read with the card.
     pub location: String,
+    /// The name of the collection the card is in ("For sale", "Personal"); empty = none. A card is in one at most.
+    #[serde(default)]
+    pub collection: String,
+    /// The card's location and collection themselves, rows of `locations` and `collections`.
+    #[serde(default)]
+    pub location_id: Option<i64>,
+    #[serde(default)]
+    pub collection_id: Option<i64>,
+    /// The card's sale, once it sold (on eBay, or wherever the user says): it is out of stock.
+    #[serde(default)]
+    pub sold: Option<Sale>,
     /// The listing title someone wrote for this card; empty = the one its template makes (`ebay::title`).
     #[serde(default)]
     pub title: String,
@@ -1071,6 +1089,155 @@ impl Reviewer {
             Reviewer::Agent { note } => Some(note.trim()).filter(|n| !n.is_empty()),
         }
     }
+}
+
+/// A card's sale: it is no longer in stock.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Sale {
+    /// When it sold (RFC 3339).
+    pub at: String,
+    pub price: Option<f64>,
+    /// The price's currency (ISO 4217).
+    pub currency: String,
+    /// Where it sold, as the user (or the eBay job) said: "eBay", "Whatnot", "Card show".
+    pub via: String,
+    /// It was pulled from where it is kept. Until then it is on the pick list.
+    pub picked: bool,
+}
+
+/// What someone says of a sale when marking cards sold.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SaleInput {
+    /// What each card sold for; none = each card's own price, in its currency.
+    pub price: Option<f64>,
+    /// The currency of `price`; empty = US dollars.
+    pub currency: String,
+    pub via: String,
+    /// When they sold (RFC 3339, or a date); none = now.
+    pub at: Option<String>,
+    /// The cards still have to be pulled from where they are kept: they go on the pick list. A card handed over
+    /// at a show doesn't.
+    pub to_pick: bool,
+}
+
+/// What marking cards sold did.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoldItems {
+    /// Cards that are sold now (those sold before are left as they were).
+    pub sold: usize,
+    /// Of those, cards whose eBay draft or listing is being taken off eBay.
+    pub ending: usize,
+    /// Of those, cards that stay on eBay, since their listing couldn't be ended from here.
+    pub still_listed: usize,
+}
+
+/// Which cards the Cards page (or an agent) asks for. Every part is plain text or a number, so a saved view
+/// written by a newer version still reads (`Settings::card_views`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CardQuery {
+    /// Text in the name, set, number, location, collection or notes.
+    pub text: String,
+    /// `review`, `graded`, `duplicates`, `agent`; anything else = all.
+    pub filter: String,
+    /// `in_stock` (not sold), `listed` (live on eBay), `unlisted` (in stock, not live on eBay), `sold`,
+    /// `to_pick` (sold, not pulled yet); anything else = all (`stock`).
+    pub stock: String,
+    /// Only cards of this collection, by its id; `Some(NO_GROUP)` = of none.
+    pub collection_id: Option<i64>,
+    /// Only cards kept at this location; `Some(NO_GROUP)` = without one.
+    pub location_id: Option<i64>,
+}
+
+/// In a `CardQuery`: the cards in no collection, or kept nowhere. No row has this id.
+pub const NO_GROUP: i64 = 0;
+
+/// What cards are grouped by: a collection (what they are for), or a location (the box they are kept in). Each
+/// is a row of its own table that cards, sessions and saved views refer to by id, so a new name or colour
+/// changes that one row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GroupKind {
+    Collection,
+    Location,
+}
+
+impl GroupKind {
+    /// Its table.
+    pub fn table(self) -> &'static str {
+        match self {
+            GroupKind::Collection => "collections",
+            GroupKind::Location => "locations",
+        }
+    }
+
+    /// The column of `items` that refers to it.
+    pub fn column(self) -> &'static str {
+        match self {
+            GroupKind::Collection => "collection_id",
+            GroupKind::Location => "location_id",
+        }
+    }
+
+    /// Where a session's options name it for the session's cards (`SessionOptions`), as a JSON path.
+    pub fn option(self) -> &'static str {
+        match self {
+            GroupKind::Collection => "$.collectionId",
+            GroupKind::Location => "$.locationId",
+        }
+    }
+
+    /// For an error's text.
+    pub fn what(self) -> &'static str {
+        match self {
+            GroupKind::Collection => "collection",
+            GroupKind::Location => "location",
+        }
+    }
+}
+
+/// A search of the Cards page the user named, to come back to.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SavedView {
+    pub id: String,
+    pub name: String,
+    #[serde(flatten)]
+    pub query: CardQuery,
+}
+
+/// A collection or a location with how many identified cards in stock it has.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardGroup {
+    pub id: i64,
+    pub name: String,
+    pub cards: i64,
+    /// The badge's colour (`COLLECTION_COLORS`, for a collection and a location alike); empty = the plain one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub color: String,
+    /// What its cards in stock are worth, by currency.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub values: Vec<Money>,
+}
+
+/// The colours a collection's or a location's badge can have, as the UI names them (`COLLECTION_COLORS` in `Inventory.tsx`).
+pub const COLLECTION_COLORS: &[&str] = &[
+    "gray", "red", "orange", "amber", "green", "teal", "blue", "violet", "pink",
+];
+
+/// What the cards are grouped by: the collections and locations in use, and how many sold cards wait to be pulled.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Inventory {
+    /// By name.
+    pub collections: Vec<CardGroup>,
+    /// In the order one walks them: "Box 2" before "Box 10".
+    pub locations: Vec<CardGroup>,
+    pub to_pick: i64,
 }
 
 /// A card on the Cards page: an identified card of any session, with how many such cards there are.

@@ -53,6 +53,8 @@ export function shortcutGroups(): ShortcutGroup[] {
         [modKey("1"), t("settings.shortcuts.home")],
         [modKey("2"), t("settings.shortcuts.sessions")],
         [modKey("3"), t("settings.shortcuts.cards")],
+        [modKey("4"), t("inventory.places.nav")],
+        [modKey("5"), t("inventory.nav")],
         [modKey(","), t("settings.shortcuts.settings")],
         [`${modKey("F")}  /  /`, t("settings.shortcuts.search")],
         ["?", t("settings.shortcuts.help")],

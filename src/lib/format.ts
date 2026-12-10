@@ -74,6 +74,23 @@ export function dateTime(iso: string | null | undefined): string {
   return d.toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** A day without its time of day, as the language writes it. */
+export function day(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(locale(), { dateStyle: "medium" });
+}
+
+/** Today here, as a date field holds it (`2026-12-10`). */
+export function today(now = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+/** Orders names as shelves are walked: "Box 2" before "Box 10", whatever the case (`db::natural_order`). */
+export const byShelf = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
 /** "45s", "3m 20s", "1h 5m". */
 export function duration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "—";

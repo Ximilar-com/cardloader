@@ -6,23 +6,28 @@ import { emit } from "@tauri-apps/api/event";
 import { mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
 import type {
   BulkEdit,
+  CardGroup,
+  CardQuery,
   EbayListing,
   EbayPreview,
   EbayProgress,
+  Inventory,
   ItemDetail,
   ItemEdit,
   ItemSummary,
-  MarketListing,
-  PriceRange,
   Json,
+  MarketListing,
   ModelStatus,
+  PriceRange,
+  SaleInput,
+  SavedView,
   Session,
   SettingsView,
   TitleField,
   TitlePreview,
   TitleTemplate,
 } from "./api";
-import { MAX_TITLE, USUAL_TITLE } from "./api";
+import { MAX_TITLE, NO_GROUP, USUAL_TITLE, type GroupKind, type Money } from "./api";
 import { matchOf, needsReview, representativePrice, rotationOf, tier } from "./cardview";
 import { EBAY_SITES } from "./ebaySites";
 import { addMoney } from "./format";
@@ -132,6 +137,8 @@ const settings: SettingsView = {
   csvColumns: [],
   csvHeaders: {},
   csvFolder: null,
+  cardViews: [],
+  cardColumns: null,
   mcp: {
     enabled: true,
     port: 47821,
@@ -191,6 +198,39 @@ const ebaySetup = {
 const sessions: Session[] = [];
 const items = new Map<string, ItemDetail[]>();
 
+/** The collections and the boxes: rows with ids that cards, sessions and saved views refer to, as in Rust. */
+type Group = { id: number; name: string; color?: string };
+const groups: Record<GroupKind, Group[]> = {
+  collection: [
+    { id: 1, name: "For sale", color: "green" },
+    { id: 2, name: "Personal", color: "violet" },
+  ],
+  location: [
+    { id: 1, name: "Box 1", color: "amber" },
+    { id: 2, name: "Box 2, Row A" },
+    { id: 3, name: "Box 10" },
+  ],
+};
+const groupName = (kind: GroupKind, id?: number | null) => groups[kind].find((g) => g.id === id)?.name ?? "";
+/** The row of that name, whatever its case; a new one for a new name. */
+function groupNamed(kind: GroupKind, name: string): Group | null {
+  const typed = name.trim();
+  if (!typed) return null;
+  let group = groups[kind].find((g) => g.name.toLowerCase() === typed.toLowerCase());
+  if (!group) {
+    group = { id: Math.max(0, ...groups[kind].map((g) => g.id)) + 1, name: typed };
+    groups[kind].push(group);
+  }
+  return group;
+}
+/** Where a card, a session's options and a saved view keep the id of a kind of group. */
+const idField = (kind: GroupKind) => (kind === "collection" ? "collectionId" : "locationId");
+/** The card refers to the group, and is shown by its name (kept on the card, as Rust reads it with it). */
+function setGroup(kind: GroupKind, item: ItemDetail, id: number | null) {
+  item[idField(kind)] = id;
+  item[kind] = groupName(kind, id);
+}
+
 function counts(id: string) {
   const list = items.get(id) ?? [];
   const n = (s: string) => list.filter((i) => i.status === s).length;
@@ -222,6 +262,8 @@ function session(id: string): Session {
 }
 
 function makeItem(sessionId: string, seq: number): ItemDetail {
+  const locationId = seq <= 6 ? 1 : seq <= 12 ? 2 : seq <= 16 ? 3 : null;
+  const collectionId = seq <= 10 ? 1 : seq <= 13 ? 2 : null;
   const [name, setName, setCode, cardNumber, year, subcategory, distance, price, grade, condition, color] =
     CARDS[(seq - 1) % CARDS.length];
   const img = cardSvg(name, color);
@@ -274,7 +316,17 @@ function makeItem(sessionId: string, seq: number): ItemDetail {
     agentReviewed: seq % 5 === 2,
     reviewNote: seq % 5 === 2 ? `Name and #${cardNumber} match the picture` : "",
     notes: "",
-    location: seq <= 6 ? "Box 1" : "",
+    location: groupName("location", locationId),
+    collection: groupName("collection", collectionId),
+    locationId,
+    collectionId,
+    // One sold at a show and handed over, two sold online and still in their boxes.
+    sold:
+      seq === 3
+        ? { at: now(), price: price ?? null, currency: "USD", via: "Card show", picked: true }
+        : seq === 5 || seq === 11
+          ? { at: now(), price: price ?? null, currency: "USD", via: "Whatnot", picked: false }
+          : null,
     updatedAt: now(),
     eventId: `demo${seq}`,
     remoteId: null,
@@ -444,6 +496,8 @@ function makeCrop(sessionId: string, seq: number): ItemDetail {
     reviewNote: "",
     notes: "",
     location: "",
+    collection: "",
+    sold: null,
     recognition: null,
     grading: null,
     gradingImages: [],
@@ -572,9 +626,77 @@ function turnItem(item: ItemDetail): ItemDetail {
   return item;
 }
 
+/** Which cards a `CardQuery::stock` asks for (`db::stock`). */
+function inStock(stock: string, i: ItemSummary): boolean {
+  const listed = i.ebay?.status === "listed";
+  if (stock === "in_stock") return !i.sold;
+  if (stock === "listed") return !i.sold && listed;
+  if (stock === "unlisted") return !i.sold && !listed;
+  if (stock === "sold") return !!i.sold;
+  if (stock === "to_pick") return !!i.sold && !i.sold.picked;
+  return true;
+}
+
+/** Names as shelves are walked: "Box 2" before "Box 10" (`db::natural_order`). */
+const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
+/** What `get_inventory` does in Rust. */
+function inventory(): Inventory {
+  const cards = [...items.values()].flat().filter((i) => (i.status === "done" || i.status === "grading") && i.name);
+  const listed = (kind: GroupKind): CardGroup[] =>
+    groups[kind]
+      .map((g) => {
+        const mine = cards.filter((i) => !i.sold && i[idField(kind)] === g.id);
+        const values: Money[] = [];
+        for (const i of mine.filter((i) => i.price)) {
+          const currency = i.priceCurrency || "USD";
+          const sum = values.find((m) => m.currency === currency);
+          if (sum) sum.total += i.price!;
+          else values.push({ currency, total: i.price! });
+        }
+        return { ...g, cards: mine.length, values };
+      })
+      .sort((a, b) => byName.compare(a.name, b.name));
+  return {
+    collections: listed("collection"),
+    locations: listed("location"),
+    toPick: cards.filter((i) => i.sold && !i.sold.picked).length,
+  };
+}
+
+/** A collection or box is gone: its cards, sessions and saved views refer to `to` (another one, or none). */
+function moveGroup(kind: GroupKind, id: number, to: number | null): number {
+  const field = idField(kind);
+  groups[kind] = groups[kind].filter((g) => g.id !== id);
+  for (const s of sessions) {
+    if (s.options[field] === id) s.options[field] = to;
+  }
+  for (const v of settings.cardViews) {
+    if (v[field] === id) v[field] = to;
+  }
+  return changeCards(
+    [...items.values()].flat().map((i) => i.id),
+    (i) => {
+      if (i[field] !== id) return false;
+      setGroup(kind, i, to);
+    },
+  );
+}
+
+function changeCards(ids: number[], change: (i: ItemDetail) => boolean | void): number {
+  let n = 0;
+  for (const i of [...items.values()].flat().filter((i) => ids.includes(i.id))) {
+    if (change(i) === false) continue;
+    n += 1;
+    void emit("item-updated", summary(i));
+  }
+  return n;
+}
+
 /** What `search_cards` does in Rust. */
-function searchCards(query: string, filter: string, limit: number) {
-  const q = query.trim().toLowerCase();
+function searchCards(query: CardQuery, limit: number, offset: number) {
+  const filter = query.filter;
+  const q = query.text.trim().toLowerCase();
   const all = [...items.values()].flat().filter((i) => (i.status === "done" || i.status === "grading") && i.name);
   const key = (i: ItemDetail) => `${i.name}|${i.setName}|${i.cardNumber}`.toLowerCase();
   const copies = new Map<string, number>();
@@ -596,13 +718,18 @@ function searchCards(query: string, filter: string, limit: number) {
               ? c.reviewed && c.agentReviewed
               : true,
     )
+    .filter((c) => inStock(query.stock, c))
+    .filter((c) => query.collectionId == null || (c.collectionId ?? NO_GROUP) === query.collectionId)
+    .filter((c) => query.locationId == null || (c.locationId ?? NO_GROUP) === query.locationId)
     .filter(
       (c) =>
         !q ||
-        [c.name, c.fullName, c.setName, c.cardNumber, c.location, c.notes].some((v) => v.toLowerCase().includes(q)),
+        [c.name, c.fullName, c.setName, c.cardNumber, c.location, c.notes, c.collection].some((v) =>
+          v.toLowerCase().includes(q),
+        ),
     );
   return {
-    cards: found.slice(0, limit),
+    cards: found.slice(offset, offset + limit),
     total: found.length,
     value: found.reduce((n, c) => n + (c.priceCurrency === "USD" ? (c.price ?? 0) : 0), 0),
     values: addMoney(found.map((c) => (c.price ? [{ currency: c.priceCurrency, total: c.price }] : []))),
@@ -613,12 +740,13 @@ function searchCards(query: string, filter: string, limit: number) {
 function updateItem(id: number, edit: ItemEdit): ItemDetail {
   const item = [...items.values()].flat().find((i) => i.id === id)!;
   const { notes, location, title, brand, team, serial, features, ...card } = edit;
+  // A location typed is the box of that name, or a new one.
+  setGroup("location", item, groupNamed("location", location)?.id ?? null);
   const changed = (Object.keys(card) as (keyof typeof card)[]).some((k) => (item[k] ?? "") !== (card[k] ?? ""));
   // Only a change to the card or its price is a review: notes, the location, the card's details and its listing
   // title alone leave it as it was.
   Object.assign(item, changed ? { ...card, edited: true, reviewed: true, agentReviewed: false, reviewNote: "" } : {}, {
     notes: notes.trim(),
-    location: location.trim(),
     title: title.trim(),
     brand: brand.trim(),
     team: team.trim(),
@@ -795,6 +923,8 @@ function seed() {
   binder[0].ebay = listing("listed", 27.5);
   binder[1].ebay = listing("draft", 18500);
   binder[3].ebay = listing("sold", 12);
+  // As the app does when eBay says a listing sold: the card is sold there and waits to be pulled.
+  binder[3].sold = { at: now(), price: 12, currency: "USD", via: "eBay", picked: false };
   binder[4].ebay = listing(null, null, "Invalid category. (25005)");
   items.set("demo-2", []);
   // Four cards the agent identified and priced from eBay's listings, two waiting for it.
@@ -1522,7 +1652,10 @@ export function installDemo(snapshot?: Snapshot) {
           const listed = (items.get(a.sessionId) ?? []).filter((i) => i.ebay?.status === "listed");
           // A forced check finds the first listing sold.
           ebayDemo(a.sessionId, "refresh", listed, (i) => {
-            if (a.force && i === listed[0]) i.ebay = { ...i.ebay!, status: "sold" };
+            if (a.force && i === listed[0]) {
+              i.sold = { at: now(), price: i.ebay!.price, currency: "USD", via: "eBay", picked: false };
+              i.ebay = { ...i.ebay!, status: "sold" };
+            }
           });
           return null;
         }
@@ -1864,7 +1997,78 @@ export function installDemo(snapshot?: Snapshot) {
         case "get_item":
           return [...items.values()].flat().find((i) => i.id === a.id);
         case "search_cards":
-          return searchCards(String(a.query ?? ""), a.filter, a.limit ?? 1000);
+          return searchCards(a.query, a.limit ?? 1000, a.offset ?? 0);
+        case "get_inventory":
+          return inventory();
+        case "group_items": {
+          const kind = a.kind as GroupKind;
+          const id = (a.group as number | null) ?? null;
+          return changeCards(a.itemIds, (i) => {
+            if ((i[idField(kind)] ?? null) === id) return false;
+            setGroup(kind, i, id);
+          });
+        }
+        case "create_group": {
+          const group = groupNamed(a.kind, String(a.name))!;
+          if (a.color) group.color = String(a.color);
+          return inventory()[a.kind === "collection" ? "collections" : "locations"].find((g) => g.id === group.id);
+        }
+        case "edit_group": {
+          const kind = a.kind as GroupKind;
+          const group = groups[kind].find((g) => g.id === a.id)!;
+          const name = String(a.name).trim();
+          const other = groups[kind].find((g) => g.id !== group.id && g.name.toLowerCase() === name.toLowerCase());
+          if (!other) {
+            Object.assign(group, { name, color: a.color || undefined });
+            // The names shown with the cards follow, as Rust reads them with each card.
+            for (const i of [...items.values()].flat()) {
+              if (i[idField(kind)] === group.id) setGroup(kind, i, group.id);
+            }
+            return group.id;
+          }
+          // As in Rust: the name of another one joins the two, and that one stays.
+          moveGroup(kind, group.id, other.id);
+          return other.id;
+        }
+        case "delete_group":
+          return moveGroup(a.kind, a.id, null);
+        case "save_card_columns":
+          settings.cardColumns = a.columns ?? null;
+          return settings.cardColumns;
+        case "sell_items": {
+          const sale = a.sale as SaleInput;
+          const at = sale.at ? (sale.at.length === 10 ? `${sale.at}T12:00:00.000Z` : sale.at) : now();
+          const sold = changeCards(a.itemIds, (i) => {
+            if (i.sold) return false;
+            i.sold = {
+              at,
+              price: sale.price ?? i.price,
+              currency: sale.price == null ? i.priceCurrency : sale.currency || "USD",
+              via: sale.via.trim(),
+              picked: !sale.toPick,
+            };
+          });
+          return { sold, ending: 0, stillListed: 0 };
+        }
+        case "restock_items":
+          return changeCards(a.itemIds, (i) => {
+            if (!i.sold) return false;
+            i.sold = null;
+          });
+        case "pick_items":
+          return changeCards(a.itemIds, (i) => {
+            if (!i.sold || i.sold.picked === a.picked) return false;
+            i.sold = { ...i.sold, picked: a.picked };
+          });
+        case "save_card_views":
+          settings.cardViews = (a.views as SavedView[]).map((v, n) => ({
+            ...v,
+            id: v.id || `view-${Date.now()}-${n}`,
+          }));
+          return structuredClone(settings.cardViews);
+        case "print_page":
+          window.print();
+          return null;
         case "turn_item":
           return turnItem([...items.values()].flat().find((i) => i.id === a.id)!);
         case "turn_items": {
@@ -1890,8 +2094,6 @@ export function installDemo(snapshot?: Snapshot) {
             }),
             (i) => Object.assign(i, { reviewed: a.reviewed, agentReviewed: false, reviewNote: "" }),
           );
-        case "locate_items":
-          return changeItems(a.sessionId, a.itemIds, (i) => (i.location = String(a.location).trim()));
         case "delete_items": {
           const list = items.get(a.sessionId) ?? [];
           const ids = new Set<number>(a.itemIds);

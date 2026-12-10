@@ -3,31 +3,35 @@ import clsx from "clsx";
 import { ArrowDown, ArrowUp, Cloud, ImageOff } from "lucide-react";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useT } from "../i18n";
-import type { PriceRange, SlabLabel } from "../lib/api";
+import { NO_GROUP, type PriceRange, type SlabLabel } from "../lib/api";
+import type { CardColumn } from "../lib/cardColumns";
 import type { Row, Sort, SortKey } from "../lib/cardview";
-import { grade, price, shortPrice } from "../lib/format";
+import { day, grade, price, shortPrice } from "../lib/format";
 import { EbayBadge } from "./Ebay";
+import { CollectionBadge, SoldChip } from "./Inventory";
 import StatusChip, { AcceptedMark, AgentMark, ConfidenceChip, EditedChip, PickedChip, ReviewMark } from "./StatusChip";
 
 /** Card and set take the spare width, unless conditions or slabs need it: they are words, not a number. */
-function gridColumns(showSlab: boolean, wordy: boolean, checks: boolean, showMarket: boolean): string {
-  const [card, set, grade] = wordy
-    ? ["minmax(110px,1.2fr)", "minmax(100px,1fr)", "minmax(68px,0.6fr)"]
-    : ["minmax(130px,1.5fr)", "minmax(110px,1.2fr)", "52px"];
-  const slab = showSlab ? ["minmax(72px,0.7fr)"] : [];
-  const market = showMarket ? ["124px"] : [];
+function gridColumns(shown: CardColumn[], wordy: boolean, checks: boolean): string {
+  const width: Record<CardColumn, string> = {
+    set: wordy ? "minmax(100px,1fr)" : "minmax(110px,1.2fr)",
+    collection: "minmax(84px,0.7fr)",
+    location: "minmax(84px,0.7fr)",
+    session: "minmax(96px,0.9fr)",
+    match: "76px",
+    price: "84px",
+    ebay: "124px",
+    grade: wordy ? "minmax(68px,0.6fr)" : "52px",
+    slab: "minmax(72px,0.7fr)",
+    sold: "104px",
+    status: "136px",
+  };
   return [
     ...(checks ? ["16px"] : []),
     "44px",
     "32px",
-    card,
-    set,
-    "76px",
-    "84px",
-    ...market,
-    grade,
-    ...slab,
-    "136px",
+    wordy ? "minmax(110px,1.2fr)" : "minmax(130px,1.5fr)",
+    ...shown.map((c) => width[c]),
   ].join(" ");
 }
 const ROW_HEIGHT = 56;
@@ -40,6 +44,9 @@ export default function SessionTable({
   follow,
   showStatus = true,
   showSlab = false,
+  columns: chosen,
+  collectionColors,
+  locationColors,
   cropping = false,
   checked,
   onCheck,
@@ -57,6 +64,13 @@ export default function SessionTable({
   showStatus?: boolean;
   /** A column for the graded slab's company and grade. */
   showSlab?: boolean;
+  /** The columns to show, where the user chooses them (the Cards page). Without: a session's own, where the
+   * slab column is `showSlab` and the eBay range has one once a card has a range. */
+  columns?: CardColumn[];
+  /** The colours of the collections' badges, by the collection's name in lower case. */
+  collectionColors?: Map<number, string>;
+  /** The same for the boxes (locations): one with a colour is shown as its badge. */
+  locationColors?: Map<number, string>;
   /** The rows are a crop session's cards. */
   cropping?: boolean;
   /** Rows ticked for a bulk action; with `onCheck`, a checkbox column. Shift extends a range. */
@@ -68,11 +82,27 @@ export default function SessionTable({
   onSort?: (key: SortKey) => void;
 }) {
   const t = useT();
-  const wordy = useMemo(() => showSlab || rows.some((r) => r.grade == null && r.condition), [showSlab, rows]);
   const checks = !!onCheck;
-  // The eBay range has a column once any card has one.
-  const showMarket = useMemo(() => rows.some((r) => r.marketRange), [rows]);
-  const columns = { gridTemplateColumns: gridColumns(showSlab, wordy, checks, showMarket) };
+  const hasRange = useMemo(() => rows.some((r) => r.marketRange), [rows]);
+  const shown = useMemo<CardColumn[]>(
+    () =>
+      chosen ?? [
+        "set",
+        "match",
+        "price",
+        ...(hasRange ? (["ebay"] as const) : []),
+        "grade",
+        ...(showSlab ? (["slab"] as const) : []),
+        "status",
+      ],
+    [chosen, hasRange, showSlab],
+  );
+  const has = (column: CardColumn) => shown.includes(column);
+  const wordy = useMemo(
+    () => shown.includes("slab") || (shown.includes("grade") && rows.some((r) => r.grade == null && r.condition)),
+    [shown, rows],
+  );
+  const columns = { gridTemplateColumns: gridColumns(shown, wordy, checks) };
   const allChecked = !!checked && rows.length > 0 && rows.every((r) => checked.has(r.key));
   const parent = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -126,21 +156,68 @@ export default function SessionTable({
         <Header k="name" sort={sort} onSort={onSort}>
           {t("sessions.table.card")}
         </Header>
-        <Header k="set" sort={sort} onSort={onSort}>
-          {t("sessions.table.setNo")}
-        </Header>
-        <Header k="confidence" sort={sort} onSort={onSort}>
-          {t("sessions.table.match")}
-        </Header>
-        <Header k="price" sort={sort} onSort={onSort} right>
-          {t("sessions.table.price")}
-        </Header>
-        {showMarket && <span className="text-right">{t("sessions.table.ebayRange")}</span>}
-        <Header k="grade" sort={sort} onSort={onSort} right>
-          {t("sessions.table.grade")}
-        </Header>
-        {showSlab && <span className="pl-2">{t("sessions.table.slab")}</span>}
-        <span>{showStatus ? t("sessions.table.status") : ""}</span>
+        {shown.map((column) => {
+          switch (column) {
+            case "set":
+              return (
+                <Header key={column} k="set" sort={sort} onSort={onSort}>
+                  {t("sessions.table.setNo")}
+                </Header>
+              );
+            case "collection":
+              return (
+                <Header key={column} k="collection" sort={sort} onSort={onSort}>
+                  {t("inventory.collection.label")}
+                </Header>
+              );
+            case "location":
+              return (
+                <Header key={column} k="location" sort={sort} onSort={onSort}>
+                  {t("inventory.location.label")}
+                </Header>
+              );
+            case "session":
+              return <span key={column}>{t("inventory.columns.session")}</span>;
+            case "match":
+              return (
+                <Header key={column} k="confidence" sort={sort} onSort={onSort}>
+                  {t("sessions.table.match")}
+                </Header>
+              );
+            case "price":
+              return (
+                <Header key={column} k="price" sort={sort} onSort={onSort} right>
+                  {t("sessions.table.price")}
+                </Header>
+              );
+            case "ebay":
+              return (
+                <span key={column} className="text-right">
+                  {t("sessions.table.ebayRange")}
+                </span>
+              );
+            case "grade":
+              return (
+                <Header key={column} k="grade" sort={sort} onSort={onSort} right>
+                  {t("sessions.table.grade")}
+                </Header>
+              );
+            case "slab":
+              return (
+                <span key={column} className="pl-2">
+                  {t("sessions.table.slab")}
+                </span>
+              );
+            case "sold":
+              return (
+                <span key={column} className="text-right">
+                  {t("inventory.columns.sold")}
+                </span>
+              );
+            case "status":
+              return <span key={column}>{showStatus ? t("sessions.table.status") : ""}</span>;
+          }
+        })}
       </div>
       <div ref={parent} className="min-h-0 flex-1 overflow-y-auto">
         <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
@@ -194,6 +271,7 @@ export default function SessionTable({
                           <span className="text-slate-400">—</span>
                         ))}
                     </span>
+                    {r.sold && <SoldChip sale={r.sold} />}
                     {r.copies != null && r.copies > 1 && (
                       <span
                         className="shrink-0 rounded bg-slate-100 px-1 text-[11px] text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300"
@@ -204,9 +282,15 @@ export default function SessionTable({
                     )}
                   </span>
                   {r.sessionName ? (
+                    // What has no column of its own is said under the name.
                     <span className="block truncate text-xs text-slate-400">
-                      {r.sessionName}
-                      {r.location && ` · ${r.location}`}
+                      {[
+                        !has("session") && r.sessionName,
+                        !has("collection") && r.collection,
+                        !has("location") && r.location,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   ) : r.error ? (
                     <span className="block truncate text-xs text-red-600 dark:text-red-400" title={r.error}>
@@ -220,34 +304,119 @@ export default function SessionTable({
                     )
                   )}
                 </span>
-                <span className="min-w-0 text-slate-600 dark:text-slate-300">
-                  <span className="block truncate" title={r.setName}>
-                    {r.setName || "—"}
-                  </span>
-                  {r.cardNumber && <span className="block truncate text-xs text-slate-400">#{r.cardNumber}</span>}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  {r.edited ? <EditedChip /> : r.picked ? <PickedChip /> : <ConfidenceChip value={r.confidence} />}
-                  {r.toReview && <ReviewMark />}
-                  {r.byAgent ? <AgentMark note={r.reviewNote} /> : r.accepted && <AcceptedMark />}
-                </span>
-                <span className="text-right tabular-nums">{price(r.price, r.priceCurrency)}</span>
-                {showMarket && <MarketCell range={r.marketRange} />}
-                <span className="text-right tabular-nums" title={r.condition ?? undefined}>
-                  {r.grade != null ? (
-                    grade(r.grade)
-                  ) : r.condition ? (
-                    <span className="text-xs">{r.condition}</span>
-                  ) : (
-                    "—"
-                  )}
-                </span>
-                {showSlab && <SlabCell slab={r.slab} />}
-                <span className="flex items-center gap-1.5">
-                  {r.status && <StatusChip status={r.status} stage={r.stage} cropping={cropping} />}
-                  {r.synced && <Cloud className="h-3.5 w-3.5 text-slate-400" aria-label={t("sessions.table.synced")} />}
-                  <EbayBadge listing={r.ebay} />
-                </span>
+                {shown.map((column) => {
+                  switch (column) {
+                    case "set":
+                      return (
+                        <span key={column} className="min-w-0 text-slate-600 dark:text-slate-300">
+                          <span className="block truncate" title={r.setName}>
+                            {r.setName || "—"}
+                          </span>
+                          {r.cardNumber && (
+                            <span className="block truncate text-xs text-slate-400">#{r.cardNumber}</span>
+                          )}
+                        </span>
+                      );
+                    case "collection":
+                      return (
+                        <span key={column} className="flex min-w-0">
+                          {r.collection ? (
+                            <CollectionBadge
+                              name={r.collection}
+                              color={collectionColors?.get(r.collectionId ?? NO_GROUP)}
+                            />
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </span>
+                      );
+                    case "location": {
+                      const color = r.location && locationColors?.get(r.locationId ?? NO_GROUP);
+                      return color ? (
+                        <span key={column} className="flex min-w-0">
+                          <CollectionBadge name={r.location ?? ""} color={color} />
+                        </span>
+                      ) : (
+                        <span
+                          key={column}
+                          className="min-w-0 truncate text-slate-600 dark:text-slate-300"
+                          title={r.location}
+                        >
+                          {r.location || <span className="text-slate-400">—</span>}
+                        </span>
+                      );
+                    }
+                    case "session":
+                      return (
+                        <span
+                          key={column}
+                          className="min-w-0 truncate text-slate-600 dark:text-slate-300"
+                          title={r.sessionName}
+                        >
+                          {r.sessionName || <span className="text-slate-400">—</span>}
+                        </span>
+                      );
+                    case "match":
+                      return (
+                        <span key={column} className="flex items-center gap-1.5">
+                          {r.edited ? (
+                            <EditedChip />
+                          ) : r.picked ? (
+                            <PickedChip />
+                          ) : (
+                            <ConfidenceChip value={r.confidence} />
+                          )}
+                          {r.toReview && <ReviewMark />}
+                          {r.byAgent ? <AgentMark note={r.reviewNote} /> : r.accepted && <AcceptedMark />}
+                        </span>
+                      );
+                    case "price":
+                      return (
+                        <span key={column} className="text-right tabular-nums">
+                          {price(r.price, r.priceCurrency)}
+                        </span>
+                      );
+                    case "ebay":
+                      return <MarketCell key={column} range={r.marketRange} />;
+                    case "grade":
+                      return (
+                        <span key={column} className="text-right tabular-nums" title={r.condition ?? undefined}>
+                          {r.grade != null ? (
+                            grade(r.grade)
+                          ) : r.condition ? (
+                            <span className="text-xs">{r.condition}</span>
+                          ) : (
+                            "—"
+                          )}
+                        </span>
+                      );
+                    case "slab":
+                      return <SlabCell key={column} slab={r.slab} />;
+                    case "sold":
+                      return (
+                        <span key={column} className="text-right tabular-nums" title={r.sold?.via || undefined}>
+                          {r.sold ? (
+                            <>
+                              <span className="block">{price(r.sold.price, r.sold.currency)}</span>
+                              <span className="block text-xs text-slate-400">{day(r.sold.at)}</span>
+                            </>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </span>
+                      );
+                    case "status":
+                      return (
+                        <span key={column} className="flex items-center gap-1.5">
+                          {r.status && <StatusChip status={r.status} stage={r.stage} cropping={cropping} />}
+                          {r.synced && (
+                            <Cloud className="h-3.5 w-3.5 text-slate-400" aria-label={t("sessions.table.synced")} />
+                          )}
+                          <EbayBadge listing={r.ebay} />
+                        </span>
+                      );
+                  }
+                })}
               </div>
             );
           })}

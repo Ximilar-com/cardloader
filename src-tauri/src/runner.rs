@@ -546,11 +546,40 @@ impl Runner {
         Ok(n)
     }
 
-    /// Sets where the cards are kept; returns how many changed.
-    pub fn locate_items(&self, session_id: &str, ids: &[i64], location: &str) -> Result<usize> {
-        let n = self.db.set_location(session_id, ids, location.trim())?;
-        self.emit_items(session_id, ids);
+    /// Puts the cards into a collection, or where they are kept (`None` = out of any); returns how many
+    /// changed.
+    pub fn group_items(&self, kind: GroupKind, ids: &[i64], group: Option<i64>) -> Result<usize> {
+        let n = self.db.set_group(kind, ids, group)?;
+        self.emit_each(ids);
         Ok(n)
+    }
+
+    /// Marks the cards sold; returns those that are sold now, as they were before.
+    pub fn sell_items(&self, ids: &[i64], sale: &SaleInput) -> Result<Vec<ItemSummary>> {
+        let sold = self.db.mark_sold(ids, sale)?;
+        self.emit_each(ids);
+        Ok(sold)
+    }
+
+    /// Takes the cards' sales back: they are in stock again. Returns how many changed.
+    pub fn restock_items(&self, ids: &[i64]) -> Result<usize> {
+        let n = self.db.restock(ids)?;
+        self.emit_each(ids);
+        Ok(n)
+    }
+
+    /// Sold cards were pulled from where they are kept, or with `picked: false` weren't yet.
+    pub fn pick_items(&self, ids: &[i64], picked: bool) -> Result<usize> {
+        let n = self.db.set_picked(ids, picked)?;
+        self.emit_each(ids);
+        Ok(n)
+    }
+
+    /// Cards of any sessions changed in a way their sessions' counts don't show.
+    fn emit_each(&self, ids: &[i64]) {
+        for &id in ids {
+            self.emit_item(id);
+        }
     }
 
     fn emit_items(&self, session_id: &str, ids: &[i64]) {
@@ -2776,6 +2805,14 @@ pub(crate) mod tests {
                     grading: GradingMode::Grade,
                     pairing: Pairing::FrontBack,
                     sync_remote: true,
+                    location_id: db
+                        .create_group(GroupKind::Location, "Box 3, Row B", "")
+                        .ok()
+                        .map(|g| g.id),
+                    collection_id: db
+                        .create_group(GroupKind::Collection, "For sale", "")
+                        .ok()
+                        .map(|g| g.id),
                     ..SessionOptions::default()
                 },
             })
@@ -2808,6 +2845,11 @@ pub(crate) mod tests {
             assert_eq!(item.id_type.as_deref(), Some("tcg"));
             assert_eq!(item.confidence.as_deref(), Some("high"));
             assert_eq!(item.grade, Some(7.5));
+            assert_eq!(
+                (&*item.location, &*item.collection),
+                ("Box 3, Row B", "For sale"),
+                "the session's box and collection"
+            );
             assert_eq!(item.condition.as_deref(), Some("Near Mint"));
             let slab = item.slab.as_ref().unwrap();
             assert_eq!(
@@ -3237,7 +3279,7 @@ pub(crate) mod tests {
         let csv = dir.path().join("inventory.csv");
         std::fs::write(
             &csv,
-            "Image;Card Name;Set;No.;Price\nknown.png;Black Lotus;Alpha;232;18500,5\nnew.png;;;;\n",
+            "Image;Card Name;Set;No.;Price;Notes\nknown.png;Black Lotus;Alpha;232;18500,5;crease\nnew.png;;;;;\n",
         )
         .unwrap();
 
@@ -3264,7 +3306,13 @@ pub(crate) mod tests {
                 source_kind: SourceKind::Csv,
                 source_ref: csv.to_string_lossy().into_owned(),
                 id_mode: IdMode::Tcg,
-                options: SessionOptions::default(),
+                options: SessionOptions {
+                    location_id: db
+                        .create_group(GroupKind::Location, "Shelf 2", "")
+                        .ok()
+                        .map(|g| g.id),
+                    ..SessionOptions::default()
+                },
             })
             .unwrap();
         let rows = source::csv_file::read(&csv).unwrap().rows;
@@ -3274,6 +3322,11 @@ pub(crate) mod tests {
         );
         let imported = db.items(&session.id).unwrap();
         assert_eq!(imported.len(), 1);
+        assert_eq!(
+            (&*imported[0].notes, &*imported[0].location),
+            ("crease", "Shelf 2"),
+            "a row with notes and no location is kept where the session's cards are"
+        );
         assert_eq!(imported[0].status, ItemStatus::Done);
         assert_eq!(imported[0].price, Some(18500.5));
         assert!(

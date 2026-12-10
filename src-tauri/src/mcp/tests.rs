@@ -177,7 +177,8 @@ async fn agent_runs_and_reviews_a_folder() {
         .ok(
             "create_session",
             json!({"path": cards.to_string_lossy(), "card_type": "tcg", "game": "pokemon",
-                   "alphabet": "English", "known_side": true}),
+                   "alphabet": "English", "known_side": true,
+                   "location": "Box 3, Row B", "collection": "For sale"}),
         )
         .await;
     let session_id = created["id"].as_str().unwrap().to_string();
@@ -222,6 +223,143 @@ async fn agent_runs_and_reviews_a_folder() {
     assert_eq!(ids.len(), 2);
     assert_eq!(listed["cards"][0]["name"], "Charizard ex");
     assert_eq!(listed["cards"][0]["confidence"], "high");
+
+    // Inventory: the cards came into the session's box and collection; one moves, sells, is pulled and comes back.
+    for tool in [
+        "get_inventory",
+        "create_collection",
+        "create_location",
+        "edit_collection",
+        "edit_location",
+        "set_collection",
+        "mark_sold",
+        "mark_picked",
+    ] {
+        assert!(names.contains(&tool), "{tool}");
+    }
+    assert_eq!(listed["cards"][0]["location"], "Box 3, Row B");
+    assert_eq!(listed["cards"][0]["collection"], "For sale");
+    let moved = agent
+        .ok(
+            "set_collection",
+            json!({"item_ids": [ids[1]], "collection": "Personal"}),
+        )
+        .await;
+    assert_eq!(moved["changed"], 1);
+    let made = agent
+        .ok(
+            "create_collection",
+            json!({"name": "Consignment", "color": "teal"}),
+        )
+        .await;
+    assert_eq!(made["collection"], "Consignment");
+    let inventory = agent.ok("get_inventory", json!({})).await;
+    assert_eq!(
+        inventory["collections"],
+        json!([
+            {"id": 3, "name": "Consignment", "cards": 0, "color": "teal"},
+            {"id": 1, "name": "For sale", "cards": 1, "values": [{"currency": "USD", "total": 12.5}]},
+            {"id": 2, "name": "Personal", "cards": 1, "values": [{"currency": "USD", "total": 12.5}]}
+        ])
+    );
+    assert_eq!(
+        inventory["locations"],
+        json!([{"id": 1, "name": "Box 3, Row B", "cards": 2, "values": [{"currency": "USD", "total": 25.0}]}])
+    );
+    let sold = agent
+        .ok(
+            "mark_sold",
+            json!({"item_ids": [ids[0]], "price": 20, "via": "Card show", "date": "2026-12-10"}),
+        )
+        .await;
+    assert_eq!(
+        (&sold["sold"], &sold["alreadySold"]),
+        (&json!(1), &json!(0))
+    );
+    let to_pick = agent.ok("search_cards", json!({"stock": "to_pick"})).await;
+    assert_eq!(to_pick["matching"], 1);
+    assert_eq!(to_pick["cards"][0]["id"], ids[0]);
+    assert_eq!(to_pick["cards"][0]["sold"]["via"], "Card show");
+    assert_eq!(to_pick["cards"][0]["sold"]["price"], 20.0);
+    assert_eq!(
+        to_pick["cards"][0]["sold"]["at"],
+        "2026-12-10T12:00:00.000Z"
+    );
+    let in_stock = agent
+        .ok(
+            "search_cards",
+            json!({"stock": "in_stock", "collection": "personal"}),
+        )
+        .await;
+    assert_eq!(
+        in_stock["matching"], 1,
+        "a collection is found whatever its case"
+    );
+    assert_eq!(in_stock["cards"][0]["id"], ids[1]);
+    // Collections and boxes are named, coloured, joined and deleted by their names; the cards stay with them.
+    let made = agent
+        .ok(
+            "create_location",
+            json!({"name": "Box 9", "color": "amber"}),
+        )
+        .await;
+    assert_eq!(made["location"], "Box 9");
+    let renamed = agent
+        .ok(
+            "edit_collection",
+            json!({"name": "personal", "new_name": "Keep", "color": "violet"}),
+        )
+        .await;
+    assert_eq!(
+        (&renamed["collection"], &renamed["joined"]),
+        (
+            &json!({"id": 2, "name": "Keep", "cards": 1, "color": "violet"}),
+            &json!(false)
+        )
+    );
+    let kept = agent
+        .ok(
+            "search_cards",
+            json!({"stock": "in_stock", "collection": "Keep"}),
+        )
+        .await;
+    assert_eq!(kept["cards"][0]["id"], ids[1]);
+    assert_eq!(kept["cards"][0]["collection"], "Keep");
+    let joined = agent
+        .ok(
+            "edit_location",
+            json!({"name": "Box 3, Row B", "new_name": "box 9"}),
+        )
+        .await;
+    assert_eq!(
+        (&joined["location"]["name"], &joined["joined"]),
+        (&json!("Box 9"), &json!(true))
+    );
+    assert_eq!(joined["location"]["color"], "amber");
+    let (unknown, failed) = agent
+        .tool(
+            "edit_collection",
+            json!({"name": "Nowhere", "color": "red"}),
+        )
+        .await;
+    assert!(
+        failed && unknown.to_string().contains("get_inventory"),
+        "{unknown}"
+    );
+    // Deleting one is for agents that may delete.
+    assert!(!names.contains(&"delete_collection") && !names.contains(&"delete_location"));
+    let (refusal, failed) = agent
+        .tool("delete_collection", json!({"name": "Consignment"}))
+        .await;
+    assert!(failed, "{refusal}");
+    let picked = agent.ok("mark_picked", json!({"item_ids": [ids[0]]})).await;
+    assert_eq!(picked["changed"], 1);
+    assert_eq!(agent.ok("get_inventory", json!({})).await["toPick"], 0);
+    let back = agent
+        .ok("mark_sold", json!({"item_ids": ids, "sold": false}))
+        .await;
+    assert_eq!(back["backInStock"], 1);
+    assert_eq!(db.item_summary(ids[0]).unwrap().sold, None);
 
     // The card comes with its candidates and its picture.
     let card = agent
