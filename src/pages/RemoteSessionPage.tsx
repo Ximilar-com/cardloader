@@ -1,4 +1,4 @@
-import { ArrowLeft, Cloud } from "lucide-react";
+import { ArrowLeft, Cloud, ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import DetailPanel from "../components/DetailPanel";
@@ -11,6 +11,7 @@ import { api, errorText, type Json, type RemoteItem, type RemoteSession } from "
 import { rowFromRemote, viewFromRemote } from "../lib/cardview";
 import { useT } from "../i18n";
 import { dateTime, grade, price } from "../lib/format";
+import { openLink, ximilarCardsCloudSession } from "../lib/open";
 
 export default function RemoteSessionPage() {
   const t = useT();
@@ -92,6 +93,15 @@ export default function RemoteSessionPage() {
                 </p>
               )}
             </div>
+            {session && (
+              <button
+                className="btn"
+                title={t("sessions.ximilarApp.viewTitle")}
+                onClick={() => openLink(ximilarCardsCloudSession(session.id, "cards-cloud-session"))}
+              >
+                <ExternalLink className="h-4 w-4" /> {t("sessions.ximilarApp.view")}
+              </button>
+            )}
             {session && <Menu items={actions.menu(session)} label={t("sessions.remoteSession.actions")} />}
           </div>
           {summary && (
