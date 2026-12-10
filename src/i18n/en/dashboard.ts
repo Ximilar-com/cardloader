@@ -19,6 +19,10 @@ export default {
     activeDays: { one: "day with cards analysed", other: "days with cards analysed" },
     busiest: { one: "card in the busiest week ({range})", other: "cards in the busiest week ({range})" },
     weekCards: { one: "{range}: {count} card", other: "{range}: {count} cards" },
+    thisWeekCards: {
+      one: "{range} (this week so far): {count} card",
+      other: "{range} (this week so far): {count} cards",
+    },
     none: "No cards analysed in the last 12 months.",
   },
   totals: {

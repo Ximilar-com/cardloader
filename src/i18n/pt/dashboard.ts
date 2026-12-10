@@ -23,6 +23,10 @@ const messages: Messages<typeof en> = {
       other: "cartas na semana mais movimentada ({range})",
     },
     weekCards: { one: "{range}: {count} carta", other: "{range}: {count} cartas" },
+    thisWeekCards: {
+      one: "{range} (esta semana até agora): {count} carta",
+      other: "{range} (esta semana até agora): {count} cartas",
+    },
     none: "Nenhuma carta analisada nos últimos 12 meses.",
   },
   totals: {

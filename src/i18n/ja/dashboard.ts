@@ -20,6 +20,7 @@ const messages: Messages<typeof en> = {
     activeDays: { other: "カードを解析した日数" },
     busiest: { other: "最も多かった週の枚数（{range}）" },
     weekCards: { other: "{range}：{count}枚" },
+    thisWeekCards: { other: "{range}（今週、今日まで）：{count}枚" },
     none: "過去12か月に解析したカードはありません。",
   },
   totals: {

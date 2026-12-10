@@ -54,20 +54,6 @@ function daysBack(n: number, from = new Date()): Date {
   return new Date(from.getFullYear(), from.getMonth(), from.getDate() - n);
 }
 
-/** The day a week starts on where the app's language is used (0 = Sunday); Monday if the system can't say. */
-function firstWeekday(): number {
-  try {
-    const info = new Intl.Locale(locale()) as Intl.Locale & {
-      getWeekInfo?: () => { firstDay: number };
-      weekInfo?: { firstDay: number };
-    };
-    const first = (info.getWeekInfo?.() ?? info.weekInfo)?.firstDay;
-    return first ? first % 7 : 1;
-  } catch {
-    return 1;
-  }
-}
-
 /** A step of 1, 2 or 5 times a power of ten that splits `max` into about three gridlines. */
 function niceStep(max: number): number {
   const rough = max / 3;
@@ -245,7 +231,8 @@ function WeeklyActivity({ cards }: { cards: Map<string, number> }) {
   const t = useT();
   const [hover, setHover] = useState<number | null>(null);
   const today = new Date();
-  const thisWeek = daysBack((today.getDay() - firstWeekday() + 7) % 7, today);
+  // Weeks run Monday to Sunday (ISO 8601), whatever the app's language: English would otherwise start them on Sunday.
+  const thisWeek = daysBack((today.getDay() + 6) % 7, today);
   const weeks = Array.from({ length: 53 }, (_, i) => {
     const start = daysBack((52 - i) * 7, thisWeek);
     const all = Array.from({ length: 7 }, (_, d) => daysBack(-d, start));
@@ -321,7 +308,10 @@ function WeeklyActivity({ cards }: { cards: Map<string, number> }) {
                     )}
                     style={{ bottom: (w.n / top) * PLOT + 6 }}
                   >
-                    {t("dashboard.weekly.weekCards", { count: w.n, range: range(w) })}
+                    {t(i === weeks.length - 1 ? "dashboard.weekly.thisWeekCards" : "dashboard.weekly.weekCards", {
+                      count: w.n,
+                      range: range(w),
+                    })}
                   </div>
                 )}
                 {w.n > 0 && (

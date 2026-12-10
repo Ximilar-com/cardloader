@@ -20,6 +20,10 @@ const messages: Messages<typeof en> = {
     activeDays: { one: "jour avec des cartes analysées", other: "jours avec des cartes analysées" },
     busiest: { one: "carte la semaine la plus active ({range})", other: "cartes la semaine la plus active ({range})" },
     weekCards: { one: "{range} : {count} carte", other: "{range} : {count} cartes" },
+    thisWeekCards: {
+      one: "{range} (cette semaine jusqu’ici) : {count} carte",
+      other: "{range} (cette semaine jusqu’ici) : {count} cartes",
+    },
     none: "Aucune carte analysée au cours des 12 derniers mois.",
   },
   totals: {

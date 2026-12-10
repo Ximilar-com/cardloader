@@ -20,6 +20,7 @@ const messages: Messages<typeof en> = {
     activeDays: { other: "카드를 분석한 일수" },
     busiest: { other: "가장 많이 분석한 주의 카드 수({range})" },
     weekCards: { other: "{range}: 카드 {count}장" },
+    thisWeekCards: { other: "{range}(이번 주, 오늘까지): 카드 {count}장" },
     none: "지난 12개월 동안 분석한 카드가 없습니다.",
   },
   totals: {
