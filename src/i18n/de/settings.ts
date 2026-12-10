@@ -25,6 +25,7 @@ const messages: Messages<typeof en> = {
     scanner: "Scanner",
     agents: "KI-Agenten",
     shortcuts: "Tastenkürzel",
+    backup: "Backup",
     about: "Über",
   },
   ximilar: {
@@ -185,6 +186,37 @@ const messages: Messages<typeof en> = {
   },
   language: {
     text: "Die Sprache der Bildschirme von Cardloader. Exporte, Kartennamen und Meldungen von Ximilar bleiben, wie sie sind.",
+  },
+  backup: {
+    title: "Alles sichern",
+    text: "Eine Datei mit allem, was Cardloader speichert: Sitzungen, Karten, Sammlungen, Boxen, Verkäufe, Einstellungen und die Bilder, die es von deinen Karten erstellt hat. Bewahre sie sicher auf oder stelle sie auf einem anderen Computer wieder her.",
+    originals: "Meine eigenen Bilder einschließen",
+    originalsHint:
+      "Die Dateien in deinen eigenen Ordnern, aus denen die Karten gelesen wurden. Ein anderer Computer braucht sie für Zuschnitte, Exporte und eBay-Bilder; die Vorschauen der Karten sind auch ohne sie da. Das Backup wird größer.",
+    save: "Backup speichern…",
+    starting: "Wird gestartet…",
+    files: "{done} von {total} Dateien",
+    saved: "Backup gespeichert ({size})",
+    show: "Im Ordner zeigen",
+    notIncluded:
+      "Nicht im Backup: das API-Token, die eBay-Anmeldung und andere Schlüssel (auf einem anderen Computer erneut eingeben), heruntergeladene lokale Modelle und Zuschnitte in deinen eigenen Ordnern.",
+    restore: {
+      title: "Backup wiederherstellen",
+      text: "Ersetzt alles in Cardloader auf diesem Computer durch den Inhalt eines Backups. Cardloader startet danach neu.",
+      choose: "Backup auswählen…",
+      confirmTitle: "Dieses Backup wiederherstellen?",
+      made: "Erstellt",
+      version: "Cardloader-Version",
+      sessions: "Sitzungen",
+      cards: "Karten",
+      pictures: "Dateien",
+      withOriginals: "{files} + {originals} eigene Bilder",
+      size: "Größe",
+      warning:
+        "Alle Sitzungen, Karten und Einstellungen auf diesem Computer werden ersetzt und lassen sich nicht zurückholen. Speichere vorher ein Backup, falls du sie noch brauchst. Das API-Token und andere Schlüssel auf diesem Computer bleiben.",
+      confirm: "Alles ersetzen und neu starten",
+      restarting: "Cardloader wird neu gestartet…",
+    },
   },
   shortcuts: {
     text: "Drücke überall ?, um sie zu sehen. Unter macOS nutzen sie die Befehlstaste (⌘), unter Windows und Linux Strg.",

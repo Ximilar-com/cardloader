@@ -99,6 +99,23 @@ const ITEM_SUMMARY: &[&str] = &[
     "collection_id",
 ];
 
+/// The `user_version` of a database this version has migrated: one with a higher was written by a newer one.
+pub fn schema_version() -> i64 {
+    MIGRATIONS.len() as i64
+}
+
+/// A database as an older version left it, with only the first `version` migrations: for tests of what reads one.
+#[cfg(test)]
+pub fn open_at(path: &Path, version: usize) -> Connection {
+    let conn = Connection::open(path).unwrap();
+    for sql in &MIGRATIONS[..version] {
+        conn.execute_batch(sql).unwrap();
+    }
+    conn.execute_batch(&format!("PRAGMA user_version = {version}"))
+        .unwrap();
+    conn
+}
+
 /// Totals by currency, as a query's `json_group_array` gives them.
 fn money(json: Option<String>) -> Vec<Money> {
     json.and_then(|j| serde_json::from_str(&j).ok())
@@ -415,6 +432,14 @@ impl Db {
             }
         }
         Ok(Db(Arc::new(Mutex::new(conn))))
+    }
+
+    /// A copy of the whole database as it is at this moment, in a new file of its own (a backup's).
+    pub fn snapshot(&self, to: &Path) -> Result<()> {
+        self.with(|c| {
+            c.execute("VACUUM INTO ?1", params![to.to_string_lossy()])
+                .map(|_| ())
+        })
     }
 
     fn with<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T> {

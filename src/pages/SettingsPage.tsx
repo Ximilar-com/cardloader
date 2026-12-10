@@ -9,6 +9,7 @@ import {
   Cpu,
   Download,
   FolderOpen,
+  DatabaseBackup,
   Info,
   KeyRound,
   Keyboard,
@@ -28,6 +29,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { create } from "zustand";
+import Backup from "../components/Backup";
 import { ebayReady } from "../components/Ebay";
 import { DevicePicker, ModelPicker, useModels } from "../components/LocalModels";
 import { ErrorNote } from "../components/Modal";
@@ -740,6 +742,7 @@ export default function SettingsPage() {
                 <ShortcutsList />
               </Section>
             )}
+            {tab === "backup" && <Backup />}
             {tab === "about" && <About />}
           </div>
         </div>
@@ -1207,7 +1210,8 @@ const CLAUDE_DESKTOP_CONFIG = IS_MAC
     ? "%APPDATA%\\Claude\\claude_desktop_config.json"
     : "~/.config/Claude/claude_desktop_config.json";
 
-type Tab = "ximilar" | "models" | "sessions" | "ebay" | "scanner" | "agents" | "language" | "shortcuts" | "about";
+type Tab =
+  "ximilar" | "models" | "sessions" | "ebay" | "scanner" | "agents" | "language" | "shortcuts" | "backup" | "about";
 
 function tabs(): { key: Tab; label: string; icon: LucideIcon }[] {
   return [
@@ -1219,6 +1223,7 @@ function tabs(): { key: Tab; label: string; icon: LucideIcon }[] {
     { key: "agents", label: t("settings.tabs.agents"), icon: Bot },
     { key: "language", label: t("common.language"), icon: Languages },
     { key: "shortcuts", label: t("settings.tabs.shortcuts"), icon: Keyboard },
+    { key: "backup", label: t("settings.tabs.backup"), icon: DatabaseBackup },
     { key: "about", label: t("settings.tabs.about"), icon: Info },
   ];
 }

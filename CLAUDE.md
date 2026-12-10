@@ -54,6 +54,8 @@ src-tauri/src/
                   (`CsvExportDialog.tsx`; `settings.csv_columns`/`csv_headers`/`csv_folder` remember the last choice,
                   `AppState::export_csv`); the list is
                   mirrored in `src/lib/csvColumns.ts`, which `the_dialogs_columns_are_these` checks
+  backup.rs       everything in one zip and back (Settings › Backup): `export`, `inspect`, `stage` (reads a backup
+                  into `<data>/restore`) and `finish` (puts it in place at the next start, before `Db::open`)
   update.rs       in-app updates from GitHub releases (tauri-plugin-updater: check, download + install, restart)
   source/         folder, watch folder (notify), csv_file.rs (import parser), scanner/{sane.rs, twain.rs}
   ximilar/        http.rs (client, retry, error classes), recognition.rs, grading.rs, cards_cloud.rs
@@ -91,8 +93,8 @@ src/
 ```
 
 Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-updated` (ItemSummary), `model-updated`
-(ModelStatus, download progress), `compare-progress` and `ebay-progress` (EbayProgress), `update-progress` (UpdateProgress); pages patch their
-state from them.
+(ModelStatus, download progress), `compare-progress` and `ebay-progress` (EbayProgress), `update-progress` (UpdateProgress), `backup-progress`
+(files done of total); pages patch their state from them.
 
 ## Rules for changes
 
@@ -509,6 +511,33 @@ state from them.
   `edit_collection`, `edit_location`, `set_collection`, `set_location`, `mark_sold`, `mark_picked` (run),
   `delete_collection`, `delete_location` (delete), `search_cards` with `stock`, `collection`, `location`
   (names; an unknown one is an error), `offset`.
+- **Backup** (`backup.rs`, `components/Backup.tsx`, commands `export_backup`, `inspect_backup`, `import_backup`,
+  `restart_app`; `AppState::export_backup` / `import_backup` refuse while `Runner::busy`). A backup is a zip of
+  `cardloader.db` (`Db::snapshot`: `VACUUM INTO`, so the WAL is in it), `settings.json`, `data/sessions/…` (every
+  file under the data folder's `sessions/`, pictures stored and not deflated), optionally `originals/NNNNNN_<name>`
+  (the cards' `front_path` / `back_path` outside the data folder that still exist; the manifest maps each old path
+  to its entry) and `manifest.json`, written last, so a file cut short has none and is refused. Written as
+  `<file>.part` and renamed; never into the data folder. **Secrets never leave**: the keychain isn't read, and
+  `fallback_token` / `fallback_secrets` (the macOS debug build's token is there) are taken out of the exported
+  settings; the restored settings get this computer's. **Restoring replaces everything, in two steps**, because
+  the open database, the runner and the settings store can't be swapped under the app: `stage` checks the backup
+  (`quick_check`, its tables, `user_version` ≤ `db::schema_version()`, `Manifest::format` ≤ `FORMAT`), migrates
+  the staged database with `Db::open` (a failure there leaves the app as it is, not without a database at the next
+  start), reads the files, and renames `restore.tmp` to `restore`; the UI calls `restart_app`; `finish` (in
+  `lib.rs` before `Db::open`) removes the old database with its `-wal`/`-shm` (never read into the new one), moves
+  the staged database and `sessions/` in and copies the settings. Each step can be repeated, so a start cut
+  short goes on (`a_start_cut_short_goes_on_where_it_stopped`); an error there is logged and tried at the next
+  start. **Paths**: the database names absolute paths (`items.front_path`, `back_path`, `thumb_path`,
+  `preview_path`, `back_preview_path`, the JSON lists `grading_images` and `crop_images`, `removed_files.path`);
+  `move_paths` rewrites those under the manifest's `data_dir` to this computer's (`relocate`: either separator
+  when the backup is from Windows), and leaves the user's own. A new column that holds a path under the data
+  folder must be added there. An original that is still where the card says stays the card's; another is read
+  into `sessions/<id>/originals/` and the card told. **Nothing a backup says is trusted to stay inside**: entry
+  names, the manifest's entries and session ids go through `safe_part` / `inside` (no `..`, separators, drive
+  letters), and only `data/sessions/…` is read. Not in a backup: `models/`, `mcp.json`, `twain/*.bin`, crops in
+  the user's folders, `sessions.source_ref` and the settings' folders (they name the old computer's and are left).
+  There is no MCP tool: replacing everything isn't an agent's to do (the user wasn't asked; add one only if they
+  want it). `real_data_round_trip` is the opt-in check on a copy of a real data folder.
 - Settings left unsaved survive leaving the page (`useUnsavedSettings`, a dot on the sidebar). `save_settings`
   replaces everything, so the draft is rebased onto what is stored when the page opens and again before saving
   (`lib/settings.ts`): only what the user changed is sent, and settings saved meanwhile by the New session dialog,
@@ -649,6 +678,9 @@ state from them.
 
 Real Ximilar API calls, real eBay calls (use a sandbox keyset), whether eBay takes a comic's category 259104,
 conditions and item specifics (`real_ebay_comics_category` prints what it says), real updates (need a published signed release), real scanners (SANE/TWAIN), signed release builds,
+restoring a backup in the real app (`restart_app` and `backup::finish` at the real start, Windows' file locks
+while the closing app still holds the database; the tests call `finish` on folders, and the UI was looked at in
+the browser demo), a backup from a real Windows or Linux install (the Windows paths in the tests are made up),
 printing the pick list from the real window (`print_page`; only the print layout was looked at in a browser),
 ending a real eBay listing when a card is marked sold (the job is `Job::Remove`, as for "Remove listing"),
 the real local model (CI uses a fake `VisionModel`; see the opt-in tests above), how well a local model or an

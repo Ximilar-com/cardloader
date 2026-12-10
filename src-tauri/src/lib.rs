@@ -1,3 +1,4 @@
+mod backup;
 mod commands;
 mod crop;
 mod db;
@@ -48,6 +49,13 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             let config_dir = app.path().app_config_dir()?;
             std::fs::create_dir_all(&data_dir)?;
+            // A backup the user asked to bring back replaces what is here before anything is opened. One that
+            // can't be put in place now is tried again at the next start.
+            match backup::finish(&data_dir, &config_dir.join("settings.json")) {
+                Ok(true) => tracing::info!("the backup was restored"),
+                Ok(false) => {}
+                Err(e) => tracing::error!("the backup couldn't be restored: {e}"),
+            }
             let db = db::Db::open(&data_dir.join("cardloader.db"))?;
             db.recover_interrupted()?;
             let settings = Arc::new(settings::SettingsStore::load(
@@ -112,6 +120,10 @@ pub fn run() {
             commands::select_match,
             commands::search_cards,
             commands::get_inventory,
+            commands::export_backup,
+            commands::inspect_backup,
+            commands::import_backup,
+            commands::restart_app,
             commands::group_items,
             commands::create_group,
             commands::edit_group,

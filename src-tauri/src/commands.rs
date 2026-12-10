@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, State};
 
+use crate::backup;
 use crate::db::Db;
 use crate::ebay::listing::{self as ebay_listing, CardCondition};
 use crate::ebay::sync::{DraftItem, EbayProgress, Job};
@@ -758,6 +759,66 @@ pub fn search_cards(
     )
 }
 
+/// Tells the UI how far a backup is, now and then: every file would be thousands of events.
+fn backup_progress(app: tauri::AppHandle) -> impl Fn(backup::Progress) {
+    move |p| {
+        use tauri::Emitter;
+        if p.done == p.total || p.done % 20 == 0 {
+            let _ = app.emit("backup-progress", p);
+        }
+    }
+}
+
+/// Writes everything Cardloader keeps into one file (`backup.rs`); with `originals`, the user's own pictures
+/// too.
+#[tauri::command]
+pub async fn export_backup(
+    app: tauri::AppHandle,
+    state: S<'_>,
+    path: String,
+    originals: bool,
+) -> Result<backup::BackupInfo> {
+    let state = state.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        state.export_backup(Path::new(&path), originals, &backup_progress(app))
+    })
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?
+}
+
+/// What a backup file holds, to show before it replaces anything.
+#[tauri::command]
+pub async fn inspect_backup(path: String) -> Result<backup::BackupInfo> {
+    tokio::task::spawn_blocking(move || backup::inspect(Path::new(&path)))
+        .await
+        .map_err(|e| Error::msg(e.to_string()))?
+}
+
+/// Reads a backup, ready to replace everything here when the app starts next (`restart_app`).
+#[tauri::command]
+pub async fn import_backup(
+    app: tauri::AppHandle,
+    state: S<'_>,
+    path: String,
+) -> Result<backup::BackupInfo> {
+    let state = state.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        state.import_backup(Path::new(&path), &backup_progress(app))
+    })
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?
+}
+
+/// Starts the app again: a backup read by `import_backup` is put in place as it starts.
+#[tauri::command]
+pub fn restart_app(app: tauri::AppHandle, state: S) -> Result<()> {
+    if state.runner.busy() {
+        return Err(Error::msg(BUSY));
+    }
+    app.request_restart();
+    Ok(())
+}
+
 /// The collections and locations in use, and how many sold cards wait to be pulled.
 #[tauri::command]
 pub fn get_inventory(state: S) -> Result<Inventory> {
@@ -905,7 +966,43 @@ fn badge_color(color: &str) -> Result<&str> {
     )))
 }
 
+/// A backup is of everything as it is, and bringing one back replaces everything: not while cards are read.
+const BUSY: &str =
+    "sessions are running, syncing or exporting: stop them or wait until they are done";
+
 impl AppState {
+    /// Writes a backup of everything to `to`.
+    pub fn export_backup(
+        &self,
+        to: &Path,
+        originals: bool,
+        progress: &dyn Fn(backup::Progress),
+    ) -> Result<backup::BackupInfo> {
+        if self.runner.busy() {
+            return Err(Error::msg(BUSY));
+        }
+        backup::export(
+            &self.db,
+            &self.settings.get(),
+            &self.runner.data_dir,
+            to,
+            originals,
+            progress,
+        )
+    }
+
+    /// Reads a backup so that it replaces everything here when the app starts next.
+    pub fn import_backup(
+        &self,
+        from: &Path,
+        progress: &dyn Fn(backup::Progress),
+    ) -> Result<backup::BackupInfo> {
+        if self.runner.busy() {
+            return Err(Error::msg(BUSY));
+        }
+        backup::stage(from, &self.runner.data_dir, &self.settings.get(), progress)
+    }
+
     pub fn group_items(&self, kind: GroupKind, ids: &[i64], group: Option<i64>) -> Result<usize> {
         self.runner.group_items(kind, ids, group)
     }

@@ -24,6 +24,7 @@ export default {
     scanner: "Scanner",
     agents: "AI agents",
     shortcuts: "Keyboard shortcuts",
+    backup: "Backup",
     about: "About",
   },
   ximilar: {
@@ -182,6 +183,37 @@ export default {
   },
   language: {
     text: "The language of Cardloader's screens. Exports, card names and messages from Ximilar stay as they are.",
+  },
+  backup: {
+    title: "Back up everything",
+    text: "One file with everything Cardloader keeps: sessions, cards, collections, boxes, sales, settings, and the pictures it made of your cards. Keep it somewhere safe, or restore it on another computer.",
+    originals: "Include my own pictures",
+    originalsHint:
+      "The files in your own folders that the cards were read from. Another computer needs them for crops, exports and eBay pictures; cards show their previews without them. The backup gets larger.",
+    save: "Save a backup…",
+    starting: "Starting…",
+    files: "{done} of {total} files",
+    saved: "Backup saved ({size})",
+    show: "Show in folder",
+    notIncluded:
+      "Not in a backup: the API token, the eBay sign-in and other keys (enter them again on another computer), downloaded local models, and crops saved to your own folders.",
+    restore: {
+      title: "Restore a backup",
+      text: "Replaces everything in Cardloader on this computer with what a backup holds. Cardloader restarts to finish.",
+      choose: "Choose a backup…",
+      confirmTitle: "Restore this backup?",
+      made: "Made",
+      version: "Cardloader version",
+      sessions: "Sessions",
+      cards: "Cards",
+      pictures: "Files",
+      withOriginals: "{files} + {originals} of your own pictures",
+      size: "Size",
+      warning:
+        "Every session, card and setting now on this computer is replaced and can’t be brought back. Save a backup first if you might need them. The API token and other keys on this computer stay.",
+      confirm: "Replace everything and restart",
+      restarting: "Restarting Cardloader…",
+    },
   },
   shortcuts: {
     text: "Press ? anywhere to see them. On macOS they use the Command key (⌘), on Windows and Linux Ctrl.",

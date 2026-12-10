@@ -659,6 +659,24 @@ errors). Start with small stacks of up to about 10 cards, and don't feed sleeved
 Original images in folder sessions are never modified or moved. Deleting a session removes only the files that
 Cardloader created.
 
+### Backup, and moving to another computer
+
+**Settings › Backup** writes everything Cardloader keeps into one `.zip` file: the database (sessions, cards,
+collections, boxes, sales), the settings, and the files Cardloader made (thumbnails, previews, scans from a scanner,
+grading overlays, crops kept in a session's folder). Tick **Include my own pictures** to add the files in your own
+folders that the cards were read from; another computer needs them for crops, exports and eBay pictures.
+
+**Restore a backup** on the same or another computer (macOS, Windows or Linux, the same or a newer Cardloader)
+shows what the file holds, then replaces everything in Cardloader there and restarts. A picture of yours that is
+still where the card says is used from there; one that isn't comes out of the backup into Cardloader's own folder.
+
+- Not in a backup: the API token, the eBay sign-in, the ImgBB key and the agents' token (they stay in the system
+  keychain: enter them again on another computer), downloaded local models, a scanner driver's saved settings, and
+  crops saved to folders of your own.
+- A backup is refused while sessions run, sync or export. Restoring replaces every session, card and setting on
+  that computer and can't be undone, so save a backup there first if you may need them.
+- A backup made by a newer Cardloader is refused: update first.
+
 ## Development
 
 Prerequisites:

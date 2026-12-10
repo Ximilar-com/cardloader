@@ -25,6 +25,7 @@ const messages: Messages<typeof en> = {
     scanner: "Escáner",
     agents: "Agentes de IA",
     shortcuts: "Atajos de teclado",
+    backup: "Copia de seguridad",
     about: "Acerca de",
   },
   ximilar: {
@@ -182,6 +183,37 @@ const messages: Messages<typeof en> = {
   },
   language: {
     text: "El idioma de las pantallas de Cardloader. Las exportaciones, los nombres de las cartas y los mensajes de Ximilar no cambian.",
+  },
+  backup: {
+    title: "Hacer una copia de todo",
+    text: "Un solo archivo con todo lo que guarda Cardloader: sesiones, cartas, colecciones, cajas, ventas, ajustes y las imágenes que creó de tus cartas. Guárdalo en un lugar seguro o restáuralo en otro ordenador.",
+    originals: "Incluir mis propias imágenes",
+    originalsHint:
+      "Los archivos de tus carpetas de los que se leyeron las cartas. Otro ordenador los necesita para recortes, exportaciones e imágenes de eBay; las cartas muestran sus vistas previas sin ellos. La copia ocupa más.",
+    save: "Guardar una copia…",
+    starting: "Iniciando…",
+    files: "{done} de {total} archivos",
+    saved: "Copia guardada ({size})",
+    show: "Mostrar en la carpeta",
+    notIncluded:
+      "No van en la copia: el token de API, el inicio de sesión de eBay y otras claves (introdúcelos de nuevo en otro ordenador), los modelos locales descargados y los recortes guardados en tus propias carpetas.",
+    restore: {
+      title: "Restaurar una copia",
+      text: "Sustituye todo lo que hay en Cardloader en este ordenador por el contenido de una copia. Cardloader se reinicia para terminar.",
+      choose: "Elegir una copia…",
+      confirmTitle: "¿Restaurar esta copia?",
+      made: "Creada",
+      version: "Versión de Cardloader",
+      sessions: "Sesiones",
+      cards: "Cartas",
+      pictures: "Archivos",
+      withOriginals: "{files} + {originals} de tus propias imágenes",
+      size: "Tamaño",
+      warning:
+        "Todas las sesiones, cartas y ajustes de este ordenador se sustituyen y no se pueden recuperar. Guarda antes una copia si puedes necesitarlos. El token de API y las demás claves de este ordenador se conservan.",
+      confirm: "Sustituir todo y reiniciar",
+      restarting: "Reiniciando Cardloader…",
+    },
   },
   shortcuts: {
     text: "Pulsa ? en cualquier parte para verlos. En macOS usan la tecla Comando (⌘); en Windows y Linux, Ctrl.",

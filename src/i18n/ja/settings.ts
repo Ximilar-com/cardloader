@@ -25,6 +25,7 @@ const messages: Messages<typeof en> = {
     scanner: "スキャナー",
     agents: "AIエージェント",
     shortcuts: "キーボードショートカット",
+    backup: "バックアップ",
     about: "情報",
   },
   ximilar: {
@@ -184,6 +185,37 @@ const messages: Messages<typeof en> = {
   },
   language: {
     text: "Cardloaderの画面の言語です。エクスポート、カード名、Ximilarからのメッセージはそのままです。",
+  },
+  backup: {
+    title: "すべてをバックアップ",
+    text: "Cardloaderが保存しているすべてを1つのファイルにまとめます：セッション、カード、コレクション、箱、販売記録、設定、カードから作成した画像。安全な場所に保管するか、別のコンピューターで復元できます。",
+    originals: "自分の画像も含める",
+    originalsHint:
+      "カードの読み取り元になった、自分のフォルダー内のファイルです。別のコンピューターでは、切り抜き、エクスポート、eBayの画像に必要です。なくてもカードのプレビューは表示されます。バックアップは大きくなります。",
+    save: "バックアップを保存…",
+    starting: "開始しています…",
+    files: "{done} / {total} ファイル",
+    saved: "バックアップを保存しました（{size}）",
+    show: "フォルダーで表示",
+    notIncluded:
+      "バックアップに含まれないもの：APIトークン、eBayのサインイン、その他のキー（別のコンピューターでは再入力してください）、ダウンロードしたローカルモデル、自分のフォルダーに保存した切り抜き。",
+    restore: {
+      title: "バックアップを復元",
+      text: "このコンピューターのCardloaderの内容を、バックアップの内容ですべて置き換えます。完了のためにCardloaderが再起動します。",
+      choose: "バックアップを選択…",
+      confirmTitle: "このバックアップを復元しますか？",
+      made: "作成日時",
+      version: "Cardloaderのバージョン",
+      sessions: "セッション",
+      cards: "カード",
+      pictures: "ファイル",
+      withOriginals: "{files} + 自分の画像 {originals}",
+      size: "サイズ",
+      warning:
+        "このコンピューターにあるすべてのセッション、カード、設定が置き換えられ、元に戻せません。必要になるかもしれない場合は、先にバックアップを保存してください。このコンピューターのAPIトークンとその他のキーは残ります。",
+      confirm: "すべて置き換えて再起動",
+      restarting: "Cardloaderを再起動しています…",
+    },
   },
   shortcuts: {
     text: "どこでも ? を押すと表示されます。macOSではCommandキー（⌘）、WindowsとLinuxではCtrlを使います。",

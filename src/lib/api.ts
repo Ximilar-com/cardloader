@@ -885,6 +885,26 @@ export interface AppInfo {
   dataBytes: number;
 }
 
+/** A backup file: everything Cardloader keeps (`backup.rs`). */
+export interface BackupInfo {
+  path: string;
+  createdAt: string;
+  appVersion: string;
+  sessions: number;
+  cards: number;
+  /** The app's own files in it (thumbnails, previews, scans, grading pictures, crops). */
+  files: number;
+  /** The user's own pictures in it. */
+  originals: number;
+  bytes: number;
+}
+
+/** How far writing or reading a backup is, in files. */
+export interface BackupProgress {
+  done: number;
+  total: number;
+}
+
 /** A newer release of the app. */
 export interface UpdateInfo {
   version: string;
@@ -1024,6 +1044,13 @@ export const api = {
   searchCards: (query: CardQuery, limit?: number, offset?: number) =>
     invoke<CardSearch>("search_cards", { query, limit, offset }),
   /** The collections and locations in use, and how many sold cards wait to be pulled. */
+  /** Writes everything into one file; with `originals`, the user's own pictures too. Progress: onBackupProgress. */
+  exportBackup: (path: string, originals: boolean) => invoke<BackupInfo>("export_backup", { path, originals }),
+  /** What a backup file holds; refuses a file that isn't one, or one of a newer version. */
+  inspectBackup: (path: string) => invoke<BackupInfo>("inspect_backup", { path }),
+  /** Reads a backup; it replaces everything here when the app starts next (`restartApp`). */
+  importBackup: (path: string) => invoke<BackupInfo>("import_backup", { path }),
+  restartApp: () => invoke<void>("restart_app"),
   getInventory: () => invoke<Inventory>("get_inventory"),
   /** Puts the cards into a collection, or where they are kept; null takes them out of theirs. */
   groupItems: (kind: GroupKind, itemIds: number[], group: number | null) =>
@@ -1181,6 +1208,10 @@ export function onEbayProgress(cb: (p: EbayProgress) => void): Promise<UnlistenF
 
 export function onExportProgress(cb: (p: ExportProgress) => void): Promise<UnlistenFn> {
   return listen<ExportProgress>("export-progress", (e) => cb(e.payload));
+}
+
+export function onBackupProgress(cb: (p: BackupProgress) => void): Promise<UnlistenFn> {
+  return listen<BackupProgress>("backup-progress", (e) => cb(e.payload));
 }
 
 export function onUpdateProgress(cb: (p: UpdateProgress) => void): Promise<UnlistenFn> {

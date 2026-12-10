@@ -25,6 +25,7 @@ const messages: Messages<typeof en> = {
     scanner: "스캐너",
     agents: "AI 에이전트",
     shortcuts: "키보드 단축키",
+    backup: "백업",
     about: "정보",
   },
   ximilar: {
@@ -183,6 +184,37 @@ const messages: Messages<typeof en> = {
   },
   language: {
     text: "Cardloader 화면의 언어입니다. 내보내기, 카드 이름, Ximilar의 메시지는 그대로 유지됩니다.",
+  },
+  backup: {
+    title: "모두 백업",
+    text: "Cardloader가 보관하는 모든 것을 파일 하나에 담습니다: 세션, 카드, 컬렉션, 상자, 판매 기록, 설정, 카드로 만든 이미지. 안전한 곳에 보관하거나 다른 컴퓨터에서 복원하세요.",
+    originals: "내 이미지도 포함",
+    originalsHint:
+      "카드를 읽어 온 내 폴더의 파일입니다. 다른 컴퓨터에서는 자르기, 내보내기, eBay 이미지에 필요합니다. 없어도 카드 미리보기는 표시됩니다. 백업이 더 커집니다.",
+    save: "백업 저장…",
+    starting: "시작하는 중…",
+    files: "{done} / {total} 파일",
+    saved: "백업을 저장했습니다 ({size})",
+    show: "폴더에서 보기",
+    notIncluded:
+      "백업에 들어가지 않는 것: API 토큰, eBay 로그인 및 기타 키(다른 컴퓨터에서 다시 입력하세요), 내려받은 로컬 모델, 내 폴더에 저장한 자른 이미지.",
+    restore: {
+      title: "백업 복원",
+      text: "이 컴퓨터의 Cardloader에 있는 모든 것을 백업의 내용으로 바꿉니다. 완료하려면 Cardloader가 다시 시작됩니다.",
+      choose: "백업 선택…",
+      confirmTitle: "이 백업을 복원할까요?",
+      made: "만든 날짜",
+      version: "Cardloader 버전",
+      sessions: "세션",
+      cards: "카드",
+      pictures: "파일",
+      withOriginals: "{files} + 내 이미지 {originals}",
+      size: "크기",
+      warning:
+        "지금 이 컴퓨터에 있는 모든 세션, 카드, 설정이 바뀌며 되돌릴 수 없습니다. 필요할 수 있다면 먼저 백업을 저장하세요. 이 컴퓨터의 API 토큰과 기타 키는 그대로 남습니다.",
+      confirm: "모두 바꾸고 다시 시작",
+      restarting: "Cardloader를 다시 시작하는 중…",
+    },
   },
   shortcuts: {
     text: "어디서나 ?를 누르면 볼 수 있습니다. macOS에서는 Command 키(⌘), Windows와 Linux에서는 Ctrl을 사용합니다.",

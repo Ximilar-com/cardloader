@@ -1163,6 +1163,37 @@ function downloadDemo(model: ModelStatus) {
   }, 250);
 }
 
+/** Whether a file dialog was opened for a backup. */
+function zipAsked(a: Record<string, unknown>): boolean {
+  const filters = (a.options as { filters?: { extensions?: string[] }[] } | undefined)?.filters ?? [];
+  return filters.some((f) => f.extensions?.includes("zip"));
+}
+
+function backupInfo(originals: boolean) {
+  const cards = [...items.values()].flat();
+  return {
+    path: "/Users/demo/Documents/cardloader-backup.zip",
+    createdAt: new Date().toISOString(),
+    appVersion: "0.3.0",
+    sessions: items.size,
+    cards: cards.length,
+    files: cards.length * 3,
+    originals: originals ? cards.length : 0,
+    bytes: cards.length * (originals ? 2_400_000 : 310_000),
+  };
+}
+
+async function backupDemo(originals: boolean) {
+  const info = backupInfo(originals);
+  const total = info.files + info.originals + 3;
+  for (let done = 20; done < total; done += 20) {
+    void emit("backup-progress", { done, total });
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  void emit("backup-progress", { done: total, total });
+  return info;
+}
+
 /** The update downloads; a browser has nothing to install it into, so it then fails. */
 async function updateDemo(): Promise<never> {
   const total = 18_000_000;
@@ -1672,7 +1703,20 @@ export function installDemo(snapshot?: Snapshot) {
         case "cancel_export":
           return null;
         case "plugin:dialog|save":
-          return "/Users/demo/Cards/export.csv";
+          return zipAsked(a) ? "/Users/demo/Documents/cardloader-backup.zip" : "/Users/demo/Cards/export.csv";
+        // Only a backup is ever "picked": the folder pickers of other dialogs stay cancelled, as before.
+        case "plugin:dialog|open":
+          return zipAsked(a) ? "/Users/demo/Documents/cardloader-backup.zip" : null;
+        case "export_backup":
+          return backupDemo(!!a.originals);
+        case "inspect_backup":
+          return backupInfo(true);
+        case "import_backup":
+          return backupDemo(true);
+        case "restart_app":
+          // The demo's data is made again on every load, which is what a restore of the demo's backup gives.
+          setTimeout(() => window.location.reload(), 600);
+          return null;
         case "set_imgbb_key":
           settings.imgbbKeySet = !!String(a.key ?? "").trim();
           return structuredClone(settings);

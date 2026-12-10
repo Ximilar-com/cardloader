@@ -25,6 +25,7 @@ const messages: Messages<typeof en> = {
     scanner: "Scanner",
     agents: "Agents IA",
     shortcuts: "Raccourcis clavier",
+    backup: "Sauvegarde",
     about: "À propos",
   },
   ximilar: {
@@ -184,6 +185,37 @@ const messages: Messages<typeof en> = {
   },
   language: {
     text: "La langue des écrans de Cardloader. Les exports, les noms de cartes et les messages de Ximilar restent tels quels.",
+  },
+  backup: {
+    title: "Tout sauvegarder",
+    text: "Un seul fichier avec tout ce que Cardloader conserve : sessions, cartes, collections, boîtes, ventes, réglages et les images qu’il a créées de vos cartes. Gardez-le en lieu sûr ou restaurez-le sur un autre ordinateur.",
+    originals: "Inclure mes propres images",
+    originalsHint:
+      "Les fichiers de vos dossiers à partir desquels les cartes ont été lues. Un autre ordinateur en a besoin pour les recadrages, les exports et les images eBay ; les cartes affichent leurs aperçus sans eux. La sauvegarde est plus volumineuse.",
+    save: "Enregistrer une sauvegarde…",
+    starting: "Démarrage…",
+    files: "{done} fichiers sur {total}",
+    saved: "Sauvegarde enregistrée ({size})",
+    show: "Afficher dans le dossier",
+    notIncluded:
+      "Absents d’une sauvegarde : le jeton API, la connexion eBay et les autres clés (à saisir de nouveau sur un autre ordinateur), les modèles locaux téléchargés et les recadrages enregistrés dans vos propres dossiers.",
+    restore: {
+      title: "Restaurer une sauvegarde",
+      text: "Remplace tout le contenu de Cardloader sur cet ordinateur par celui d’une sauvegarde. Cardloader redémarre pour terminer.",
+      choose: "Choisir une sauvegarde…",
+      confirmTitle: "Restaurer cette sauvegarde ?",
+      made: "Créée le",
+      version: "Version de Cardloader",
+      sessions: "Sessions",
+      cards: "Cartes",
+      pictures: "Fichiers",
+      withOriginals: "{files} + {originals} de vos propres images",
+      size: "Taille",
+      warning:
+        "Toutes les sessions, cartes et réglages de cet ordinateur sont remplacés et ne peuvent pas être récupérés. Enregistrez d’abord une sauvegarde si vous pourriez en avoir besoin. Le jeton API et les autres clés de cet ordinateur restent.",
+      confirm: "Tout remplacer et redémarrer",
+      restarting: "Redémarrage de Cardloader…",
+    },
   },
   shortcuts: {
     text: "Appuyez sur ? n’importe où pour les voir. Sur macOS, ils utilisent la touche Commande (⌘), sur Windows et Linux Ctrl.",
