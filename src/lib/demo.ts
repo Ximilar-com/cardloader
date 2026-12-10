@@ -256,8 +256,15 @@ function counts(id: string) {
 }
 
 /** A copy, as the real IPC delivers: React must see a new object. */
+/** A number no session has, even after one was deleted. */
+function newSessionId(): string {
+  return `demo-${Math.max(0, ...sessions.map((x) => Number(x.id.replace("demo-", "")) || 0)) + 1}`;
+}
+
 function session(id: string): Session {
-  const s = sessions.find((x) => x.id === id)!;
+  const s = sessions.find((x) => x.id === id);
+  // As `Db::session`: the preview keeps nothing over a reload, so a session made before one isn't there any more.
+  if (!s) throw `session ${id} not found`;
   s.counts = counts(id);
   return structuredClone(s);
 }
@@ -1833,7 +1840,7 @@ export function installDemo(snapshot?: Snapshot) {
           const n = a.session as unknown as Session;
           const s: Session = {
             ...n,
-            id: `demo-${sessions.length + 1}`,
+            id: newSessionId(),
             status: "draft",
             error: null,
             createdAt: now(),
@@ -1884,7 +1891,7 @@ export function installDemo(snapshot?: Snapshot) {
           const n = a.session as unknown as Session;
           const s: Session = {
             ...n,
-            id: `demo-${sessions.length + 1}`,
+            id: newSessionId(),
             status: "completed",
             error: null,
             createdAt: now(),
