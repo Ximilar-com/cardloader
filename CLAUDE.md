@@ -538,6 +538,14 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   the user's folders, `sessions.source_ref` and the settings' folders (they name the old computer's and are left).
   There is no MCP tool: replacing everything isn't an agent's to do (the user wasn't asked; add one only if they
   want it). `real_data_round_trip` is the opt-in check on a copy of a real data folder.
+- **Light and dark** (`settings.theme`: "" = as the computer is, "light", "dark"; a plain string so a newer
+  version's value parses; Settings › Appearance, applied on Save like the language). Tailwind's `dark:` variants
+  follow the `dark` class on the root element (`@custom-variant dark` in `index.css`, never in print, so the pick
+  list prints dark on white), which `src/lib/theme.ts` sets from the choice or, without one, from
+  `prefers-color-scheme` (followed live). The last look is kept in `localStorage` so the window doesn't open light
+  and turn dark when the settings arrive. The windows' own parts (title bar, native dialogs) are set from Rust:
+  `commands::show_theme` → `WebviewWindow::set_theme` at start and in `save_settings`. Write dark styles only as
+  `dark:` classes, never as a `prefers-color-scheme` media query, which the choice wouldn't reach.
 - Settings left unsaved survive leaving the page (`useUnsavedSettings`, a dot on the sidebar). `save_settings`
   replaces everything, so the draft is rebased onto what is stored when the page opens and again before saving
   (`lib/settings.ts`): only what the user changed is sent, and settings saved meanwhile by the New session dialog,
@@ -681,7 +689,8 @@ conditions and item specifics (`real_ebay_comics_category` prints what it says),
 restoring a backup in the real app (`restart_app` and `backup::finish` at the real start, Windows' file locks
 while the closing app still holds the database; the tests call `finish` on folders, and the UI was looked at in
 the browser demo), a backup from a real Windows or Linux install (the Windows paths in the tests are made up),
-printing the pick list from the real window (`print_page`; only the print layout was looked at in a browser),
+the title bar following Settings › Appearance in the real window (`set_theme`; the pages were looked at in the
+browser demo with the computer set light and dark), printing the pick list from the real window (`print_page`; only the print layout was looked at in a browser),
 ending a real eBay listing when a card is marked sold (the job is `Job::Remove`, as for "Remove listing"),
 the real local model (CI uses a fake `VisionModel`; see the opt-in tests above), how well a local model or an
 agent finds a card's corners (nothing measures the crops they give; the fake never runs the corners grammar), the

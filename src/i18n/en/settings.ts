@@ -184,6 +184,13 @@ export default {
   language: {
     text: "The language of Cardloader's screens. Exports, card names and messages from Ximilar stay as they are.",
   },
+  appearance: {
+    title: "Appearance",
+    text: "Light or dark, or the way your computer is set.",
+    system: "Same as the computer",
+    light: "Light",
+    dark: "Dark",
+  },
   backup: {
     title: "Back up everything",
     text: "One file with everything Cardloader keeps: sessions, cards, collections, boxes, sales, settings, and the pictures it made of your cards. Keep it somewhere safe, or restore it on another computer.",

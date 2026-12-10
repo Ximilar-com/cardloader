@@ -61,6 +61,8 @@ pub fn run() {
             let settings = Arc::new(settings::SettingsStore::load(
                 config_dir.join("settings.json"),
             ));
+            // The title bar opens in the look the user chose, not in the computer's first.
+            commands::show_theme(app.handle(), &settings.get().theme);
             let handle = app.handle().clone();
             let runner = runner::Runner::new(
                 Some(handle.clone()),

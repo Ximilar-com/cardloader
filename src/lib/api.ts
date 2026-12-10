@@ -477,6 +477,8 @@ export interface Settings {
   setupDone: boolean;
   /** The app's language (i18n/languages.ts); anything unknown reads as English. */
   language: string;
+  /** Light or dark (lib/theme.ts): "" = as the computer is, "light", "dark". */
+  theme: string;
   priceStats: boolean;
   concurrency: number;
   syncByDefault: boolean;

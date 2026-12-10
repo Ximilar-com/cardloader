@@ -186,6 +186,13 @@ const messages: Messages<typeof en> = {
   language: {
     text: "Cardloaderの画面の言語です。エクスポート、カード名、Ximilarからのメッセージはそのままです。",
   },
+  appearance: {
+    title: "外観",
+    text: "ライト、ダーク、またはコンピューターの設定に合わせます。",
+    system: "コンピューターに合わせる",
+    light: "ライト",
+    dark: "ダーク",
+  },
   backup: {
     title: "すべてをバックアップ",
     text: "Cardloaderが保存しているすべてを1つのファイルにまとめます：セッション、カード、コレクション、箱、販売記録、設定、カードから作成した画像。安全な場所に保管するか、別のコンピューターで復元できます。",

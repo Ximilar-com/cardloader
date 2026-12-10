@@ -185,6 +185,13 @@ const messages: Messages<typeof en> = {
   language: {
     text: "La lingua delle schermate di Cardloader. Esportazioni, nomi delle carte e messaggi di Ximilar restano come sono.",
   },
+  appearance: {
+    title: "Aspetto",
+    text: "Chiaro o scuro, oppure com’è impostato il tuo computer.",
+    system: "Come il computer",
+    light: "Chiaro",
+    dark: "Scuro",
+  },
   backup: {
     title: "Backup di tutto",
     text: "Un solo file con tutto ciò che Cardloader conserva: sessioni, carte, collezioni, scatole, vendite, impostazioni e le immagini che ha creato delle tue carte. Conservalo in un posto sicuro o ripristinalo su un altro computer.",

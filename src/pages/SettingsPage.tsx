@@ -13,6 +13,8 @@ import {
   Info,
   KeyRound,
   Keyboard,
+  Monitor,
+  Moon,
   Languages,
   LogIn,
   LogOut,
@@ -22,6 +24,8 @@ import {
   ScanLine,
   SlidersHorizontal,
   Store,
+  Sun,
+  SunMoon,
   Wand2,
   XCircle,
   type LucideIcon,
@@ -70,6 +74,7 @@ import {
 } from "../lib/api";
 import { bytes, dateTime, gradingLabels, idModeLabels, sourceLabels } from "../lib/format";
 import { rebaseSettings } from "../lib/settings";
+import { applyTheme, themeOf, type Theme } from "../lib/theme";
 import { useUpdate } from "../lib/update";
 
 const DEFAULT_API = "https://api.ximilar.com";
@@ -205,6 +210,7 @@ export default function SettingsPage() {
       setView(v);
       setDraft(strip(v));
       setSaved(true);
+      applyTheme(v.theme);
       // Saving starts or stops the agents' server.
       api.mcpStatus().then(setMcp);
       if (languageOf(v.language) !== useI18n.getState().language) {
@@ -737,6 +743,20 @@ export default function SettingsPage() {
                 />
               </Section>
             )}
+            {tab === "appearance" && (
+              <Section title={t("settings.appearance.title")} text={t("settings.appearance.text")}>
+                <Select<Theme>
+                  value={themeOf(draft.theme)}
+                  onChange={(v) => set("theme", v)}
+                  aria-label={t("settings.appearance.title")}
+                  options={[
+                    { value: "", label: t("settings.appearance.system"), icon: Monitor },
+                    { value: "light", label: t("settings.appearance.light"), icon: Sun },
+                    { value: "dark", label: t("settings.appearance.dark"), icon: Moon },
+                  ]}
+                />
+              </Section>
+            )}
             {tab === "shortcuts" && (
               <Section title={t("settings.tabs.shortcuts")} text={t("settings.shortcuts.text")}>
                 <ShortcutsList />
@@ -1211,7 +1231,17 @@ const CLAUDE_DESKTOP_CONFIG = IS_MAC
     : "~/.config/Claude/claude_desktop_config.json";
 
 type Tab =
-  "ximilar" | "models" | "sessions" | "ebay" | "scanner" | "agents" | "language" | "shortcuts" | "backup" | "about";
+  | "ximilar"
+  | "models"
+  | "sessions"
+  | "ebay"
+  | "scanner"
+  | "agents"
+  | "language"
+  | "appearance"
+  | "shortcuts"
+  | "backup"
+  | "about";
 
 function tabs(): { key: Tab; label: string; icon: LucideIcon }[] {
   return [
@@ -1222,6 +1252,7 @@ function tabs(): { key: Tab; label: string; icon: LucideIcon }[] {
     { key: "scanner", label: t("settings.tabs.scanner"), icon: ScanLine },
     { key: "agents", label: t("settings.tabs.agents"), icon: Bot },
     { key: "language", label: t("common.language"), icon: Languages },
+    { key: "appearance", label: t("settings.appearance.title"), icon: SunMoon },
     { key: "shortcuts", label: t("settings.tabs.shortcuts"), icon: Keyboard },
     { key: "backup", label: t("settings.tabs.backup"), icon: DatabaseBackup },
     { key: "about", label: t("settings.tabs.about"), icon: Info },

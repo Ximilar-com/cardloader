@@ -80,6 +80,9 @@ pub struct Settings {
     pub setup_done: bool,
     /// The app's language ("en", "ja", …); anything unknown reads as English.
     pub language: String,
+    /// Light or dark: "" = as the computer is, "light", "dark" (`window_theme`; `src/lib/theme.ts`). A plain
+    /// string, so that a value of a newer version parses.
+    pub theme: String,
     pub price_stats: bool,
     pub concurrency: u32,
     pub sync_by_default: bool,
@@ -210,6 +213,16 @@ impl EbaySettings {
     }
 }
 
+/// The look of the windows' own parts (title bar, menus, dialogs) for `settings.theme`: `None` follows the
+/// computer's. The pages are styled by the UI (`src/lib/theme.ts`).
+pub fn window_theme(theme: &str) -> Option<tauri::Theme> {
+    match theme {
+        "light" => Some(tauri::Theme::Light),
+        "dark" => Some(tauri::Theme::Dark),
+        _ => None,
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
@@ -230,6 +243,7 @@ impl Default for Settings {
             default_sources: vec![SourceKind::Folder],
             setup_done: false,
             language: "en".into(),
+            theme: String::new(),
             price_stats: true,
             concurrency: MAX_CONCURRENCY,
             sync_by_default: false,
@@ -507,6 +521,19 @@ fn save(path: &Path, settings: &Settings) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_theme_is_the_computers_unless_chosen() {
+        // Settings from before there was a choice, and a value a newer version might write.
+        let old: Settings = serde_json::from_str(r#"{"language": "de"}"#).unwrap();
+        assert_eq!(old.theme, "");
+        let newer: Settings = serde_json::from_str(r#"{"theme": "sepia"}"#).unwrap();
+        assert_eq!(newer.theme, "sepia");
+        assert_eq!(window_theme(&old.theme), None);
+        assert_eq!(window_theme(&newer.theme), None);
+        assert_eq!(window_theme("light"), Some(tauri::Theme::Light));
+        assert_eq!(window_theme("dark"), Some(tauri::Theme::Dark));
+    }
 
     #[test]
     fn missing_fields_take_defaults() {

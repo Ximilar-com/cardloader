@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+/* Dark styles follow the `dark` class (lib/theme.ts: the computer's look, or the user's choice in Settings), not
+   the media query alone. Never on paper: the pick list prints dark on white. */
+@custom-variant dark {
+  @media not print {
+    &:where(.dark, .dark *) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --color-rail: #0b2a5b;
   --color-rail-hover: #163a75;
@@ -10,8 +20,15 @@
 }
 
 @layer base {
+  /* Scrollbars and native controls follow the same choice. */
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
+  }
+
+  @media not print {
+    :root.dark {
+      color-scheme: dark;
+    }
   }
 
   html,

@@ -115,6 +115,7 @@ const settings: SettingsView = {
   // The demo starts with the setup, as a first launch does.
   setupDone: false,
   language: "en",
+  theme: "",
   priceStats: true,
   concurrency: 3,
   syncByDefault: true,

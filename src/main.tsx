@@ -5,12 +5,16 @@ import App from "./App";
 import { useI18n } from "./i18n";
 import "./index.css";
 import { api } from "./lib/api";
+import { applyTheme } from "./lib/theme";
 
 /** Renders once the language is known, so the app doesn't open in English first. */
 function render() {
   api
     .getSettings()
-    .then((s) => useI18n.getState().setLanguage(s.language))
+    .then((s) => {
+      applyTheme(s.theme);
+      useI18n.getState().setLanguage(s.language);
+    })
     .catch(() => {})
     .finally(mount);
 }

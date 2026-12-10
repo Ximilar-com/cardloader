@@ -49,14 +49,25 @@ pub fn get_settings(state: S) -> SettingsView {
     state.settings.view()
 }
 
+/// Gives every window the look the settings ask for (light, dark, or the computer's).
+pub fn show_theme(app: &AppHandle, theme: &str) {
+    use tauri::Manager;
+    let theme = crate::settings::window_theme(theme);
+    for window in app.webview_windows().values() {
+        let _ = window.set_theme(theme);
+    }
+}
+
 /// Saves the settings; the MCP server starts, stops or moves as they say.
 #[tauri::command]
 pub async fn save_settings(
+    app: AppHandle,
     state: S<'_>,
     mcp: State<'_, Arc<McpServer>>,
     settings: Settings,
 ) -> Result<SettingsView> {
     let device = local::Device::from_setting(&settings.local_device);
+    show_theme(&app, &settings.theme);
     state.settings.update(settings)?;
     state.runner.local.set_device(device);
     mcp.apply().await;

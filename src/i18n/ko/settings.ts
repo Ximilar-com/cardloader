@@ -185,6 +185,13 @@ const messages: Messages<typeof en> = {
   language: {
     text: "Cardloader 화면의 언어입니다. 내보내기, 카드 이름, Ximilar의 메시지는 그대로 유지됩니다.",
   },
+  appearance: {
+    title: "모양",
+    text: "라이트, 다크 또는 컴퓨터 설정에 맞춥니다.",
+    system: "컴퓨터 설정과 같게",
+    light: "라이트",
+    dark: "다크",
+  },
   backup: {
     title: "모두 백업",
     text: "Cardloader가 보관하는 모든 것을 파일 하나에 담습니다: 세션, 카드, 컬렉션, 상자, 판매 기록, 설정, 카드로 만든 이미지. 안전한 곳에 보관하거나 다른 컴퓨터에서 복원하세요.",
