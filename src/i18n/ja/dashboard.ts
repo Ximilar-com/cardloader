@@ -7,7 +7,7 @@ const messages: Messages<typeof en> = {
   lastWeek: "過去7日間",
   defaultsTitle: "新しいセッションの既定値",
   runSetupAgain: "セットアップをやり直す",
-  activity: "アクティビティ",
+  activity: "週ごとの解析枚数",
   lastSessions: "最近のセッション",
   allSessions: "すべてのセッション",
   week: {
@@ -15,15 +15,13 @@ const messages: Messages<typeof en> = {
     dayCards: { other: "{date}：{count}枚" },
     today: "今日",
   },
-  heatmap: {
-    activeDays: {
-      other: "過去1年間で{count}日、カードを解析しました。",
-    },
-    dayCards: { other: "{date}：{count}枚" },
-    dayNone: "{date}：スキャンなし",
-    noScanning: "スキャンなし",
-    fewer: "少ない",
-    moreCards: "多い",
+  weekly: {
+    total: { other: "過去12か月の解析枚数" },
+    activeDays: { other: "カードを解析した日数" },
+    busiest: { other: "最も多かった週の枚数（{range}）" },
+    weekCards: { other: "{range}：{count}枚" },
+    thisWeekCards: { other: "{range}（今週、今日まで）：{count}枚" },
+    none: "過去12か月に解析したカードはありません。",
   },
   totals: {
     cards: "カード",
