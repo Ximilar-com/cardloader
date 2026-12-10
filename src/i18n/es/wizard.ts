@@ -59,7 +59,8 @@ const messages: Messages<typeof en> = {
     token: "Token de API",
     tokenSaved: "Ya está guardado; déjalo vacío para conservarlo",
     tokenPaste: "Pega tu token",
-    tokenHelp: "Lo encontrarás en la <link>Ximilar App</link>, en tu perfil. Puedes añadirlo después en Ajustes.",
+    tokenHelp:
+      "Lo encontrarás en la <link>Ximilar App</link>, en tu perfil. Puedes añadirlo después en Ajustes. ¿Aún no tienes cuenta? <signup>Regístrate</signup>: Collectibles Recognition requiere el plan Business o una prueba.",
     pricesNeedApi:
       "Los precios de Ximilar solo llegan con su identificación: con el modelo local, toma los precios de los anuncios de eBay (tus claves de eBay en Ajustes).",
     roughGrades:

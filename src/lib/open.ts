@@ -6,6 +6,17 @@ import { toastError } from "../components/Toast";
 
 /** A web page in the default browser. */
 export const openLink = (url: string) => openUrl(url).catch(toastError);
+
+// A browser opened from the app sends no referrer, so without UTMs a visit to Ximilar counts as Direct in Google
+// Analytics. `placement` says where in the app the link sits.
+const utm = (placement: string) =>
+  `utm_source=cardloader-app&utm_medium=app&utm_campaign=cross-site&utm_content=${placement}`;
+/** Ximilar's website. */
+export const ximilarWebsite = (placement: string) => `https://www.ximilar.com/?${utm(placement)}`;
+/** The Ximilar App's sign-in page: the bare app URL redirects to it and drops the UTMs on the way. */
+export const ximilarApp = (placement: string) => `https://app.ximilar.com/login?${utm(placement)}`;
+/** The Ximilar App's sign-up form. */
+export const ximilarSignUp = (placement: string) => `https://app.ximilar.com/login?tab=newuser&${utm(placement)}`;
 /** A file or folder in its default app. */
 export const openFile = (path: string) => openPath(path).catch(toastError);
 /** A file shown in its folder. */

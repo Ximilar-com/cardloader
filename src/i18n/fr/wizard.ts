@@ -60,7 +60,7 @@ const messages: Messages<typeof en> = {
     tokenSaved: "Déjà enregistré, laissez vide pour le conserver",
     tokenPaste: "Collez votre jeton",
     tokenHelp:
-      "Vous le trouverez dans l’<link>Ximilar App</link>, sous votre profil. Vous pourrez l’ajouter plus tard dans Réglages.",
+      "Vous le trouverez dans l’<link>Ximilar App</link>, sous votre profil. Vous pourrez l’ajouter plus tard dans Réglages. Pas encore de compte ? <signup>Inscrivez-vous</signup> – Collectibles Recognition nécessite le plan Business ou un essai.",
     pricesNeedApi:
       "Les prix de Ximilar ne viennent qu’avec son identification : avec le modèle local, prenez les prix des annonces eBay (vos clés eBay dans les Réglages).",
     roughGrades:

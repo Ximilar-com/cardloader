@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { openFile, openLink } from "../lib/open";
+import { openFile, openLink, ximilarApp, ximilarSignUp } from "../lib/open";
 import clsx from "clsx";
 import {
   Bot,
@@ -320,7 +320,15 @@ export default function SettingsPage() {
                   done={view.tokenSet}
                   text={rich(t("settings.ximilar.text"), {
                     link: (s) => (
-                      <button className="text-accent underline" onClick={() => openLink("https://app.ximilar.com")}>
+                      <button className="text-accent underline" onClick={() => openLink(ximilarApp("settings"))}>
+                        {s}
+                      </button>
+                    ),
+                    signup: (s) => (
+                      <button
+                        className="text-accent underline"
+                        onClick={() => openLink(ximilarSignUp("settings-trial"))}
+                      >
                         {s}
                       </button>
                     ),

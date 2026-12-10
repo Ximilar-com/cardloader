@@ -28,7 +28,7 @@ export default {
   },
   ximilar: {
     title: "Ximilar API",
-    text: "Cardloader calls the Ximilar Collectibles Recognition and Card Grading APIs with your token. Find it in the <link>Ximilar App</link> under your profile.",
+    text: "Cardloader calls the Ximilar Collectibles Recognition and Card Grading APIs with your token. Find it in the <link>Ximilar App</link> under your profile. No account yet? <signup>Sign up</signup> – collectibles recognition needs the Business plan or a trial.",
     token: "API token",
     tokenPlaceholder: "Paste your API token",
     saveToken: "Save token",
