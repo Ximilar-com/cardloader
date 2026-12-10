@@ -128,12 +128,12 @@ Download the installer for your platform:
 | Windows 10/11 | [Installer (.exe)][dl-exe] or [.msi][dl-msi] |
 | Linux | [.AppImage][dl-appimage], [.deb][dl-deb] or [.rpm][dl-rpm] |
 
-[dl-dmg]: https://github.com/Ximilar-com/cardloader/releases/download/v0.8.11/Cardloader_0.8.11_universal.dmg
-[dl-exe]: https://github.com/Ximilar-com/cardloader/releases/download/v0.8.11/Cardloader_0.8.11_x64-setup.exe
-[dl-msi]: https://github.com/Ximilar-com/cardloader/releases/download/v0.8.11/Cardloader_0.8.11_x64_en-US.msi
-[dl-appimage]: https://github.com/Ximilar-com/cardloader/releases/download/v0.8.11/Cardloader_0.8.11_amd64.AppImage
-[dl-deb]: https://github.com/Ximilar-com/cardloader/releases/download/v0.8.11/Cardloader_0.8.11_amd64.deb
-[dl-rpm]: https://github.com/Ximilar-com/cardloader/releases/download/v0.8.11/Cardloader-0.8.11-1.x86_64.rpm
+[dl-dmg]: https://github.com/Ximilar-com/cardloader/releases/download/v0.8.12/Cardloader_0.8.12_universal.dmg
+[dl-exe]: https://github.com/Ximilar-com/cardloader/releases/download/v0.8.12/Cardloader_0.8.12_x64-setup.exe
+[dl-msi]: https://github.com/Ximilar-com/cardloader/releases/download/v0.8.12/Cardloader_0.8.12_x64_en-US.msi
+[dl-appimage]: https://github.com/Ximilar-com/cardloader/releases/download/v0.8.12/Cardloader_0.8.12_amd64.AppImage
+[dl-deb]: https://github.com/Ximilar-com/cardloader/releases/download/v0.8.12/Cardloader_0.8.12_amd64.deb
+[dl-rpm]: https://github.com/Ximilar-com/cardloader/releases/download/v0.8.12/Cardloader-0.8.12-1.x86_64.rpm
 
 Release notes and earlier versions are on the [Releases](https://github.com/Ximilar-com/cardloader/releases) page.
 
