@@ -1066,8 +1066,17 @@ function Snippet({ label, hint, text }: { label: string; hint?: string; text: st
       <div className="label">{label}</div>
       {hint && <p className="mb-1 text-xs break-words text-faint">{hint}</p>}
       <div className="flex items-start gap-2">
-        <pre className="selectable min-w-0 flex-1 overflow-x-auto rounded-md bg-slate-100 px-3 py-2 font-mono text-xs dark:bg-slate-900">
-          {text}
+        {/* Dark, to stand apart from the window in both looks. Long lines wrap on screen only, the rest of a line two
+            characters further in than its start; what is copied (button or selection) stays as written. */}
+        <pre className="selectable min-w-0 flex-1 rounded-md bg-slate-950 px-3 py-2 font-mono text-xs whitespace-pre-wrap text-slate-100 wrap-anywhere dark:bg-black dark:ring-1 dark:ring-slate-800">
+          {text.split("\n").map((line, i) => {
+            const hang = line.length - line.trimStart().length + 2;
+            return (
+              <span key={i} className="block" style={{ paddingLeft: `${hang}ch`, textIndent: `-${hang}ch` }}>
+                {line || <br />}
+              </span>
+            );
+          })}
         </pre>
         <button
           className="btn px-2 py-1 text-xs"
