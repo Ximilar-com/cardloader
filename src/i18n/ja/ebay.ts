@@ -31,9 +31,9 @@ const messages: Messages<typeof en> = {
     starting: "開始中…",
     createDrafts: { other: "{count}件の下書きを作成" },
     intro:
-      "各カードは画像付き・固定価格の未公開の出品（下書き）としてeBayに作成されます。下書きを確認してから、セッションまたはeBayで公開してください。価格はXimilarに価格がある場合はそれを使います。",
+      "各カードは画像付き・{currency}の固定価格の未公開の出品（下書き）として{site}に作成されます。下書きを確認してから、セッションまたはeBayで公開してください。カードの価格が{currency}の場合はその価格を使います。",
     introSandbox:
-      "各カードは画像付き・固定価格の未公開の出品（下書き）としてeBayのサンドボックスに作成されます。下書きを確認してから、セッションまたはeBayで公開してください。価格はXimilarに価格がある場合はそれを使います。",
+      "各カードは画像付き・{currency}の固定価格の未公開の出品（下書き）としてeBayのサンドボックス（{site}）に作成されます。下書きを確認してから、セッションまたはeBayで公開してください。カードの価格が{currency}の場合はその価格を使います。",
     condition: "グレードなしカードのコンディション",
     gradedNote: "鑑定済みスラブのカードは、鑑定会社とグレード付きで出品されます。",
     loadingCards: "カードを読み込み中…",
@@ -43,6 +43,7 @@ const messages: Messages<typeof en> = {
     sold: "eBayで販売済み",
     live: "eBayで出品中 — 新しい価格が出品に反映されます · {note}",
     draft: "eBayに下書きがあります — もう一度出品すると更新されます · {note}",
+    elsewhere: "{site}に出品中です。ここで出品するには、先にそちらから削除してください",
   },
 };
 export default messages;

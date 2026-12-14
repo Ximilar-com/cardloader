@@ -12,6 +12,7 @@ use tauri::{AppHandle, State};
 use crate::backup;
 use crate::db::Db;
 use crate::ebay::listing::{self as ebay_listing, CardCondition};
+use crate::ebay::sites::site_of;
 use crate::ebay::sync::{DraftItem, EbayProgress, Job};
 use crate::ebay::title;
 use crate::ebay::{self, EbaySetup};
@@ -1598,18 +1599,19 @@ pub async fn ebay_disconnect(state: S<'_>) -> Result<SettingsView> {
     Ok(state.settings.view())
 }
 
-/// The connected seller's business policies and locations, to choose from.
+/// The connected seller's business policies on a site (`marketplace`, else the saved one) and locations, to choose
+/// from: the Settings page asks for the site chosen there before it is saved.
 #[tauri::command]
-pub async fn ebay_setup(state: S<'_>) -> Result<EbaySetup> {
-    let client = state.runner.ebay.client(&state.settings).await?;
+pub async fn ebay_setup(state: S<'_>, marketplace: Option<String>) -> Result<EbaySetup> {
+    let client = state.ebay_selling(marketplace.as_deref()).await?;
     let username = state.settings.get().ebay.username;
     Ok(ebay::setup(&client, username).await?)
 }
 
 /// Turns on business policies for the seller (listings need them).
 #[tauri::command]
-pub async fn ebay_opt_in(state: S<'_>) -> Result<EbaySetup> {
-    let client = state.runner.ebay.client(&state.settings).await?;
+pub async fn ebay_opt_in(state: S<'_>, marketplace: Option<String>) -> Result<EbaySetup> {
+    let client = state.ebay_selling(marketplace.as_deref()).await?;
     ebay::opt_in(&client).await?;
     let username = state.settings.get().ebay.username;
     Ok(ebay::setup(&client, username).await?)
@@ -1621,6 +1623,7 @@ pub async fn ebay_create_location(
     state: S<'_>,
     postal_code: String,
     country: String,
+    marketplace: Option<String>,
 ) -> Result<EbaySetup> {
     let postal_code = postal_code.trim();
     let country = country.trim().to_ascii_uppercase();
@@ -1632,7 +1635,7 @@ pub async fn ebay_create_location(
             "enter a postal code and a two-letter country code such as US",
         ));
     }
-    let client = state.runner.ebay.client(&state.settings).await?;
+    let client = state.ebay_selling(marketplace.as_deref()).await?;
     let key = ebay::create_location(&client, postal_code, &country).await?;
     state.settings.update_ebay(|e| e.location_key = key)?;
     let username = state.settings.get().ebay.username;
@@ -1673,14 +1676,25 @@ pub fn ebay_refresh(state: S, session_id: String, force: bool) -> Result<()> {
 }
 
 impl AppState {
+    /// The eBay client, selling on `marketplace` when one is given.
+    async fn ebay_selling(&self, marketplace: Option<&str>) -> Result<ebay::client::EbayClient> {
+        let client = self.runner.ebay.client(&self.settings).await?;
+        Ok(match marketplace.filter(|m| !m.trim().is_empty()) {
+            Some(m) => client.selling_on(site_of(m)),
+            None => client,
+        })
+    }
+
+    /// How each card would be listed on the selling site, priced in its currency.
     pub fn ebay_preview(&self, session_id: &str) -> Result<Vec<ebay_listing::Preview>> {
         let titles = self.runner.titles(session_id);
+        let site = site_of(&self.settings.get().ebay.marketplace);
         Ok(self
             .db
             .items(session_id)?
             .iter()
             .filter(|i| i.status == ItemStatus::Done && i.sold.is_none())
-            .map(|i| ebay_listing::preview(i, &titles))
+            .map(|i| ebay_listing::preview(i, &titles, site))
             .collect())
     }
 

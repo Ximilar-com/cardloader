@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde_json::Value;
 
+use crate::ebay::sites::Site;
 use crate::error::{Error, Result};
 use crate::model::*;
 use crate::ximilar::recognition::{self, Endpoint};
@@ -33,6 +34,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/018_locations.sql"),
     include_str!("../migrations/019_location_color.sql"),
     include_str!("../migrations/020_groups_by_id.sql"),
+    include_str!("../migrations/021_ebay_marketplace.sql"),
 ];
 
 #[derive(Clone)]
@@ -74,6 +76,8 @@ const ITEM_SUMMARY: &[&str] = &[
     "slab_certificate",
     "ebay_status",
     "ebay_price",
+    "ebay_marketplace",
+    "ebay_currency",
     "ebay_listing_id",
     "ebay_error",
     "reviewed",
@@ -1936,13 +1940,15 @@ impl Db {
     }
 
     /// The card's offer exists at `price`: a draft, unless it is already live.
-    pub fn set_ebay_offer(&self, id: i64, offer_id: &str, price: f64) -> Result<()> {
+    /// The card's offer on `site`, at `price` in that site's currency.
+    pub fn set_ebay_offer(&self, id: i64, offer_id: &str, price: f64, site: &Site) -> Result<()> {
         self.with(|c| {
             c.execute(
                 "UPDATE items SET ebay_offer_id = ?2, ebay_price = ?3, ebay_error = NULL,
+                    ebay_marketplace = ?4, ebay_currency = ?5,
                     ebay_status = CASE WHEN ebay_status = 'listed' THEN 'listed' ELSE 'draft' END
                  WHERE id = ?1",
-                params![id, offer_id, price],
+                params![id, offer_id, price, site.id, site.currency],
             )
         })?;
         Ok(())
@@ -1962,7 +1968,8 @@ impl Db {
                     ebay_error = NULL,
                     sold_at = CASE WHEN ?2 = 'sold' THEN COALESCE(sold_at, ?4) ELSE sold_at END,
                     sold_via = CASE WHEN ?2 = 'sold' AND sold_at IS NULL THEN 'eBay' ELSE sold_via END,
-                    sold_price = CASE WHEN ?2 = 'sold' AND sold_at IS NULL THEN ebay_price ELSE sold_price END
+                    sold_price = CASE WHEN ?2 = 'sold' AND sold_at IS NULL THEN ebay_price ELSE sold_price END,
+                    sold_currency = CASE WHEN ?2 = 'sold' AND sold_at IS NULL THEN ebay_currency ELSE sold_currency END
                  WHERE id = ?1",
                 params![id, status.as_str(), listing_id, now()],
             )
@@ -1985,7 +1992,8 @@ impl Db {
         self.with(|c| {
             c.execute(
                 "UPDATE items SET ebay_offer_id = NULL, ebay_listing_id = NULL, ebay_status = NULL,
-                    ebay_price = NULL, ebay_images = NULL, ebay_error = NULL
+                    ebay_price = NULL, ebay_images = NULL, ebay_error = NULL, ebay_marketplace = NULL,
+                    ebay_currency = NULL
                  WHERE id = ?1",
                 params![id],
             )
@@ -2111,8 +2119,20 @@ fn ebay_listing(r: &Row) -> rusqlite::Result<Option<EbayListing>> {
         price: r.get(col!("ebay_price"))?,
         listing_id: r.get(col!("ebay_listing_id"))?,
         error: r.get(col!("ebay_error"))?,
+        ..EbayListing::default()
     };
-    Ok((listing != EbayListing::default()).then_some(listing))
+    if listing == EbayListing::default() {
+        return Ok(None);
+    }
+    Ok(Some(EbayListing {
+        marketplace: r
+            .get::<_, Option<String>>(col!("ebay_marketplace"))?
+            .unwrap_or_else(|| "EBAY_US".into()),
+        currency: r
+            .get::<_, Option<String>>(col!("ebay_currency"))?
+            .unwrap_or_else(|| USD.into()),
+        ..listing
+    }))
 }
 
 /// The slab columns: a label when any of them is set.
@@ -2137,6 +2157,7 @@ fn slab_label(r: &Row) -> rusqlite::Result<Option<SlabLabel>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ebay::sites::site_of;
     use serde_json::json;
 
     fn session(db: &Db) -> Session {
@@ -2893,16 +2914,17 @@ mod tests {
         assert_eq!(db.restock(&[a, b, c]).unwrap(), 2);
         assert_eq!((stock("in_stock"), stock("sold")), (3, 0));
 
-        // eBay says a listing sold: at its price, and the card is still in its box.
-        db.set_ebay_offer(c, "offer-1", 18.0).unwrap();
+        // eBay says a listing sold: at its price, in its site's currency, and the card is still in its box.
+        db.set_ebay_offer(c, "offer-1", 18.0, site_of("EBAY_DE"))
+            .unwrap();
         db.set_ebay_status(c, EbayStatus::Listed, Some("110"))
             .unwrap();
         assert_eq!((stock("listed"), stock("unlisted")), (1, 2));
         db.set_ebay_status(c, EbayStatus::Sold, None).unwrap();
         let sale = db.item_summary(c).unwrap().sold.unwrap();
         assert_eq!(
-            (sale.price, &*sale.via, sale.picked),
-            (Some(18.0), "eBay", false)
+            (sale.price, &*sale.currency, &*sale.via, sale.picked),
+            (Some(18.0), "EUR", "eBay", false)
         );
         assert_eq!((stock("listed"), stock("to_pick")), (0, 1));
     }
@@ -2921,13 +2943,16 @@ mod tests {
         db.set_ebay_sku(id, "cl-1").unwrap();
         db.set_ebay_images(id, &["https://i.example.com/1.jpg".into()])
             .unwrap();
-        db.set_ebay_offer(id, "offer-1", 9.5).unwrap();
+        db.set_ebay_offer(id, "offer-1", 9.5, site_of("EBAY_US"))
+            .unwrap();
         let item = db.item(id).unwrap();
         assert_eq!(
             item.summary.ebay,
             Some(EbayListing {
                 status: Some(EbayStatus::Draft),
                 price: Some(9.5),
+                marketplace: "EBAY_US".into(),
+                currency: "USD".into(),
                 listing_id: None,
                 error: None,
             })
@@ -2937,7 +2962,8 @@ mod tests {
 
         db.set_ebay_status(id, EbayStatus::Listed, Some("1100"))
             .unwrap();
-        db.set_ebay_offer(id, "offer-1", 11.0).unwrap();
+        db.set_ebay_offer(id, "offer-1", 11.0, site_of("EBAY_US"))
+            .unwrap();
         let listing = db.item_summary(id).unwrap().ebay.unwrap();
         assert_eq!(
             listing.status,

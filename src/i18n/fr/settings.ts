@@ -297,7 +297,10 @@ const messages: Messages<typeof en> = {
     },
     listings: {
       title: "Annonces",
-      text: "Ce qu’utilisent les nouvelles annonces. Les cartes sont mises en vente sur eBay US (EBAY_US), en dollars US, un exemplaire chacune, à prix fixe jusqu’à la vente.",
+      text: "Ce qu’utilisent les nouvelles annonces. Les cartes sont mises en vente sur le site choisi ici, dans sa devise, un exemplaire chacune, à prix fixe jusqu’à la vente.",
+      site: "Vendre sur",
+      siteHint:
+        "Les annonces y sont rédigées dans sa langue, avec un prix dans sa devise. Les politiques d’expédition, de paiement et de retour appartiennent à un site : choisissez-les à nouveau pour un autre.",
       loading: "Chargement de votre compte eBay…",
       policiesOff:
         "Les business policies sont désactivées pour ce compte ; les annonces en ont besoin. Activez-les, puis créez des politiques d’expédition, de paiement et de retour dans Seller Hub.",

@@ -32,9 +32,9 @@ const messages: Messages<typeof en> = {
     starting: "Démarrage…",
     createDrafts: { one: "Créer {count} brouillon", other: "Créer {count} brouillons" },
     intro:
-      "Chaque carte devient une annonce non publiée (un brouillon) sur eBay, avec ses images, à prix fixe. Vérifiez les brouillons, puis publiez-les depuis la session — ou sur eBay. Les prix viennent de Ximilar quand il en a un.",
+      "Chaque carte devient une annonce non publiée (un brouillon) sur {site}, avec ses images, à prix fixe en {currency}. Vérifiez les brouillons, puis publiez-les depuis la session — ou sur eBay. Le prix de la carte est repris quand il est en {currency}.",
     introSandbox:
-      "Chaque carte devient une annonce non publiée (un brouillon) dans la sandbox d’eBay, avec ses images, à prix fixe. Vérifiez les brouillons, puis publiez-les depuis la session — ou sur eBay. Les prix viennent de Ximilar quand il en a un.",
+      "Chaque carte devient une annonce non publiée (un brouillon) dans la sandbox d’eBay ({site}), avec ses images, à prix fixe en {currency}. Vérifiez les brouillons, puis publiez-les depuis la session — ou sur eBay. Le prix de la carte est repris quand il est en {currency}.",
     condition: "État des cartes non gradées",
     gradedNote: "Les cartes dans un slab gradé sont mises en vente avec leur gradeur et leur note.",
     loadingCards: "Chargement des cartes…",
@@ -44,6 +44,7 @@ const messages: Messages<typeof en> = {
     sold: "Vendue sur eBay",
     live: "En ligne sur eBay — un nouveau prix s’applique à l’annonce · {note}",
     draft: "Déjà en brouillon sur eBay — la remettre en vente le met à jour · {note}",
+    elsewhere: "Sur {site} : retirez-la de là-bas pour la mettre en vente ici",
   },
 };
 export default messages;

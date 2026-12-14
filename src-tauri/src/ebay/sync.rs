@@ -18,7 +18,8 @@ use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
 use super::client::EbayClient;
-use super::listing::{self, CardCondition, Listing, Marketplace, MAX_BATCH};
+use super::listing::{self, CardCondition, Listing, MAX_BATCH};
+use super::sites::{site_of, Site};
 use crate::model::{EbayStatus, ItemDetail};
 use crate::runner::Runner;
 use crate::ximilar::http::{errors_text, ApiError, Failure};
@@ -203,7 +204,7 @@ impl Work {
         condition: CardCondition,
     ) -> Result<(), ApiError> {
         let cfg = self.runner.settings.get().ebay;
-        let market = Marketplace::of(&cfg.marketplace);
+        let site = site_of(&cfg.marketplace);
         let prices: HashMap<i64, f64> = items.iter().map(|d| (d.item_id, d.price)).collect();
         let ids: Vec<i64> = items.iter().map(|d| d.item_id).collect();
         let cards = self.items(Some(&ids));
@@ -214,7 +215,7 @@ impl Work {
                 if self.cancel.is_cancelled() {
                     return Err(ApiError::Cancelled);
                 }
-                if let Some(r) = self.prepare(item, prices[&item.summary.id]).await? {
+                if let Some(r) = self.prepare(item, prices[&item.summary.id], site).await? {
                     ready.push(r);
                 }
             }
@@ -225,7 +226,7 @@ impl Work {
                         &r.item.summary,
                         &r.listing,
                         &r.sku,
-                        market,
+                        site,
                         condition,
                         &r.images,
                     )
@@ -257,10 +258,32 @@ impl Work {
         Ok(())
     }
 
-    /// The card's SKU and pictures, or `None` when it can't be listed (the reason is kept on the card).
-    async fn prepare(&self, item: &ItemDetail, price: f64) -> Result<Option<Ready>, ApiError> {
+    /// The card's SKU and pictures, or `None` when it can't be listed on `site` (the reason is kept on the card).
+    async fn prepare(
+        &self,
+        item: &ItemDetail,
+        price: f64,
+        site: &'static Site,
+    ) -> Result<Option<Ready>, ApiError> {
         let id = item.summary.id;
         let status = item.summary.ebay.as_ref().and_then(|e| e.status);
+        // An offer belongs to its site: eBay neither moves one nor offers a SKU on two.
+        let elsewhere = item
+            .summary
+            .ebay
+            .as_ref()
+            .filter(|e| item.ebay_offer_id.is_some() && e.marketplace != site.id);
+        if let Some(e) = elsewhere {
+            let on = site_of(&e.marketplace).site;
+            self.item_error(
+                id,
+                &format!(
+                    "this card is on {on}: remove it there first to list it on {}",
+                    site.site
+                ),
+            );
+            return Ok(None);
+        }
         if status == Some(EbayStatus::Sold) {
             self.item_error(id, "this card was sold on eBay");
             return Ok(None);
@@ -281,14 +304,10 @@ impl Work {
                 return Ok(None);
             }
         };
-        let sku = match &item.ebay_sku {
-            Some(sku) => sku.clone(),
-            None => {
-                let sku = listing::sku(&self.session_id, &item.event_id);
-                let _ = self.runner.db.set_ebay_sku(id, &sku);
-                sku
-            }
-        };
+        let sku = listing::sku(&self.session_id, &item.event_id, site);
+        if item.ebay_sku.as_deref() != Some(sku.as_str()) {
+            let _ = self.runner.db.set_ebay_sku(id, &sku);
+        }
         let images = if item.ebay_images.is_empty() {
             match self.upload_images(item).await {
                 Ok(urls) => {
@@ -355,6 +374,7 @@ impl Work {
         ready: Vec<Ready>,
         cfg: &crate::settings::EbaySettings,
     ) -> Result<(), ApiError> {
+        let site = site_of(&cfg.marketplace);
         let mut new = Vec::new();
         for r in ready {
             match r.item.ebay_offer_id.clone() {
@@ -399,7 +419,7 @@ impl Work {
             };
             match (entry_error(entry), entry["offerId"].as_str()) {
                 (None, Some(offer_id)) => {
-                    let _ = self.runner.db.set_ebay_offer(id, offer_id, r.price);
+                    let _ = self.runner.db.set_ebay_offer(id, offer_id, r.price, site);
                     self.runner.emit_item(id);
                 }
                 (error, _) => match existing_offer(entry) {
@@ -433,7 +453,10 @@ impl Work {
             .await
         {
             Ok(_) => {
-                let _ = self.runner.db.set_ebay_offer(id, offer_id, r.price);
+                let _ =
+                    self.runner
+                        .db
+                        .set_ebay_offer(id, offer_id, r.price, site_of(&cfg.marketplace));
                 self.runner.emit_item(id);
                 Ok(true)
             }

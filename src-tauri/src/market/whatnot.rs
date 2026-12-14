@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 use super::imgbb::Hosting;
 use super::{csv_line, graded_condition, PricedItem, Skipped};
 use crate::ebay::listing::{self, Kind, Listing, Preview};
+use crate::ebay::sites::US;
 use crate::model::{CardCondition, ItemDetail, ItemSummary, TitleTemplate};
 use crate::runner::Runner;
 use crate::ximilar::http::ApiError;
@@ -206,6 +207,7 @@ pub fn preview(item: &ItemSummary, grading: Option<&Value>, titles: &[TitleTempl
             .usd_price()
             .filter(|p| p.is_finite() && *p > 0.0)
             .map(|p| whole_dollars(p) as f64),
+        currency: "USD".into(),
         ebay: None,
         problem: plan.err(),
     }
@@ -238,7 +240,7 @@ pub fn row(
             .unwrap_or_default()
             .into(),
         String::new(),
-        listing::sku(&s.session_id, &item.event_id),
+        listing::sku(&s.session_id, &item.event_id, US),
     ];
     row.extend((0..MAX_IMAGES).map(|i| images.get(i).cloned().unwrap_or_default()));
     row

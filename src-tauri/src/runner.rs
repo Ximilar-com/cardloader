@@ -1885,9 +1885,8 @@ impl Runner {
         let site = marketplace
             .filter(|m| !m.trim().is_empty())
             .unwrap_or_else(|| self.settings.get().ebay.search_marketplace);
-        let mut search =
-            crate::ebay::browse::search_for(&item, crate::ebay::browse::search_market(&site))
-                .ok_or_else(|| Error::msg("the card isn't identified yet: identify it first"))?;
+        let mut search = crate::ebay::browse::search_for(&item, crate::ebay::sites::site_of(&site))
+            .ok_or_else(|| Error::msg("the card isn't identified yet: identify it first"))?;
         if let Some(q) = query
             .map(|q| q.trim().to_string())
             .filter(|q| !q.is_empty())
@@ -4414,6 +4413,67 @@ pub(crate) mod tests {
         assert_eq!(session.counts.ebay_sold, 1);
         assert!(session.ebay_checked_at.is_some());
         assert_eq!(session.ebay_error, None);
+
+        // On ebay.de: German item specifics and header, euros, a SKU of its own, and the offer kept as the site's.
+        let mut on_de = runner.settings.get();
+        on_de.ebay.marketplace = "EBAY_DE".into();
+        on_de.ebay.fulfillment_policy_id = "de-ship".into();
+        on_de.ebay.payment_policy_id = "de-pay".into();
+        on_de.ebay.return_policy_id = "de-return".into();
+        runner.settings.update(on_de).unwrap();
+        runner
+            .ebay_start(&session.id, drafts(&[(second, 27.0)]))
+            .unwrap();
+        wait_ebay(&runner, &session.id).await;
+        let requests = ebay.received_requests().await.unwrap();
+        let german = requests
+            .iter()
+            .rfind(|r| r.url.path() == "/sell/inventory/v1/bulk_create_or_replace_inventory_item")
+            .unwrap();
+        assert_eq!(german.headers["content-language"], "de-DE");
+        assert_eq!(german.headers["x-ebay-c-marketplace-id"], "EBAY_DE");
+        let entry = &serde_json::from_slice::<Value>(&german.body).unwrap()["requests"][0];
+        assert_eq!(entry["locale"], "de_DE");
+        assert_eq!(entry["product"]["aspects"]["Spiel"], json!(["Pokémon TCG"]));
+        assert!(entry["sku"].as_str().unwrap().contains("-de-"));
+        let offers = bodies(&requests, "/sell/inventory/v1/bulk_create_offer");
+        let offer = &offers.last().unwrap()["requests"][0];
+        assert_eq!(offer["marketplaceId"], "EBAY_DE");
+        assert_eq!(offer["listingPolicies"]["fulfillmentPolicyId"], "de-ship");
+        assert_eq!(
+            offer["pricingSummary"]["price"],
+            json!({"value": "27.00", "currency": "EUR"})
+        );
+        let listing = db.item_summary(second).unwrap().ebay.unwrap();
+        assert_eq!(
+            (listing.status, &*listing.marketplace, &*listing.currency),
+            (Some(EbayStatus::Draft), "EBAY_DE", "EUR")
+        );
+
+        // Back on ebay.com, that card stays where its offer is until it is removed there.
+        let mut on_us = runner.settings.get();
+        on_us.ebay.marketplace = "EBAY_US".into();
+        runner.settings.update(on_us).unwrap();
+        assert_eq!(
+            runner.settings.get().ebay.fulfillment_policy_id,
+            "",
+            "ebay.de's policies went"
+        );
+        let mut on_us = runner.settings.get();
+        on_us.ebay.fulfillment_policy_id = "ship-1".into();
+        on_us.ebay.payment_policy_id = "pay-1".into();
+        on_us.ebay.return_policy_id = "return-1".into();
+        runner.settings.update(on_us).unwrap();
+        runner
+            .ebay_start(&session.id, drafts(&[(second, 30.0)]))
+            .unwrap();
+        wait_ebay(&runner, &session.id).await;
+        let listing = db.item_summary(second).unwrap().ebay.unwrap();
+        assert_eq!(listing.marketplace, "EBAY_DE");
+        assert_eq!(
+            listing.error.as_deref(),
+            Some("this card is on ebay.de: remove it there first to list it on ebay.com")
+        );
     }
 
     /// A finished session as Whatnot's CSV: pictures go to ImgBB once, and the rows follow Whatnot's template.

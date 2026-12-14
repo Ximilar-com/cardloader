@@ -292,7 +292,10 @@ export default {
     },
     listings: {
       title: "Listings",
-      text: "What new listings use. Cards are listed on eBay US (EBAY_US), priced in US dollars, one of each, at a fixed price until sold.",
+      text: "What new listings use. Cards are listed on the site chosen here, priced in its currency, one of each, at a fixed price until sold.",
+      site: "Sell on",
+      siteHint:
+        "Listings there are written in its language and priced in its currency. Shipping, payment and return policies belong to one site: choose them again for another.",
       loading: "Loading your eBay account…",
       policiesOff:
         "Business policies are off for this account; listings need them. Turn them on, then create shipping, payment and return policies in Seller Hub.",

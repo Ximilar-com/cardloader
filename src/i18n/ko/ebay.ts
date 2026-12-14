@@ -31,9 +31,9 @@ const messages: Messages<typeof en> = {
     starting: "시작 중…",
     createDrafts: { other: "초안 {count}개 만들기" },
     intro:
-      "각 카드는 사진과 함께 고정 가격의 게시되지 않은 리스팅(초안)으로 eBay에 만들어집니다. 초안을 확인한 다음 세션에서 — 또는 eBay에서 — 게시하세요. 가격은 Ximilar에 있으면 Ximilar의 가격을 사용합니다.",
+      "각 카드는 사진과 함께 {currency} 고정 가격의 게시되지 않은 리스팅(초안)으로 {site}에 만들어집니다. 초안을 확인한 다음 세션에서 — 또는 eBay에서 — 게시하세요. 카드의 가격이 {currency}이면 그 가격을 사용합니다.",
     introSandbox:
-      "각 카드는 사진과 함께 고정 가격의 게시되지 않은 리스팅(초안)으로 eBay 샌드박스에 만들어집니다. 초안을 확인한 다음 세션에서 — 또는 eBay에서 — 게시하세요. 가격은 Ximilar에 있으면 Ximilar의 가격을 사용합니다.",
+      "각 카드는 사진과 함께 {currency} 고정 가격의 게시되지 않은 리스팅(초안)으로 eBay 샌드박스({site})에 만들어집니다. 초안을 확인한 다음 세션에서 — 또는 eBay에서 — 게시하세요. 카드의 가격이 {currency}이면 그 가격을 사용합니다.",
     condition: "그레이딩되지 않은 카드의 상태",
     gradedNote: "그레이딩 슬랩에 든 카드는 감정 회사와 등급을 포함해 등록됩니다.",
     loadingCards: "카드 불러오는 중…",
@@ -43,6 +43,7 @@ const messages: Messages<typeof en> = {
     sold: "eBay에서 판매됨",
     live: "eBay에 공개 중 — 새 가격이 리스팅에 적용됩니다 · {note}",
     draft: "이미 eBay에 초안이 있습니다 — 다시 등록하면 업데이트됩니다 · {note}",
+    elsewhere: "{site}에 있습니다. 여기에 등록하려면 먼저 그곳에서 삭제하세요",
   },
 };
 export default messages;

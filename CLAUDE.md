@@ -62,7 +62,8 @@ src-tauri/src/
   ebay/           selling on eBay with the user's keyset: mod.rs (OAuth: consent window, tokens, account setup),
                   client.rs (REST calls, errors[]), listing.rs (card → category, condition descriptors, title,
                   item specifics, inventory item + offer), title.rs (listing titles: the user's templates, fitting
-                  into 80 characters, one text for many cards), sync.rs (jobs: drafts, publish, refresh, remove)
+                  into 80 characters, one text for many cards), sync.rs (jobs: drafts, publish, refresh, remove),
+                  sites.rs (the 16 sites: currency, language, item specifics in that language)
   market/         files for other marketplaces: tcgplayer.rs (list of ungraded cards), whatnot.rs (bulk listing
                   CSV), shopify.rs (product CSV with condition variants, inventory CSV), imgbb.rs (public picture
                   hosting, `Hosting`); shares eBay's card typing and titles
@@ -412,12 +413,12 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   (client credentials: the Settings keyset's App ID + Cert ID, or `EBAY_APP_ID` = base64 `client_id:secret`, which
   tests ignore unless `CARDLOADER_REAL_EBAY=1`, and never with a mock `api_base`). `search_for` builds the query and
   category from the card (TCG 183454, sports singles 261328, comics 63; condition 2750 graded / 4000 ungraded),
-  fixed price unless asked for auctions. Searches go to one of 16 sites (`SEARCH_MARKETS`, mirrored by
+  fixed price unless asked for auctions. Searches go to one of 16 sites (`sites::SITES`, mirrored by
   `src/lib/ebaySites.ts`): a site the card panel or the MCP tool's `marketplace` names, else the session's
   `options.ebay_site` (New session's Prices tab, Add prices; the price stage), else `settings.ebay.search_marketplace`
-  (Settings › Selling). `EbayClient::on` sets the marketplace header. Only EBAY_US's category and
-  condition ids are known: elsewhere the category is the Taxonomy API's first suggestion for the query (tree ids
-  cached per site), and a search the condition leaves empty is asked again without it. The card is typed as for listing it (`listing::Collectible::of`: its
+  (Settings › Selling). `EbayClient::on` sets the marketplace header. Searches elsewhere than EBAY_US take
+  the Taxonomy API's first suggestion for the query as their category (tree ids cached per site), though every
+  site has the listing categories (see "Selling on other sites"), and a search the condition leaves empty is asked again without it. The card is typed as for listing it (`listing::Collectible::of`: its
   `id_type`, else its game or sport, which is what a slab has). `AppState::find_ebay_listings` /
   `keep_ebay_listings` (Tauri commands and MCP tools; the panel's ticks are the user's `keep`, which drops the
   agent's note) store `items.market` (all listings, `counted` flags, the agent's note) and `items.market_range`
@@ -664,9 +665,25 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   specifics Series Title, Issue Number, Publisher, Publication Year (`listing::year_of`: a comic's "year" can be
   "August 1976"), Era, and a slab's Professional Grader, Grade ("9.8 Near Mint/Mint") and Certification Number;
   grades keep tenths (`comic_grade`: CGC 9.8 isn't 10). These come from eBay's pages and real listings, not its
-  documentation; `browse::tests::real_ebay_comics_category` (opt-in) prints what eBay says of 259104. Item
-  specific names are not verified against eBay's taxonomy yet.
-  Marketplace: EBAY_US only (`listing::MARKETPLACES`). One eBay job per session (`Runner::ebay_start`).
+  documentation; `browse::tests::real_ebay_comics_category` (opt-in) prints what eBay says of 259104. One eBay
+  job per session (`Runner::ebay_start`).
+- **Selling on other sites** (`ebay/sites.rs`, `settings.ebay.marketplace`, Settings › Selling › "Sell on"; the
+  16 sites of price searches). Every site has EBAY_US's categories (183454, 261328, 259104) and condition
+  descriptor ids (only "Ace" is missing from sports graders outside the US; it is a TCG grader here anyway); what
+  differs is the language: `Content-Language` and the inventory item's `locale` are the site's, and item specific
+  names and the values of eBay's lists (a comic's era and grade, a sport, a game) are written in it
+  (`sites::Words`, one per language, from the Taxonomy API's answers in December 2026; `Words::era_of` /
+  `grade_of` pick from the site's own list, which also fixed EBAY_US's "Copper Age (1984-1991)" and "10 Gem
+  Mint"), as is the description. A game or sport a site doesn't list goes as the US name (free text). The opt-in
+  `real_ebay_item_specifics` checks every site's names against eBay. Prices are the site's currency: the dialog
+  starts from a card's price only in that currency (`ItemSummary::price_in`, `Preview::currency`). eBay offers a
+  SKU on one site only, so a SKU names its site unless it is EBAY_US (`cl-<session>-de-<event>`), and an offer
+  stays on its site: `items.ebay_marketplace` / `ebay_currency` (migration 021; NULL = EBAY_US, USD, as before)
+  keep where, and a draft job refuses a card whose offer is on another site until it is removed there (the dialog
+  greys it out). Business policies are a site's: choosing another site clears them (UI, and
+  `SettingsStore::update` when they came unchanged), and `ebay_setup` / `ebay_opt_in` / `ebay_create_location`
+  take the site being chosen (`EbayClient::selling_on`); a location serves every site. A sale eBay reports is in
+  `ebay_currency`. Whatnot, Shopify and TCGplayer stay US English and dollars (`sites::US`).
 - **TCGplayer / Whatnot exports** (`market/`): TCGplayer gives no API to new apps and its "Import to Staged" CSV
   matches rows only by its SKU ids (product + condition + printing + language), which we don't have — so the
   TCGplayer export is a list for Seller Portal (product line, set, name, number, TCGplayer condition, price, and the
@@ -707,7 +724,9 @@ agent finds a card's corners (nothing measures the crops they give; the fake nev
 whether TCG matches have any is unknown), how well a local model tells a card's eBay listings from others (twelve
 made-up listings, see above), the listing titles agents write (a real Claude wrote three, before the rules gave an order and a chosen template was
 followed exactly; none has sent a `slab`) and
-the ones Gemma 4 writes (only Qwen3.5 and LFM were measured), eBay's real picture addresses and whether every size of a picture is served (the
+the ones Gemma 4 writes (only Qwen3.5 and LFM were measured), listing on a site other than EBAY_US (the words
+were checked against eBay's taxonomy, but no listing was created there; whether a site takes a location in
+another country, and the Hong Kong site's `zh-HK` with English item specifics, are unknown), eBay's real picture addresses and whether every size of a picture is served (the
 fixtures' are made up), whether Claude Desktop takes a result with about 26 pictures, real GPUs (Vulkan/CUDA: CI has
 none, so it builds the backend and runs on the CPU), the llama.cpp libraries in the Windows/Linux bundles, and real MCP clients (Claude Desktop,
 Claude Code; the tests speak JSON-RPC over HTTP and through the bridge, and `npx @modelcontextprotocol/inspector`

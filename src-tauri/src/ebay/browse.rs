@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use super::client::{self, EbayClient};
 use super::listing::Kind;
+use super::sites::{site_of, Site};
 use super::Hosts;
 use crate::model::{EbayMarket, ItemSummary, MarketListing, PriceRange, SlabLabel};
 use crate::settings::{EbaySettings, Secret, SettingsStore};
@@ -22,65 +23,6 @@ pub const APP_KEY_ENV: &str = "EBAY_APP_ID";
 /// eBay's condition ids for trading and sports card singles: in a slab, or not.
 const GRADED: &str = "2750";
 const UNGRADED: &str = "4000";
-/// An eBay site whose listings can be searched: its marketplace id, its domain, the currency its prices are in, and
-/// the language its listings are read in.
-#[derive(Debug, PartialEq, Eq)]
-pub struct SearchMarket {
-    pub id: &'static str,
-    pub site: &'static str,
-    pub currency: &'static str,
-    pub language: &'static str,
-}
-
-const fn site(
-    id: &'static str,
-    site: &'static str,
-    currency: &'static str,
-    language: &'static str,
-) -> SearchMarket {
-    SearchMarket {
-        id,
-        site,
-        currency,
-        language,
-    }
-}
-
-/// The sites the Browse API searches (eBay's "Buy API marketplace support"). Only EBAY_US's category and
-/// condition ids are known here; on the others the category comes from eBay's own suggestion (`category_on`).
-pub const SEARCH_MARKETS: &[SearchMarket] = &[
-    site("EBAY_US", "ebay.com", "USD", "en-US"),
-    site("EBAY_GB", "ebay.co.uk", "GBP", "en-GB"),
-    site("EBAY_DE", "ebay.de", "EUR", "de-DE"),
-    site("EBAY_FR", "ebay.fr", "EUR", "fr-FR"),
-    site("EBAY_IT", "ebay.it", "EUR", "it-IT"),
-    site("EBAY_ES", "ebay.es", "EUR", "es-ES"),
-    site("EBAY_NL", "ebay.nl", "EUR", "nl-NL"),
-    site("EBAY_BE", "ebay.be", "EUR", "nl-BE"),
-    site("EBAY_AT", "ebay.at", "EUR", "de-AT"),
-    site("EBAY_IE", "ebay.ie", "EUR", "en-IE"),
-    site("EBAY_CH", "ebay.ch", "CHF", "de-CH"),
-    site("EBAY_PL", "ebay.pl", "PLN", "pl-PL"),
-    site("EBAY_CA", "ebay.ca", "CAD", "en-CA"),
-    site("EBAY_AU", "ebay.com.au", "AUD", "en-AU"),
-    site("EBAY_HK", "ebay.com.hk", "HKD", "zh-HK"),
-    site("EBAY_SG", "ebay.com.sg", "SGD", "en-SG"),
-];
-
-/// The search site `id` names, else ebay.com.
-pub fn search_market(id: &str) -> &'static SearchMarket {
-    SEARCH_MARKETS
-        .iter()
-        .find(|m| m.id.eq_ignore_ascii_case(id.trim()))
-        .unwrap_or(&SEARCH_MARKETS[0])
-}
-
-impl SearchMarket {
-    fn is_us(&self) -> bool {
-        self.id == "EBAY_US"
-    }
-}
-
 /// Listings kept per search: enough for a range, few enough for an agent to read.
 pub const DEFAULT_LIMIT: u32 = 50;
 pub const MAX_LIMIT: u32 = 200;
@@ -179,7 +121,7 @@ impl AppToken {
 pub struct Search {
     pub query: String,
     /// The site searched.
-    pub market: &'static SearchMarket,
+    pub market: &'static Site,
     /// The card's category there: EBAY_US's known ids; on other sites eBay's suggestion, asked when searching.
     pub category_id: Option<String>,
     /// `GRADED` or `UNGRADED` for card singles; none for comics.
@@ -192,7 +134,7 @@ pub struct Search {
 /// The search for an identified card on `market`: its name, set and number (and a sports card's year and parallel),
 /// in its eBay category; a card in a slab among graded listings with its grader and grade, any other among
 /// ungraded ones.
-pub fn search_for(item: &ItemSummary, market: &'static SearchMarket) -> Option<Search> {
+pub fn search_for(item: &ItemSummary, market: &'static Site) -> Option<Search> {
     let c = &item.card;
     if c.name.trim().is_empty() && c.full_name.trim().is_empty() {
         return None;
@@ -243,7 +185,7 @@ pub fn search_for(item: &ItemSummary, market: &'static SearchMarket) -> Option<S
 /// makes them another card's. Listings found by someone's own query were chosen for the card they looked at, and
 /// stay with it.
 pub fn searched_from(item: &ItemSummary, market: &EbayMarket) -> bool {
-    search_for(item, search_market(&market.marketplace)).is_some_and(|s| s.query == market.query)
+    search_for(item, site_of(&market.marketplace)).is_some_and(|s| s.query == market.query)
 }
 
 fn join(words: &[&str]) -> String {
@@ -279,11 +221,7 @@ static TREES: std::sync::Mutex<Vec<(&'static str, String)>> = std::sync::Mutex::
 
 /// The category eBay suggests on `market` for `query` (its Taxonomy API); none when it can't say, and the search
 /// then runs in every category.
-async fn category_on(
-    client: &EbayClient,
-    market: &'static SearchMarket,
-    query: &str,
-) -> Option<String> {
+async fn category_on(client: &EbayClient, market: &'static Site, query: &str) -> Option<String> {
     let known = TREES
         .lock()
         .unwrap()
@@ -474,7 +412,7 @@ mod tests {
             },
             None,
         );
-        let s = search_for(&tcg, search_market("EBAY_US")).unwrap();
+        let s = search_for(&tcg, site_of("EBAY_US")).unwrap();
         assert_eq!(s.query, "Charizard ex OBF 125");
         assert_eq!(
             (s.category_id.as_deref(), s.condition_id),
@@ -496,7 +434,7 @@ mod tests {
                 certificate: "1".into(),
             }),
         );
-        let s = search_for(&sport, search_market("EBAY_US")).unwrap();
+        let s = search_for(&sport, site_of("EBAY_US")).unwrap();
         assert_eq!(
             s.query,
             "2017 Panini Prizm Patrick Mahomes II Silver Prizm 269 PSA 10"
@@ -524,15 +462,15 @@ mod tests {
             },
             None,
         );
-        let s = search_for(&comic, search_market("EBAY_US")).unwrap();
+        let s = search_for(&comic, site_of("EBAY_US")).unwrap();
         assert_eq!(
             (s.category_id.as_deref(), s.condition_id),
             (Some("63"), None)
         );
         // Off ebay.com the category is eBay's own suggestion, asked when searching.
-        let de = search_for(&comic, search_market("ebay_de")).unwrap();
+        let de = search_for(&comic, site_of("ebay_de")).unwrap();
         assert_eq!((de.market.currency, de.category_id), ("EUR", None));
-        assert_eq!(search_market("nowhere").id, "EBAY_US");
+        assert_eq!(site_of("nowhere").id, "EBAY_US");
         // A slab is typed by its sport or game, as for listing it: a graded basketball card is a sports card.
         let slab = item(
             "slab",
@@ -550,7 +488,7 @@ mod tests {
                 certificate: "1".into(),
             }),
         );
-        let s = search_for(&slab, search_market("EBAY_US")).unwrap();
+        let s = search_for(&slab, site_of("EBAY_US")).unwrap();
         assert_eq!(s.query, "2003 Topps Chrome LeBron James 111 PSA 10");
         assert_eq!(
             (s.category_id.as_deref(), s.condition_id),
@@ -558,7 +496,7 @@ mod tests {
         );
         assert!(search_for(
             &item("tcg", CardFields::default(), None),
-            search_market("EBAY_US")
+            site_of("EBAY_US")
         )
         .is_none());
     }
@@ -582,7 +520,7 @@ mod tests {
         assert_eq!(listings.len(), 3);
         let s = Search {
             query: "Charizard ex OBF 125".into(),
-            market: search_market("EBAY_US"),
+            market: site_of("EBAY_US"),
             category_id: Some("183454".into()),
             condition_id: Some(UNGRADED),
             auctions: false,
@@ -639,7 +577,7 @@ mod tests {
                 },
             ),
         ] {
-            let site = search_market(&std::env::var("CARDLOADER_EBAY_SITE").unwrap_or_default());
+            let site = site_of(&std::env::var("CARDLOADER_EBAY_SITE").unwrap_or_default());
             let mut s = search_for(&item(kind, card, None), site).unwrap();
             let (total, listings) = search(&client, &mut s).await.unwrap();
             let m = market(&s, total, listings);
@@ -725,5 +663,103 @@ mod tests {
             node["leafCategoryTreeNode"], true,
             "{category} isn't a leaf"
         );
+    }
+
+    /// Whether every site still names its item specifics, eras and comic grades as `sites::Words` says, in the
+    /// three categories cards are listed in: `CARDLOADER_REAL_EBAY=1 EBAY_APP_ID=… cargo test -p cardloader
+    /// real_ebay_item_specifics -- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore]
+    async fn real_ebay_item_specifics() {
+        use crate::ebay::listing::Kind;
+        use crate::ebay::sites::SITES;
+        let dir = tempfile::tempdir().unwrap();
+        let settings = SettingsStore::for_test(
+            dir.path().join("settings.json"),
+            crate::settings::Settings::default(),
+            "token",
+        );
+        let client = AppToken::default().client(&settings).await.unwrap();
+        let get = |path: String, query: Vec<(&'static str, String)>| {
+            let client = &client;
+            async move {
+                client
+                    .request(reqwest::Method::GET, &path, &query, None)
+                    .await
+                    .unwrap()
+            }
+        };
+        let mut wrong = Vec::new();
+        for site in SITES {
+            let tree = get(
+                "commerce/taxonomy/v1/get_default_category_tree_id".into(),
+                vec![("marketplace_id", site.id.into())],
+            )
+            .await;
+            let tree = tree["categoryTreeId"].as_str().unwrap().to_string();
+            let w = site.words;
+            for (kind, names) in [
+                (
+                    Kind::Tcg,
+                    vec![w.game, w.card_name, w.set, w.card_number, w.year],
+                ),
+                (
+                    Kind::Sport,
+                    vec![w.sport, w.player, w.set, w.card_number, w.year],
+                ),
+                (
+                    Kind::Comic,
+                    vec![
+                        w.series,
+                        w.issue,
+                        w.publisher,
+                        w.publication_year,
+                        w.era,
+                        w.grader,
+                        w.grade,
+                        w.certificate,
+                    ],
+                ),
+            ] {
+                let aspects = get(
+                    format!(
+                        "commerce/taxonomy/v1/category_tree/{tree}/get_item_aspects_for_category"
+                    ),
+                    vec![("category_id", kind.category().into())],
+                )
+                .await;
+                let listed = |name: &str| {
+                    aspects["aspects"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .find(|a| a["localizedAspectName"] == name)
+                        .map(|a| {
+                            a["aspectValues"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|v| v["localizedValue"].as_str().map(str::to_string))
+                                .collect::<Vec<_>>()
+                        })
+                };
+                for name in names {
+                    if listed(name).is_none() {
+                        wrong.push(format!("{}: no {name:?} in {}", site.id, kind.category()));
+                    }
+                }
+                if kind == Kind::Comic {
+                    for (name, ours) in [(w.era, w.eras), (w.grade, w.grades)] {
+                        let theirs = listed(name).unwrap_or_default();
+                        for value in ours {
+                            if !theirs.iter().any(|t| t == value) {
+                                wrong.push(format!("{}: {name} {value:?} isn't listed", site.id));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 }

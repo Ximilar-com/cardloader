@@ -17,6 +17,7 @@ import {
   type SettingsView,
 } from "../lib/api";
 import { t, useT } from "../i18n";
+import { EBAY_SITES, ebaySite } from "../lib/ebaySites";
 import { price } from "../lib/format";
 import Modal, { ErrorNote } from "./Modal";
 import { OpenSettings } from "./NewSessionDialog";
@@ -51,7 +52,9 @@ export function EbayBadge({ listing }: { listing?: EbayListing | null }) {
   if (!listing) return null;
   const key = listing.error && listing.status !== "sold" ? "error" : (listing.status ?? "error");
   const what = listing.status ? t(`ebay.badge.${listing.status}`) : "eBay";
-  const title = [what, listing.price != null && price(listing.price), listing.error].filter(Boolean).join(" · ");
+  const title = [what, listing.price != null && price(listing.price, listing.currency), listing.error]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <span className={clsx("rounded px-1 py-0.5 text-2xs font-semibold", BADGE_STYLES[key])} title={title}>
       {listing.status === "sold" ? t("ebay.status.sold") : "eBay"}
@@ -94,7 +97,12 @@ export function EbaySection({
           <span className="font-medium">
             {listing.status ? ebayStatusLabels()[listing.status] : t("ebay.section.notOnEbay")}
           </span>
-          {listing.price != null && <span className="text-faint tabular-nums">{price(listing.price)}</span>}
+          {listing.price != null && (
+            <span className="text-faint tabular-nums">{price(listing.price, listing.currency)}</span>
+          )}
+          {listing.marketplace !== "EBAY_US" && (
+            <span className="text-xs text-faint">{ebaySite(listing.marketplace)}</span>
+          )}
           <span className="flex-1" />
           {link && (
             <button
@@ -148,7 +156,7 @@ export function EbayListDialog({ session, onClose }: { session: Session; onClose
       .then((list) => {
         setCards(list);
         // Cards already on eBay are chosen only to change them.
-        setChosen(new Set(list.filter((c) => listable(c) && !c.ebay?.status).map((c) => c.itemId)));
+        setChosen(new Set(list.filter((c) => !c.problem && !c.ebay?.status).map((c) => c.itemId)));
         setPrices(Object.fromEntries(list.map((c) => [c.itemId, c.price != null ? c.price.toFixed(2) : ""])));
       })
       .catch((e) => setError(errorText(e)));
@@ -158,6 +166,8 @@ export function EbayListDialog({ session, onClose }: { session: Session; onClose
   const unpriced = picked.filter((c) => parsePrice(prices[c.itemId]) == null).length;
   const total = picked.reduce((sum, c) => sum + (parsePrice(prices[c.itemId]) ?? 0), 0);
   const ungraded = picked.some((c) => c.condition === "Ungraded");
+  const site = settings?.ebay.marketplace || "EBAY_US";
+  const currency = cards?.[0]?.currency ?? EBAY_SITES.find((s) => s.id === site)?.currency ?? "USD";
   const missing = !settings
     ? null
     : !settings.ebayConnected
@@ -186,7 +196,10 @@ export function EbayListDialog({ session, onClose }: { session: Session; onClose
       footer={
         <>
           <span className="mr-auto self-center text-sm text-faint">
-            {t("ebay.list.total", { cards: t("common.cards", { count: picked.length }), total: price(total) })}
+            {t("ebay.list.total", {
+              cards: t("common.cards", { count: picked.length }),
+              total: price(total, currency),
+            })}
             {unpriced > 0 && (
               <span className="text-red-600 dark:text-red-400">
                 {" "}
@@ -217,7 +230,9 @@ export function EbayListDialog({ session, onClose }: { session: Session; onClose
           </ErrorNote>
         )}
         <p className="text-sm text-faint">
-          {settings?.ebay.sandbox ? t("ebay.list.introSandbox") : t("ebay.list.intro")}
+          {settings?.ebay.sandbox
+            ? t("ebay.list.introSandbox", { site: ebaySite(site), currency })
+            : t("ebay.list.intro", { site: ebaySite(site), currency })}
         </p>
         <div className="flex items-end gap-4">
           <div className="w-72">
@@ -244,10 +259,11 @@ export function EbayListDialog({ session, onClose }: { session: Session; onClose
             onChosen={setChosen}
             prices={prices}
             onPrices={setPrices}
-            can={listable}
-            note={ebayNote}
+            can={(c) => listable(c, site)}
+            note={(c) => ebayNote(c, site)}
             badge={(c) => <EbayBadge listing={c.ebay} />}
             verb="listed"
+            currency={currency}
           />
         )}
       </div>
@@ -255,15 +271,21 @@ export function EbayListDialog({ session, onClose }: { session: Session; onClose
   );
 }
 
-function listable(c: EbayPreview): boolean {
-  return !c.problem && c.ebay?.status !== "sold";
+/** An offer stays on its site: a card on another one is removed there first. */
+function elsewhere(c: EbayPreview, site: string): boolean {
+  return !!c.ebay?.status && c.ebay.marketplace !== site;
 }
 
-function ebayNote(c: EbayPreview): ReactNode {
+function listable(c: EbayPreview, site: string): boolean {
+  return !c.problem && c.ebay?.status !== "sold" && !elsewhere(c, site);
+}
+
+function ebayNote(c: EbayPreview, site: string): ReactNode {
   const note = defaultNote(c);
   if (c.problem) return note;
   // Without a problem the note is plain text.
   if (c.ebay?.status === "sold") return t("ebay.note.sold");
+  if (elsewhere(c, site)) return t("ebay.note.elsewhere", { site: ebaySite(c.ebay!.marketplace) });
   if (c.ebay?.status === "listed") return t("ebay.note.live", { note: String(note) });
   if (c.ebay?.status === "draft") return t("ebay.note.draft", { note: String(note) });
   return note;

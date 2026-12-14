@@ -7,7 +7,7 @@ use reqwest::Method;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-use super::listing::Marketplace;
+use super::sites::{site_of, Site};
 use super::Hosts;
 use crate::settings::EbaySettings;
 use crate::ximilar::http::{detail, retry, truncate, ApiError, USER_AGENT};
@@ -26,7 +26,7 @@ pub struct EbayClient {
     http: reqwest::Client,
     hosts: Hosts,
     token: String,
-    market: &'static Marketplace,
+    market: &'static Site,
     /// The site requests go to (`X-EBAY-C-MARKETPLACE-ID`) and its language: the selling marketplace, unless a
     /// search names another (`on`).
     site: &'static str,
@@ -39,13 +39,23 @@ impl EbayClient {
             http: http()?,
             hosts: Hosts::of(cfg),
             token: token.to_string(),
-            market: Marketplace::of(&cfg.marketplace),
-            site: Marketplace::of(&cfg.marketplace).id,
-            language: Marketplace::of(&cfg.marketplace).language,
+            market: site_of(&cfg.marketplace),
+            site: site_of(&cfg.marketplace).id,
+            language: site_of(&cfg.marketplace).language,
         })
     }
 
-    /// The same client for another eBay site (searches: `browse::SEARCH_MARKETS`).
+    /// The same client selling on another site: the setup of one not saved yet.
+    pub fn selling_on(&self, site: &'static Site) -> EbayClient {
+        EbayClient {
+            market: site,
+            site: site.id,
+            language: site.language,
+            ..self.clone()
+        }
+    }
+
+    /// The same client for another eBay site (searches: `sites::SITES`).
     pub fn on(&self, site: &'static str, language: &'static str) -> EbayClient {
         EbayClient {
             site,

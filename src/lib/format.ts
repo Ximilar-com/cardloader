@@ -9,6 +9,12 @@ export function price(value: number | null | undefined, currency = "USD"): strin
   return value == null ? "—" : new Intl.NumberFormat(locale(), { style: "currency", currency }).format(value);
 }
 
+/** How a price field marks its currency: "$", "€", "CHF". */
+export function currencySymbol(currency: string): string {
+  const parts = new Intl.NumberFormat(locale(), { style: "currency", currency, currencyDisplay: "narrowSymbol" });
+  return parts.formatToParts(0).find((p) => p.type === "currency")?.value ?? currency;
+}
+
 /** A price without cents from 100 up: short enough for a range in a table cell. */
 export function shortPrice(value: number, currency = "USD"): string {
   return new Intl.NumberFormat(locale(), {

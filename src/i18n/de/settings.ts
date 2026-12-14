@@ -298,7 +298,10 @@ const messages: Messages<typeof en> = {
     },
     listings: {
       title: "Angebote",
-      text: "Was neue Angebote verwenden. Karten werden auf eBay US (EBAY_US) angeboten, in US-Dollar, je ein Stück, zum Festpreis bis zum Verkauf.",
+      text: "Was neue Angebote verwenden. Karten werden auf der hier gewählten Website angeboten, in ihrer Währung, je ein Stück, zum Festpreis bis zum Verkauf.",
+      site: "Verkaufen auf",
+      siteHint:
+        "Angebote dort werden in ihrer Sprache geschrieben und in ihrer Währung ausgepreist. Versand-, Zahlungs- und Rückgaberichtlinien gehören zu einer Website: Wähle sie für eine andere neu.",
       loading: "Dein eBay-Konto wird geladen…",
       policiesOff:
         "Geschäftsrichtlinien sind für dieses Konto aus; Angebote brauchen sie. Schalte sie ein und erstelle dann im Seller Hub Versand-, Zahlungs- und Rückgaberichtlinien.",

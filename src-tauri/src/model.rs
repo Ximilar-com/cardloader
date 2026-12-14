@@ -274,7 +274,7 @@ pub struct SessionOptions {
     /// and Cardloader cuts it (`crate::crop`). `None` (sessions made before crops had engines) = Ximilar,
     /// whatever `engine` is.
     pub crop_engine: Option<Engine>,
-    /// The eBay site its cards are priced on (`browse::SEARCH_MARKETS`); empty = Settings' search site.
+    /// The eBay site its cards are priced on (`sites::SITES`); empty = Settings' search site.
     pub ebay_site: String,
     /// The local model (`crate::local::catalog`) when identification, grading or cropping is `Local`.
     pub local_model: String,
@@ -977,7 +977,12 @@ impl ItemSummary {
     /// The card's price when it is in US dollars: what TCGplayer, Whatnot, Shopify, eBay US and Cards Cloud are
     /// given. A price in another currency (another eBay site's) is left for the user to set there.
     pub fn usd_price(&self) -> Option<f64> {
-        self.price.filter(|_| self.price_currency == USD)
+        self.price_in(USD)
+    }
+
+    /// The card's price when it is in `currency`.
+    pub fn price_in(&self, currency: &str) -> Option<f64> {
+        self.price.filter(|_| self.price_currency == currency)
     }
 }
 
@@ -1283,6 +1288,9 @@ pub struct EbayListing {
     /// None: nothing is on eBay yet (the first attempt failed).
     pub status: Option<EbayStatus>,
     pub price: Option<f64>,
+    /// The site the offer is on (`sites::SITES`), and `price`'s currency.
+    pub marketplace: String,
+    pub currency: String,
     pub listing_id: Option<String>,
     pub error: Option<String>,
 }

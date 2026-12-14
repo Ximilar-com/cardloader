@@ -17,6 +17,7 @@ use tokio_util::sync::CancellationToken;
 use super::imgbb::Hosting;
 use super::{csv_line, graded_condition, PricedItem, Skipped};
 use crate::ebay::listing::{self, Kind, Listing, Preview};
+use crate::ebay::sites::US;
 use crate::model::{CardCondition, ItemDetail, ItemSummary, TitleTemplate};
 use crate::runner::Runner;
 use crate::ximilar::http::ApiError;
@@ -253,7 +254,7 @@ pub fn products(cards: &[Card], grouping: Grouping) -> Vec<Product> {
         };
         let condition = (!graded).then(|| condition_name(card.plan.kind, card.condition));
         let sku = if own {
-            listing::sku(&s.session_id, &card.item.event_id)
+            listing::sku(&s.session_id, &card.item.event_id, US)
         } else {
             format!("{base}-{}", condition_code(card.condition))
         };
@@ -281,7 +282,7 @@ pub fn products(cards: &[Card], grouping: Grouping) -> Vec<Product> {
                 products.push(Product {
                     handle: handle.clone(),
                     title,
-                    description: listing::description(s, &card.plan),
+                    description: listing::description(s, &card.plan, US.words),
                     // A comic's publisher made it; a card is sold by its game or sport.
                     vendor: if comic && !c.set_name.trim().is_empty() {
                         c.set_name.clone()
@@ -453,6 +454,7 @@ pub fn preview(item: &ItemSummary, grading: Option<&Value>, titles: &[TitleTempl
             .usd_price()
             .filter(|p| p.is_finite() && *p > 0.0)
             .map(|p| (p * 100.0).round() / 100.0),
+        currency: "USD".into(),
         ebay: None,
         problem: plan.err().map(|e| e.replace("on eBay ", "on Shopify ")),
     }

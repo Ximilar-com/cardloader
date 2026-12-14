@@ -21,6 +21,7 @@ use serde_json::{json, Value};
 use crate::commands::AppState;
 use crate::crop::Quad;
 use crate::ebay::listing::{read_slab, CardCondition, Kind, MAX_TITLE};
+use crate::ebay::sites::site_of;
 use crate::ebay::sync::DraftItem;
 use crate::error::{Error, Result};
 use crate::imaging;
@@ -757,7 +758,8 @@ struct EbayDrafts {
     /// The session: its id, its name, or "latest".
     #[serde(rename = "session", alias = "session_id")]
     session_id: String,
-    /// The cards and their prices. Default: every identified card that has a market price, at that price.
+    /// The cards and their prices, in the selling site's currency (ebay_preview says it). Default: every identified
+    /// card whose price is in that currency, at that price.
     items: Option<Vec<DraftItem>>,
     /// For cards whose condition wasn't graded (default near_mint).
     condition: Option<CardCondition>,
@@ -923,7 +925,7 @@ fn specs() -> Vec<Spec> {
         spec::<DeleteCards>(Delete, "delete_cards", "Delete cards", "Deletes cards from a stopped session; analysing the folder again doesn't bring them back."),
         spec::<DeleteSession>(Delete, "delete_session", "Delete a session", "Deletes a session and the files Cardloader made for it (never the user's images), optionally its Cards Cloud copy."),
         spec::<RemoteSession>(Delete, "delete_cards_cloud_session", "Delete a Cards Cloud session", "Deletes a session in Cards Cloud; local sessions linked to it keep their cards."),
-        spec::<SessionArg>(Market, "ebay_preview", "Preview eBay listings", "How each identified card of the session would be listed on eBay."),
+        spec::<SessionArg>(Market, "ebay_preview", "Preview eBay listings", "How each identified card of the session would be listed on eBay, on the site the user sells on (Settings), with the price in that site's currency."),
         spec::<EbayDrafts>(Market, "ebay_create_drafts", "Create eBay drafts", "Creates unpublished eBay offers (drafts) for the cards at the given prices. The job runs in the background: see ebay_status."),
         spec::<EbayCards>(Market, "ebay_publish", "Publish on eBay", "Publishes the session's eBay drafts (or the given cards'): they go live."),
         spec::<EbayRefresh>(Market, "ebay_refresh", "Refresh eBay listings", "Reads the session's listings back from eBay (sold, ended)."),
@@ -1351,15 +1353,20 @@ impl Handler {
                 let id = self.session_id(&a.session_id)?;
                 let items = match a.items {
                     Some(items) => items,
-                    None => self
-                        .identified(&id)?
-                        .filter_map(|i| {
-                            i.usd_price().filter(|p| *p > 0.0).map(|price| DraftItem {
-                                item_id: i.id,
-                                price,
+                    None => {
+                        let currency =
+                            site_of(&self.state.settings.get().ebay.marketplace).currency;
+                        self.identified(&id)?
+                            .filter_map(|i| {
+                                i.price_in(currency)
+                                    .filter(|p| *p > 0.0)
+                                    .map(|price| DraftItem {
+                                        item_id: i.id,
+                                        price,
+                                    })
                             })
-                        })
-                        .collect(),
+                            .collect()
+                    }
                 };
                 self.state
                     .ebay_create_drafts(&id, items, a.condition.unwrap_or_default())?;
@@ -3206,6 +3213,7 @@ fn defaults(s: &Settings) -> Value {
         "storeInCardsCloud": s.sync_by_default,
         "priceStats": s.price_stats,
         "ebaySearchSite": s.ebay.search_marketplace,
+        "ebaySellingSite": s.ebay.marketplace,
         "concurrency": s.concurrency,
         "engine": s.engine,
         "localModel": s.local_model,

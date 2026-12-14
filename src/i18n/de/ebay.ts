@@ -32,9 +32,9 @@ const messages: Messages<typeof en> = {
     starting: "Wird gestartet…",
     createDrafts: { one: "{count} Entwurf erstellen", other: "{count} Entwürfe erstellen" },
     intro:
-      "Jede Karte wird ein unveröffentlichtes Angebot (ein Entwurf) auf eBay, mit ihren Bildern, zum Festpreis. Prüfe die Entwürfe und veröffentliche sie dann aus der Sitzung — oder auf eBay. Die Preise kommen von Ximilar, wo es einen hat.",
+      "Jede Karte wird ein unveröffentlichtes Angebot (ein Entwurf) auf {site}, mit ihren Bildern, zum Festpreis in {currency}. Prüfe die Entwürfe und veröffentliche sie dann aus der Sitzung — oder auf eBay. Der eigene Preis einer Karte wird verwendet, wenn er in {currency} ist.",
     introSandbox:
-      "Jede Karte wird ein unveröffentlichtes Angebot (ein Entwurf) in eBays Sandbox, mit ihren Bildern, zum Festpreis. Prüfe die Entwürfe und veröffentliche sie dann aus der Sitzung — oder auf eBay. Die Preise kommen von Ximilar, wo es einen hat.",
+      "Jede Karte wird ein unveröffentlichtes Angebot (ein Entwurf) in eBays Sandbox ({site}), mit ihren Bildern, zum Festpreis in {currency}. Prüfe die Entwürfe und veröffentliche sie dann aus der Sitzung — oder auf eBay. Der eigene Preis einer Karte wird verwendet, wenn er in {currency} ist.",
     condition: "Zustand unbewerteter Karten",
     gradedNote: "Karten in einem bewerteten Slab werden mit Grader und Bewertung angeboten.",
     loadingCards: "Karten werden geladen…",
@@ -44,6 +44,7 @@ const messages: Messages<typeof en> = {
     sold: "Auf eBay verkauft",
     live: "Live auf eBay — ein neuer Preis gilt für das Angebot · {note}",
     draft: "Schon ein Entwurf auf eBay — erneutes Anbieten aktualisiert ihn · {note}",
+    elsewhere: "Auf {site}: Entferne sie dort, um sie hier anzubieten",
   },
 };
 export default messages;

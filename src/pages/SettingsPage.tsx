@@ -1314,20 +1314,21 @@ function EbayTab({
   const ebay = draft.ebay;
   const keysChanged = ebay.appId !== saved.appId || ebay.ruName !== saved.ruName || ebay.sandbox !== saved.sandbox;
   const keysReady = !!(saved.appId && saved.ruName && view.ebayCertSet) && !keysChanged;
-  // The setup belongs to one account (and reload): an older answer isn't shown.
-  const account = `${saved.username ?? ""}/${saved.sandbox}/${reloads}`;
+  const sellOn = ebay.marketplace || "EBAY_US";
+  // The setup belongs to one account, site (policies are a site's) and reload: an older answer isn't shown.
+  const account = `${saved.username ?? ""}/${saved.sandbox}/${sellOn}/${reloads}`;
 
   useEffect(() => {
     if (!view.ebayConnected) return;
     let alive = true;
     api
-      .ebaySetup()
+      .ebaySetup(sellOn)
       .then((s) => alive && setSetup({ for: account, setup: s, error: null }))
       .catch((e) => alive && setSetup({ for: account, setup: null, error: errorText(e) }));
     return () => {
       alive = false;
     };
-  }, [view.ebayConnected, account]);
+  }, [view.ebayConnected, account, sellOn]);
 
   const current = view.ebayConnected && setup?.for === account ? setup : null;
 
@@ -1379,7 +1380,7 @@ function EbayTab({
 
   const addLocation = (p: { postalCode: string; country: string }) =>
     act(async () => {
-      const s = await api.ebayCreateLocation(p.postalCode, p.country);
+      const s = await api.ebayCreateLocation(p.postalCode, p.country, sellOn);
       const v = await api.getSettings();
       applyView(v);
       setEbay({ locationKey: v.ebay.locationKey });
@@ -1561,6 +1562,18 @@ function EbayTab({
           done={ebayReady(saved)}
           text={t("settings.ebay.listings.text")}
         >
+          <div className="grid grid-cols-2 gap-4">
+            <Field
+              label={t("settings.ebay.listings.site")}
+              value={sellOn}
+              options={ebaySiteOptions()}
+              onChange={(v) =>
+                // Policies belong to one site: the new site's are chosen anew.
+                setEbay({ marketplace: v, fulfillmentPolicyId: "", paymentPolicyId: "", returnPolicyId: "" })
+              }
+            />
+            <p className="self-end pb-2 text-xs text-faint">{t("settings.ebay.listings.siteHint")}</p>
+          </div>
           {!current ? (
             <p className="text-sm text-faint">{t("settings.ebay.listings.loading")}</p>
           ) : current.error ? (
@@ -1571,7 +1584,7 @@ function EbayTab({
                 {!current.setup.optedIn && (
                   <div className="flex items-center gap-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
                     <span className="flex-1">{t("settings.ebay.listings.policiesOff")}</span>
-                    <button className="btn shrink-0" disabled={busy} onClick={() => act(api.ebayOptIn)}>
+                    <button className="btn shrink-0" disabled={busy} onClick={() => act(() => api.ebayOptIn(sellOn))}>
                       {t("settings.ebay.listings.turnOn")}
                     </button>
                   </div>
@@ -1610,7 +1623,7 @@ function EbayTab({
                       <button
                         className="btn shrink-0 px-2"
                         title={t("settings.ebay.listings.addLocationTitle")}
-                        onClick={() => setPlace(place ? null : { postalCode: "", country: "US" })}
+                        onClick={() => setPlace(place ? null : { postalCode: "", country: sellOn.slice(5) })}
                       >
                         <Plus className="h-4 w-4" />
                       </button>

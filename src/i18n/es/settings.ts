@@ -295,7 +295,10 @@ const messages: Messages<typeof en> = {
     },
     listings: {
       title: "Anuncios",
-      text: "Lo que usan los anuncios nuevos. Las cartas se anuncian en eBay US (EBAY_US), con precio en dólares estadounidenses, una unidad de cada una, a precio fijo hasta que se vendan.",
+      text: "Lo que usan los anuncios nuevos. Las cartas se anuncian en el sitio elegido aquí, con precio en su moneda, una unidad de cada una, a precio fijo hasta que se vendan.",
+      site: "Vender en",
+      siteHint:
+        "Los anuncios allí se escriben en su idioma y con precio en su moneda. Las políticas de envío, pago y devolución son de un solo sitio: elígelas de nuevo para otro.",
       loading: "Cargando tu cuenta de eBay…",
       policiesOff:
         "Las políticas comerciales están desactivadas en esta cuenta y los anuncios las necesitan. Actívalas y luego crea políticas de envío, pago y devolución en Seller Hub.",

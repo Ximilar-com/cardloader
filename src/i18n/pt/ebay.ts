@@ -31,9 +31,9 @@ const messages: Messages<typeof en> = {
     starting: "Iniciando…",
     createDrafts: { one: "Criar {count} rascunho", other: "Criar {count} rascunhos" },
     intro:
-      "Cada carta vira um anúncio não publicado (um rascunho) no eBay, com suas fotos, a preço fixo. Confira os rascunhos e publique-os pela sessão — ou no eBay. Os preços vêm do Ximilar quando ele tem um.",
+      "Cada carta vira um anúncio não publicado (um rascunho) no {site}, com suas fotos, a preço fixo em {currency}. Confira os rascunhos e publique-os pela sessão — ou no eBay. O preço da carta é usado quando está em {currency}.",
     introSandbox:
-      "Cada carta vira um anúncio não publicado (um rascunho) no sandbox do eBay, com suas fotos, a preço fixo. Confira os rascunhos e publique-os pela sessão — ou no eBay. Os preços vêm do Ximilar quando ele tem um.",
+      "Cada carta vira um anúncio não publicado (um rascunho) no sandbox do eBay ({site}), com suas fotos, a preço fixo em {currency}. Confira os rascunhos e publique-os pela sessão — ou no eBay. O preço da carta é usado quando está em {currency}.",
     condition: "Condição das cartas não graduadas",
     gradedNote: "Cartas em um slab graduado são anunciadas com a empresa avaliadora e a nota.",
     loadingCards: "Carregando cartas…",
@@ -43,6 +43,7 @@ const messages: Messages<typeof en> = {
     sold: "Vendida no eBay",
     live: "Ativa no eBay — um novo preço vale para o anúncio · {note}",
     draft: "Já é um rascunho no eBay — anunciá-la de novo o atualiza · {note}",
+    elsewhere: "No {site}: remova-a de lá para anunciá-la aqui",
   },
 };
 export default messages;

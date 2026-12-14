@@ -1,5 +1,5 @@
-/** The eBay sites card prices can be searched on, as `browse::SEARCH_MARKETS` lists them (keep the two the same):
- * the marketplace id, the site and the currency its listings are priced in. */
+/** The eBay sites cards are listed and searched on, as `sites::SITES` lists them (keep the two the same): the
+ * marketplace id, the site and the currency its listings are priced in. */
 export const EBAY_SITES = [
   { id: "EBAY_US", site: "ebay.com", currency: "USD" },
   { id: "EBAY_GB", site: "ebay.co.uk", currency: "GBP" },

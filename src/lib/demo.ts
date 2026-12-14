@@ -196,6 +196,21 @@ const ebaySetup = {
   locations: [{ id: "home", name: "Cardloader (Portland 97201 US)" }],
 };
 
+/** The seller's setup with the policies of a site (`marketplace`, else the saved one): each site has its own. */
+function setupOn(marketplace: unknown) {
+  const site = EBAY_SITES.find((s) => s.id === (marketplace || settings.ebay.marketplace)) ?? EBAY_SITES[0];
+  const setup = structuredClone(ebaySetup);
+  if (site.id === "EBAY_US") return setup;
+  const suffix = site.id.slice(5).toLowerCase();
+  const own = (p: { id: string; name: string }) => ({ id: `${p.id}-${suffix}`, name: `${p.name} (${site.site})` });
+  return {
+    ...setup,
+    fulfillmentPolicies: setup.fulfillmentPolicies.map(own),
+    paymentPolicies: setup.paymentPolicies.map(own),
+    returnPolicies: setup.returnPolicies.map(own),
+  };
+}
+
 const sessions: Session[] = [];
 const items = new Map<string, ItemDetail[]>();
 
@@ -925,6 +940,8 @@ function seed() {
   const listing = (status: EbayListing["status"], price: number | null, error: string | null = null) => ({
     status,
     price,
+    marketplace: "EBAY_US",
+    currency: "USD",
     listingId: status === "listed" || status === "sold" ? `1105530${binder.length}${Math.round(price ?? 0)}` : null,
     error,
   });
@@ -1472,9 +1489,16 @@ function editItems(ids: number[], edit: BulkEdit) {
   return { changed, skipped };
 }
 
+/** The site cards are listed on (Settings › Selling). */
+function sellingSite() {
+  return EBAY_SITES.find((s) => s.id === settings.ebay.marketplace) ?? EBAY_SITES[0];
+}
+
 function ebayPreview(i: ItemDetail): EbayPreview {
-  // Pikachu has no Ximilar price here, so the dialog asks for one.
-  const price = i.ebay?.price ?? (i.name === "Pikachu" ? null : i.price);
+  const { currency } = sellingSite();
+  // Pikachu has no Ximilar price here, so the dialog asks for one; a price in another currency isn't one there.
+  const own = i.name === "Pikachu" || i.priceCurrency !== currency ? null : i.price;
+  const price = (i.ebay?.currency === currency ? i.ebay.price : null) ?? own;
   return {
     itemId: i.id,
     seq: i.seq,
@@ -1487,6 +1511,7 @@ function ebayPreview(i: ItemDetail): EbayPreview {
     ],
     condition: slabbed(i) ? `Graded · ${i.slab!.company} ${i.slab!.grade}` : "Ungraded",
     price,
+    currency,
     ebay: i.ebay,
     problem: null,
   };
@@ -1674,12 +1699,12 @@ export function installDemo(snapshot?: Snapshot) {
           return structuredClone(settings);
         case "ebay_setup":
         case "ebay_opt_in":
-          return structuredClone(ebaySetup);
+          return setupOn(a.marketplace);
         case "ebay_create_location": {
           const key = `cardloader-${ebaySetup.locations.length + 1}`;
           ebaySetup.locations.push({ id: key, name: `Cardloader (${a.postalCode} ${a.country})` });
           settings.ebay.locationKey = key;
-          return structuredClone(ebaySetup);
+          return setupOn(a.marketplace);
         }
         case "ebay_preview":
           return (items.get(a.sessionId) ?? []).filter((i) => i.status === "done").map(ebayPreview);
@@ -1688,11 +1713,19 @@ export function installDemo(snapshot?: Snapshot) {
             (a.items as unknown as { itemId: number; price: number }[]).map((d) => [d.itemId, d.price]),
           );
           const cards = (items.get(a.sessionId) ?? []).filter((i) => prices.has(i.id));
+          const site = sellingSite();
           ebayDemo(a.sessionId, "drafts", cards, (i) => {
+            if (i.ebayOfferId && i.ebay && i.ebay.marketplace !== site.id) {
+              const on = EBAY_SITES.find((s) => s.id === i.ebay!.marketplace)?.site ?? i.ebay.marketplace;
+              i.ebay = { ...i.ebay, error: `this card is on ${on}: remove it there first to list it on ${site.site}` };
+              return;
+            }
             const live = i.ebay?.status === "listed";
             i.ebay = {
               status: live ? "listed" : "draft",
               price: prices.get(i.id)!,
+              marketplace: site.id,
+              currency: site.currency,
               listingId: i.ebay?.listingId ?? null,
               error: null,
             };
@@ -1717,7 +1750,7 @@ export function installDemo(snapshot?: Snapshot) {
           // A forced check finds the first listing sold.
           ebayDemo(a.sessionId, "refresh", listed, (i) => {
             if (a.force && i === listed[0]) {
-              i.sold = { at: now(), price: i.ebay!.price, currency: "USD", via: "eBay", picked: false };
+              i.sold = { at: now(), price: i.ebay!.price, currency: i.ebay!.currency, via: "eBay", picked: false };
               i.ebay = { ...i.ebay!, status: "sold" };
             }
           });

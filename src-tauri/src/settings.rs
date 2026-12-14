@@ -132,9 +132,10 @@ pub struct EbaySettings {
     /// Replaces eBay's hosts (tests); empty = eBay.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub api_base: String,
-    /// The site cards are listed on (EBAY_US only, `listing::MARKETPLACES`).
+    /// The site cards are listed on (`sites::SITES`). Business policies belong to one site, so choosing another
+    /// asks for its policies again.
     pub marketplace: String,
-    /// The site card prices are searched on (`browse::SEARCH_MARKETS`), unless a search names another.
+    /// The site card prices are searched on (`sites::SITES`), unless a search names another.
     pub search_marketplace: String,
     pub fulfillment_policy_id: String,
     pub payment_policy_id: String,
@@ -348,7 +349,8 @@ impl SettingsStore {
     }
 
     /// Replaces everything but the secrets and the eBay connection. A changed eBay keyset or environment
-    /// disconnects eBay.
+    /// disconnects eBay; another selling site drops the policies, which were the other site's, unless new ones
+    /// come with it.
     pub fn update(&self, mut new: Settings) -> Result<()> {
         let mut guard = self.settings.lock().unwrap();
         new.fallback_token = guard.fallback_token.clone();
@@ -369,10 +371,16 @@ impl SettingsStore {
         } else {
             guard.ebay.username.clone()
         };
-        if disconnect {
+        let old = &guard.ebay;
+        let same_policies = new.ebay.fulfillment_policy_id == old.fulfillment_policy_id
+            && new.ebay.payment_policy_id == old.payment_policy_id
+            && new.ebay.return_policy_id == old.return_policy_id;
+        if disconnect || (new.ebay.marketplace != old.marketplace && same_policies) {
             new.ebay.fulfillment_policy_id.clear();
             new.ebay.payment_policy_id.clear();
             new.ebay.return_policy_id.clear();
+        }
+        if disconnect {
             new.ebay.location_key.clear();
         }
         *guard = new;
@@ -649,5 +657,36 @@ mod tests {
 
         let reloaded = SettingsStore::load(dir.path().join("s.json"));
         assert_eq!(reloaded.get().fallback_secrets.len(), 1);
+    }
+
+    #[test]
+    fn another_selling_site_needs_its_own_policies() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SettingsStore::for_test(dir.path().join("s.json"), Settings::default(), "tok");
+        let mut edited = store.view().settings;
+        edited.ebay.fulfillment_policy_id = "us-ship".into();
+        edited.ebay.payment_policy_id = "us-pay".into();
+        edited.ebay.return_policy_id = "us-return".into();
+        edited.ebay.location_key = "home".into();
+        store.update(edited.clone()).unwrap();
+
+        edited.ebay.marketplace = "EBAY_DE".into();
+        store.update(edited.clone()).unwrap();
+        let ebay = store.get().ebay;
+        assert_eq!(ebay.marketplace, "EBAY_DE");
+        assert_eq!(
+            (&*ebay.fulfillment_policy_id, &*ebay.return_policy_id),
+            ("", "")
+        );
+        assert_eq!(ebay.location_key, "home", "a location serves every site");
+
+        edited.ebay.marketplace = "EBAY_FR".into();
+        edited.ebay.fulfillment_policy_id = "fr-ship".into();
+        store.update(edited).unwrap();
+        let ebay = store.get().ebay;
+        assert_eq!(
+            ebay.fulfillment_policy_id, "fr-ship",
+            "chosen with the site"
+        );
     }
 }

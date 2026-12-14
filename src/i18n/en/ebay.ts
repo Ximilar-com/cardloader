@@ -30,9 +30,9 @@ export default {
     starting: "Starting…",
     createDrafts: { one: "Create {count} draft", other: "Create {count} drafts" },
     intro:
-      "Each card becomes an unpublished listing (a draft) on eBay, with its pictures, at a fixed price. Check the drafts, then publish them from the session — or on eBay. Prices come from Ximilar where it has one.",
+      "Each card becomes an unpublished listing (a draft) on {site}, with its pictures, at a fixed price in {currency}. Check the drafts, then publish them from the session — or on eBay. A card’s own price is used when it is in {currency}.",
     introSandbox:
-      "Each card becomes an unpublished listing (a draft) on eBay’s sandbox, with its pictures, at a fixed price. Check the drafts, then publish them from the session — or on eBay. Prices come from Ximilar where it has one.",
+      "Each card becomes an unpublished listing (a draft) on eBay’s sandbox ({site}), with its pictures, at a fixed price in {currency}. Check the drafts, then publish them from the session — or on eBay. A card’s own price is used when it is in {currency}.",
     condition: "Condition of ungraded cards",
     gradedNote: "Cards in a graded slab are listed with their grader and grade.",
     loadingCards: "Loading cards…",
@@ -42,5 +42,6 @@ export default {
     sold: "Sold on eBay",
     live: "Live on eBay — a new price applies to the listing · {note}",
     draft: "A draft on eBay already — listing it again updates it · {note}",
+    elsewhere: "On {site}: remove it there to list it here",
   },
 };

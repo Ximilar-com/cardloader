@@ -359,15 +359,20 @@ ship eBay's client secret, and nothing runs on a server in between.
    own page.
 3. In **Settings → Selling**, choose the environment and enter the App ID, Cert ID and RuName, then **Connect eBay
    account** and agree on eBay's page. The login lasts about 18 months and is kept in the system keychain.
-4. Choose the shipping, payment and return policies and where cards ship from. Accounts without business policies
-   can turn them on there; create the policies in eBay's Seller Hub.
+4. Choose the eBay site you sell on (ebay.com, ebay.de, ebay.co.uk, ebay.fr, … 16 in all), then its shipping,
+   payment and return policies and where cards ship from. Policies belong to one site, so another site needs its
+   own. Accounts without business policies can turn them on there; create the policies in eBay's Seller Hub.
 5. On a finished session, **⋯ → List on eBay…** shows each identified card with its title, category and condition.
-   Prices come from Ximilar; cards without one need a price. **Create drafts** uploads the pictures and creates
-   unpublished listings, which you can check on eBay.
+   Prices are in the site's currency; a card's own price is used when it is in that currency, other cards need a
+   price. **Create drafts** uploads the pictures to eBay and creates unpublished listings, which you can check on
+   eBay.
 6. **Publish on eBay** makes the drafts live. The session shows how many are drafts, listed and sold; listings are
    checked again when the session is opened (at most every 10 minutes) or with the refresh button.
 
-Cards go to eBay US: trading cards to *CCG Individual Cards*, sports cards to *Sports Trading Card Singles*. A card
+Listings are written in the site's language: on ebay.de a card's item specifics are *Spiel*, *Kartenname*,
+*Edition*, *Kartennummer*, and the description is German; titles stay as the card's names are. A card on one site
+stays there until it is removed: list it on another site after **Remove from eBay**. Every site uses the same
+categories: trading cards go to *CCG Individual Cards*, sports cards to *Sports Trading Card Singles*. A card
 in a graded slab is listed as Graded with its grader, grade and certificate number; other cards as Ungraded in the
 condition chosen in the dialog (Ximilar's own grade is an estimate, not a professional grade). Comics go to *Comics
 & Graphic Novels* with their series title, issue number, publisher, year and era, and a slab's grader, grade (CGC

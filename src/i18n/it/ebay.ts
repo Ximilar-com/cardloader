@@ -31,9 +31,9 @@ const messages: Messages<typeof en> = {
     starting: "Avvio…",
     createDrafts: { one: "Crea {count} bozza", other: "Crea {count} bozze" },
     intro:
-      "Ogni carta diventa un’inserzione non pubblicata (una bozza) su eBay, con le sue foto, a prezzo fisso. Controlla le bozze, poi pubblicale dalla sessione — o su eBay. I prezzi vengono da Ximilar quando ne ha uno.",
+      "Ogni carta diventa un’inserzione non pubblicata (una bozza) su {site}, con le sue foto, a prezzo fisso in {currency}. Controlla le bozze, poi pubblicale dalla sessione — o su eBay. Si usa il prezzo della carta quando è in {currency}.",
     introSandbox:
-      "Ogni carta diventa un’inserzione non pubblicata (una bozza) nella sandbox di eBay, con le sue foto, a prezzo fisso. Controlla le bozze, poi pubblicale dalla sessione — o su eBay. I prezzi vengono da Ximilar quando ne ha uno.",
+      "Ogni carta diventa un’inserzione non pubblicata (una bozza) nella sandbox di eBay ({site}), con le sue foto, a prezzo fisso in {currency}. Controlla le bozze, poi pubblicale dalla sessione — o su eBay. Si usa il prezzo della carta quando è in {currency}.",
     condition: "Condizione delle carte non gradate",
     gradedNote: "Le carte in uno slab gradato vengono messe in vendita con l’ente di gradazione e il voto.",
     loadingCards: "Caricamento carte…",
@@ -43,6 +43,7 @@ const messages: Messages<typeof en> = {
     sold: "Venduta su eBay",
     live: "In vendita su eBay — un nuovo prezzo si applica all’inserzione · {note}",
     draft: "Già in bozza su eBay — rimetterla in vendita la aggiorna · {note}",
+    elsewhere: "Su {site}: rimuovila da lì per metterla in vendita qui",
   },
 };
 export default messages;

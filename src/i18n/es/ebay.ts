@@ -31,9 +31,9 @@ const messages: Messages<typeof en> = {
     starting: "Iniciando…",
     createDrafts: { one: "Crear {count} borrador", other: "Crear {count} borradores" },
     intro:
-      "Cada carta se convierte en un anuncio sin publicar (un borrador) en eBay, con sus fotos y a precio fijo. Revisa los borradores y luego publícalos desde la sesión o en eBay. Los precios vienen de Ximilar cuando los tiene.",
+      "Cada carta se convierte en un anuncio sin publicar (un borrador) en {site}, con sus fotos y a precio fijo en {currency}. Revisa los borradores y luego publícalos desde la sesión o en eBay. Se usa el precio de la carta cuando está en {currency}.",
     introSandbox:
-      "Cada carta se convierte en un anuncio sin publicar (un borrador) en el sandbox de eBay, con sus fotos y a precio fijo. Revisa los borradores y luego publícalos desde la sesión o en eBay. Los precios vienen de Ximilar cuando los tiene.",
+      "Cada carta se convierte en un anuncio sin publicar (un borrador) en el sandbox de eBay ({site}), con sus fotos y a precio fijo en {currency}. Revisa los borradores y luego publícalos desde la sesión o en eBay. Se usa el precio de la carta cuando está en {currency}.",
     condition: "Estado de las cartas sin gradar",
     gradedNote: "Las cartas en un slab gradado se anuncian con su empresa de gradación y su nota.",
     loadingCards: "Cargando cartas…",
@@ -43,6 +43,7 @@ const messages: Messages<typeof en> = {
     sold: "Vendida en eBay",
     live: "Publicada en eBay: un precio nuevo se aplica al anuncio · {note}",
     draft: "Ya es un borrador en eBay: anunciarla de nuevo lo actualiza · {note}",
+    elsewhere: "En {site}: quítala de allí para anunciarla aquí",
   },
 };
 export default messages;

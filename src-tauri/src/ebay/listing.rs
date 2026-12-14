@@ -2,12 +2,14 @@
 //! title, item specifics, and the inventory item and offer the Inventory API takes.
 //!
 //! Trading cards go to CCG Individual Cards (183454), sports cards to Sports Trading Card Singles
-//! (261328), comics to Comics & Graphic Novels (259104). A card is "Graded" only when it is in a slab whose label
-//! was read — Ximilar's own grade estimates a condition, it isn't a professional grade.
+//! (261328), comics to Comics & Graphic Novels (259104), the same ids on every site. A card is "Graded" only when it
+//! is in a slab whose label was read — Ximilar's own grade estimates a condition, it isn't a professional grade.
+//! Item specifics and the description are in the selling site's language (`sites::Words`).
 
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 
+use crate::ebay::sites::{site_of, Site, Words};
 use crate::ebay::title;
 pub use crate::model::CardCondition;
 use crate::model::{EbayListing, ItemSummary, SlabLabel, TitleField, TitleTemplate};
@@ -20,31 +22,6 @@ pub const MAX_TITLE: usize = 80;
 const MAX_ASPECT: usize = 65;
 const MAX_SKU: usize = 50;
 const MAX_CERT: usize = 30;
-
-pub struct Marketplace {
-    pub id: &'static str,
-    pub currency: &'static str,
-    /// The inventory item's `locale`.
-    pub locale: &'static str,
-    pub language: &'static str,
-}
-
-/// The marketplaces cardloader lists on; the category and condition ids below are EBAY_US's.
-const MARKETPLACES: &[Marketplace] = &[Marketplace {
-    id: "EBAY_US",
-    currency: "USD",
-    locale: "en_US",
-    language: "en-US",
-}];
-
-impl Marketplace {
-    pub fn of(id: &str) -> &'static Marketplace {
-        MARKETPLACES
-            .iter()
-            .find(|m| m.id == id)
-            .unwrap_or(&MARKETPLACES[0])
-    }
-}
 
 /// What a listing setup still lacks, if anything.
 pub fn setup_missing(cfg: &EbaySettings) -> Option<&'static str> {
@@ -96,7 +73,7 @@ impl Kind {
         }
     }
 
-    /// EBAY_US's category a listing goes in.
+    /// The category a listing goes in (every site has it).
     pub fn category(self) -> &'static str {
         match self {
             Kind::Tcg => "183454",
@@ -334,20 +311,6 @@ fn format_grade(grade: f64) -> String {
     }
 }
 
-/// How eBay names a game in the "Game" item specific.
-fn ebay_game(game: &str) -> String {
-    match game {
-        "Pokemon" => "Pokémon TCG",
-        "Magic The Gathering" => "Magic: The Gathering",
-        "YuGiOh!" => "Yu-Gi-Oh! TCG",
-        "One Piece" => "One Piece Card Game",
-        "Lorcana" => "Disney Lorcana",
-        "Lotr" => "The Lord of the Rings",
-        other => other,
-    }
-    .to_string()
-}
-
 /// How sellers write a game in titles.
 pub(crate) fn title_game(game: &str) -> &str {
     match game {
@@ -385,39 +348,46 @@ fn clip(text: &str, limit: usize) -> String {
     text.trim().chars().take(limit).collect()
 }
 
-/// Item specifics. A card's grade and certification go in condition descriptors, not here (eBay retired those);
-/// a comic's stay here, as comics have no descriptors.
-pub fn aspects(item: &ItemSummary, listing: &Listing) -> Map<String, Value> {
+/// Item specifics in the site's language. A card's grade and certification go in condition descriptors, not here
+/// (eBay retired those); a comic's stay here, as comics have no descriptors.
+pub fn aspects(item: &ItemSummary, listing: &Listing, words: &Words) -> Map<String, Value> {
     let card = &item.card;
+    let w = words;
     let pairs: Vec<(&str, String)> = match listing.kind {
         Kind::Tcg => vec![
-            ("Game", ebay_game(&card.subcategory)),
-            ("Card Name", card.name.clone()),
-            ("Set", card.set_name.clone()),
-            ("Card Number", card.card_number.clone()),
-            ("Year Manufactured", card.year.clone()),
+            (w.game, w.game_value(&card.subcategory)),
+            (w.card_name, card.name.clone()),
+            (w.set, card.set_name.clone()),
+            (w.card_number, card.card_number.clone()),
+            (w.year, card.year.clone()),
         ],
         Kind::Sport => vec![
-            ("Sport", card.subcategory.clone()),
-            ("Player/Athlete", card.name.clone()),
-            ("Set", card.set_name.clone()),
-            ("Card Number", card.card_number.clone()),
-            ("Year Manufactured", card.year.clone()),
+            (w.sport, w.sport_value(&card.subcategory)),
+            (w.player, card.name.clone()),
+            (w.set, card.set_name.clone()),
+            (w.card_number, card.card_number.clone()),
+            (w.year, card.year.clone()),
         ],
         Kind::Comic => {
             let year = year_of(&card.year);
+            let era = year
+                .parse()
+                .ok()
+                .and_then(|y| w.era_of(y))
+                .unwrap_or_default();
             let mut pairs = vec![
-                ("Series Title", card.name.clone()),
-                ("Issue Number", card.card_number.clone()),
-                ("Publisher", card.set_name.clone()),
-                ("Publication Year", year.clone()),
-                ("Era", era(&year).to_string()),
+                (w.series, card.name.clone()),
+                (w.issue, card.card_number.clone()),
+                (w.publisher, card.set_name.clone()),
+                (w.publication_year, year.clone()),
+                (w.era, era.to_string()),
             ];
             if let Some(g) = &listing.graded {
+                let grade = g.grade.parse().ok().and_then(|n| w.grade_of(n));
                 pairs.extend([
-                    ("Professional Grader", comic_grader(&g.grader)),
-                    ("Grade", comic_grade_name(&g.grade)),
-                    ("Certification Number", g.certificate.clone()),
+                    (w.grader, comic_grader(&g.grader)),
+                    (w.grade, grade.unwrap_or_default().to_string()),
+                    (w.certificate, g.certificate.clone()),
                 ]);
             }
             pairs
@@ -438,66 +408,16 @@ pub(crate) fn year_of(date: &str) -> String {
         .unwrap_or_else(|| date.trim().to_string())
 }
 
-/// eBay's "Era" of a comic by its year.
-fn era(year: &str) -> &'static str {
-    match year.parse::<u32>() {
-        Ok(y) if y < 1938 => "",
-        Ok(y) if y <= 1955 => "Golden Age (1938-55)",
-        Ok(y) if y <= 1969 => "Silver Age (1956-69)",
-        Ok(y) if y <= 1983 => "Bronze Age (1970-83)",
-        Ok(y) if y <= 1991 => "Copper Age (1984-91)",
-        Ok(_) => "Modern Age (1992-Now)",
-        Err(_) => "",
-    }
-}
-
 /// How eBay names a comic grader.
 fn comic_grader(grader: &str) -> String {
     match grader {
         "CGC" => "Certified Guaranty Company (CGC)",
         "CBCS" => "Comic Book Certification Service (CBCS)",
         "PGX" => "Professional Grading Experts (PGX)",
+        "PSA" => "Professional Sports Authenticator (PSA)",
         other => other,
     }
     .to_string()
-}
-
-/// A comic's grade with its name on the 10-point scale: "9.8 Near Mint/Mint".
-fn comic_grade_name(grade: &str) -> String {
-    const NAMES: &[(f64, &str)] = &[
-        (10.0, "Gem Mint"),
-        (9.9, "Mint"),
-        (9.8, "Near Mint/Mint"),
-        (9.6, "Near Mint+"),
-        (9.4, "Near Mint"),
-        (9.2, "Near Mint-"),
-        (9.0, "Very Fine/Near Mint"),
-        (8.5, "Very Fine+"),
-        (8.0, "Very Fine"),
-        (7.5, "Very Fine-"),
-        (7.0, "Fine/Very Fine"),
-        (6.5, "Fine+"),
-        (6.0, "Fine"),
-        (5.5, "Fine-"),
-        (5.0, "Very Good/Fine"),
-        (4.5, "Very Good+"),
-        (4.0, "Very Good"),
-        (3.5, "Very Good-"),
-        (3.0, "Good/Very Good"),
-        (2.5, "Good+"),
-        (2.0, "Good"),
-        (1.8, "Good-"),
-        (1.5, "Fair/Good"),
-        (1.0, "Fair"),
-        (0.5, "Poor"),
-    ];
-    let Ok(number) = grade.parse::<f64>() else {
-        return grade.to_string();
-    };
-    match NAMES.iter().find(|(n, _)| (n - number).abs() < 0.05) {
-        Some((n, name)) => format!("{n:.1} {name}"),
-        None => format!("{number:.1}"),
-    }
 }
 
 /// eBay's condition and its descriptors (none for a comic).
@@ -544,13 +464,15 @@ fn escape(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-pub fn description(item: &ItemSummary, listing: &Listing) -> String {
+/// The listing's description, in the site's language.
+pub fn description(item: &ItemSummary, listing: &Listing, words: &Words) -> String {
     let card = &item.card;
+    let text = &words.text;
     let comic = listing.kind == Kind::Comic;
     let labels = if comic {
-        ["Publisher", "Issue", "Cover date"]
+        [text.publisher, text.issue, text.cover_date]
     } else {
-        ["Set", "Number", "Year"]
+        [text.set, text.number, text.year]
     };
     let mut facts = vec![];
     for (label, value) in labels
@@ -565,27 +487,37 @@ pub fn description(item: &ItemSummary, listing: &Listing) -> String {
         let cert = if g.certificate.is_empty() {
             String::new()
         } else {
-            format!(", certificate {}", escape(&g.certificate))
+            format!(", {} {}", text.certificate, escape(&g.certificate))
         };
         facts.push(format!(
-            "<li>Graded: {} {}{cert}</li>",
+            "<li>{}: {} {}{cert}</li>",
+            text.graded,
             escape(&g.grader),
             escape(&g.grade)
         ));
     }
     format!(
-        "<p><b>{}</b></p><ul>{}</ul><p>The pictures show the {} you will receive.</p>",
+        "<p><b>{}</b></p><ul>{}</ul><p>{}</p>",
         escape(&listing.title),
         facts.join(""),
-        if comic { "comic" } else { "card" }
+        if comic { text.comic } else { text.card }
     )
 }
 
-/// The card's SKU: the session's and the card's ids (event ids repeat across sessions).
-pub fn sku(session_id: &str, event_id: &str) -> String {
+/// The card's SKU on a site: the session's and the card's ids (event ids repeat across sessions), and the site
+/// unless it is ebay.com, since eBay offers one SKU on one site only.
+pub fn sku(session_id: &str, event_id: &str, site: &Site) -> String {
     let alnum = |s: &str| -> String { s.chars().filter(char::is_ascii_alphanumeric).collect() };
     let session: String = alnum(session_id).chars().take(8).collect();
-    format!("cl-{session}-{}", alnum(event_id))
+    let on = if site.is_us() {
+        String::new()
+    } else {
+        format!(
+            "{}-",
+            site.id.trim_start_matches("EBAY_").to_ascii_lowercase()
+        )
+    };
+    format!("cl-{session}-{on}{}", alnum(event_id))
         .chars()
         .take(MAX_SKU)
         .collect()
@@ -596,18 +528,18 @@ pub fn inventory_item(
     item: &ItemSummary,
     listing: &Listing,
     sku: &str,
-    market: &Marketplace,
+    site: &Site,
     ungraded: CardCondition,
     images: &[String],
 ) -> Value {
     let (condition, descriptors) = condition(listing, ungraded);
     json!({
         "sku": sku,
-        "locale": market.locale,
+        "locale": site.locale,
         "product": {
             "title": listing.title,
-            "description": description(item, listing),
-            "aspects": aspects(item, listing),
+            "description": description(item, listing, site.words),
+            "aspects": aspects(item, listing, site.words),
             "imageUrls": images,
         },
         "condition": condition,
@@ -624,14 +556,14 @@ pub fn offer(
     cfg: &EbaySettings,
     price: f64,
 ) -> Value {
-    let market = Marketplace::of(&cfg.marketplace);
+    let site = site_of(&cfg.marketplace);
     json!({
         "sku": sku,
-        "marketplaceId": market.id,
+        "marketplaceId": site.id,
         "format": "FIXED_PRICE",
         "availableQuantity": 1,
         "categoryId": listing.kind.category(),
-        "listingDescription": description(item, listing),
+        "listingDescription": description(item, listing, site.words),
         "listingDuration": "GTC",
         "listingPolicies": {
             "fulfillmentPolicyId": cfg.fulfillment_policy_id,
@@ -639,7 +571,7 @@ pub fn offer(
             "returnPolicyId": cfg.return_policy_id,
         },
         "merchantLocationKey": cfg.location_key,
-        "pricingSummary": {"price": {"value": format!("{price:.2}"), "currency": market.currency}},
+        "pricingSummary": {"price": {"value": format!("{price:.2}"), "currency": site.currency}},
     })
 }
 
@@ -657,8 +589,10 @@ pub struct Preview {
     pub left_out: Vec<TitleField>,
     pub category: Option<String>,
     pub condition: Option<String>,
-    /// The price it is offered at, else Ximilar's price.
+    /// The price it is offered at, else the card's own, in `currency`.
     pub price: Option<f64>,
+    /// The selling site's currency: the price's, and the one the dialog asks for.
+    pub currency: String,
     pub ebay: Option<EbayListing>,
     /// Why it can't be listed.
     pub problem: Option<String>,
@@ -675,14 +609,16 @@ impl Preview {
     }
 }
 
-pub fn preview(item: &ItemSummary, titles: &[TitleTemplate]) -> Preview {
+/// How the card would be listed on `site`. A price in another currency isn't one there: the user sets it.
+pub fn preview(item: &ItemSummary, titles: &[TitleTemplate], site: &Site) -> Preview {
     let planned = plan(item, titles);
     let (custom_title, left_out) = Preview::titled(&planned);
     let price = item
         .ebay
         .as_ref()
+        .filter(|e| e.currency == site.currency)
         .and_then(|e| e.price)
-        .or(item.usd_price())
+        .or(item.price_in(site.currency))
         .filter(|p| p.is_finite() && *p > 0.0)
         .map(|p| (p * 100.0).round() / 100.0);
     Preview {
@@ -701,6 +637,7 @@ pub fn preview(item: &ItemSummary, titles: &[TitleTemplate]) -> Preview {
             .map(|l| l.kind.category_name().to_string()),
         condition: planned.as_ref().ok().map(Listing::condition_label),
         price,
+        currency: site.currency.to_string(),
         ebay: item.ebay.clone(),
         problem: planned.err(),
     }
@@ -709,6 +646,7 @@ pub fn preview(item: &ItemSummary, titles: &[TitleTemplate]) -> Preview {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ebay::sites::US;
     use crate::model::{CardFields, ItemStatus, SlabLabel};
 
     /// Without templates of the user's, as most of these cards are listed.
@@ -717,7 +655,12 @@ mod tests {
     }
 
     fn preview(item: &ItemSummary) -> Preview {
-        super::preview(item, &[])
+        super::preview(item, &[], US)
+    }
+
+    /// Item specifics on ebay.com.
+    fn on_us(item: &ItemSummary, listing: &Listing) -> Map<String, Value> {
+        super::aspects(item, listing, US.words)
     }
 
     fn card(id_type: &str, subcategory: &str, slab: Option<(&str, &str, &str)>) -> ItemSummary {
@@ -822,11 +765,16 @@ mod tests {
             "400011"
         );
         assert_eq!(sport.title, "2023 Obsidian Flames Charizard ex #125");
-        let aspects = aspects(&card("sport", "Baseball", None), &sport);
+        let aspects = on_us(&card("sport", "Baseball", None), &sport);
         assert_eq!(aspects["Player/Athlete"], json!(["Charizard ex"]));
         assert_eq!(aspects["Sport"], json!(["Baseball"]));
-        let aspects = super::aspects(&card("tcg", "Pokemon", None), &tcg);
+        let aspects = on_us(&card("tcg", "Pokemon", None), &tcg);
         assert_eq!(aspects["Game"], json!(["Pokémon TCG"]));
+        let hockey = card("sport", "Hockey", None);
+        assert_eq!(
+            on_us(&hockey, &plan(&hockey).unwrap())["Sport"],
+            json!(["Ice Hockey"])
+        );
     }
 
     #[test]
@@ -876,14 +824,14 @@ mod tests {
             condition(&raw, CardCondition::VeryGood),
             ("USED_GOOD", json!([]))
         );
-        let aspects = aspects(&comic(None), &raw);
+        let aspects = on_us(&comic(None), &raw);
         assert_eq!(aspects["Series Title"], json!(["Amazing Spider-Man"]));
         assert_eq!(aspects["Issue Number"], json!(["300"]));
         assert_eq!(aspects["Publisher"], json!(["Marvel"]));
         assert_eq!(aspects["Publication Year"], json!(["1988"]));
-        assert_eq!(aspects["Era"], json!(["Copper Age (1984-91)"]));
+        assert_eq!(aspects["Era"], json!(["Copper Age (1984-1991)"]));
         assert!(!aspects.contains_key("Grade"));
-        assert!(description(&comic(None), &raw).contains("the comic you will receive"));
+        assert!(description(&comic(None), &raw, US.words).contains("the comic you will receive"));
 
         // CGC grades in tenths; the grade goes in item specifics, as comics have no descriptors.
         let slab = comic(Some(("CGC", "NM/M 9.8", "1234567001")));
@@ -894,7 +842,7 @@ mod tests {
             condition(&graded, CardCondition::Poor),
             ("LIKE_NEW", json!([]))
         );
-        let aspects = super::aspects(&slab, &graded);
+        let aspects = on_us(&slab, &graded);
         assert_eq!(
             aspects["Professional Grader"],
             json!(["Certified Guaranty Company (CGC)"])
@@ -932,12 +880,83 @@ mod tests {
     }
 
     #[test]
-    fn skus_are_short_and_plain() {
+    fn skus_are_short_and_plain_and_one_sites() {
+        let session = "1b4e28ba-2fa1-41d2-883f-0016d3cca427";
+        assert_eq!(sku(session, "a1b2c3", US), "cl-1b4e28ba-a1b2c3");
         assert_eq!(
-            sku("1b4e28ba-2fa1-41d2-883f-0016d3cca427", "a1b2c3"),
-            "cl-1b4e28ba-a1b2c3"
+            sku(session, "a1b2c3", site_of("EBAY_DE")),
+            "cl-1b4e28ba-de-a1b2c3"
         );
-        assert_eq!(sku("s", &"f".repeat(80)).len(), MAX_SKU);
+        assert_eq!(sku("s", &"f".repeat(80), US).len(), MAX_SKU);
+    }
+
+    #[test]
+    fn a_listing_on_ebay_de_is_in_german_and_euros() {
+        let de = site_of("EBAY_DE");
+        let mut item = card("tcg", "One Piece", None);
+        item.price = Some(20.0);
+        item.price_currency = "EUR".into();
+        let listing = plan(&item).unwrap();
+        let entry = inventory_item(
+            &item,
+            &listing,
+            "cl-1-de-a",
+            de,
+            CardCondition::Excellent,
+            &[],
+        );
+        assert_eq!(entry["locale"], "de_DE");
+        let specifics = &entry["product"]["aspects"];
+        assert_eq!(specifics["Spiel"], json!(["One Piece Sammelkartenspiel"]));
+        assert_eq!(specifics["Kartenname"], json!(["Charizard ex"]));
+        assert_eq!(specifics["Edition"], json!(["Obsidian Flames"]));
+        assert_eq!(specifics["Kartennummer"], json!(["125"]));
+        assert!(specifics.get("Game").is_none());
+        assert_eq!(
+            entry["conditionDescriptors"],
+            json!([{"name": "40001", "values": ["400015"]}]),
+            "the same descriptors on every site"
+        );
+        let description = entry["product"]["description"].as_str().unwrap();
+        assert!(
+            description.contains("<li>Nummer: 125</li>"),
+            "{description}"
+        );
+        assert!(description.contains("die Sie erhalten"));
+
+        let cfg = EbaySettings {
+            marketplace: "EBAY_DE".into(),
+            ..Default::default()
+        };
+        let offer = offer(&item, &listing, "cl-1-de-a", &cfg, 19.9);
+        assert_eq!(offer["marketplaceId"], "EBAY_DE");
+        assert_eq!(offer["categoryId"], "183454");
+        assert_eq!(
+            offer["pricingSummary"]["price"],
+            json!({"value": "19.90", "currency": "EUR"})
+        );
+        // The card's euro price is its price there; on ebay.com it has none.
+        let on_de = super::preview(&item, &[], de);
+        assert_eq!((on_de.price, &*on_de.currency), (Some(20.0), "EUR"));
+        assert_eq!(preview(&item).price, None);
+
+        let soccer = card("sport", "Soccer", None);
+        let specifics = super::aspects(&soccer, &plan(&soccer).unwrap(), de.words);
+        assert_eq!(specifics["Sportart"], json!(["Fußball"]));
+        assert_eq!(specifics["Spieler/Sportler"], json!(["Charizard ex"]));
+
+        let slab = comic(Some(("CGC", "NM/M 9.8", "1234567001")));
+        let specifics = super::aspects(&slab, &plan(&slab).unwrap(), de.words);
+        assert_eq!(specifics["Serie"], json!(["Amazing Spider-Man"]));
+        assert_eq!(specifics["Epoche"], json!(["Copper Age (1984-1991)"]));
+        assert_eq!(
+            specifics["Bewertung"],
+            json!(["9.8 NM/M Near Mint/Mint (Zustand 0)"])
+        );
+        assert_eq!(
+            specifics["Bewertungsexperte"],
+            json!(["Certified Guaranty Company (CGC)"])
+        );
     }
 
     #[test]

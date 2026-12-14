@@ -213,6 +213,9 @@ export interface EbayListing {
   /** null: nothing is on eBay yet (the first attempt failed, see `error`). */
   status: EbayStatus | null;
   price: number | null;
+  /** The site the offer is on (`EBAY_SITES`), and the price's currency. */
+  marketplace: string;
+  currency: string;
   listingId: string | null;
   error: string | null;
 }
@@ -701,8 +704,10 @@ export interface EbayPreview {
   leftOut: TitleField[];
   category: string | null;
   condition: string | null;
-  /** The price it is offered at, else Ximilar's price. */
+  /** The price it is offered at, else the card's own, in `currency`. */
   price: number | null;
+  /** The selling site's currency: the price's, and the one the dialog asks for. */
+  currency: string;
   ebay: EbayListing | null;
   /** Why it can't be listed. */
   problem: string | null;
@@ -1136,10 +1141,11 @@ export const api = {
   /** Connects with the address (or code) eBay showed after consent. */
   ebayConnectWith: (text: string) => invoke<SettingsView>("ebay_connect_with", { text }),
   ebayDisconnect: () => invoke<SettingsView>("ebay_disconnect"),
-  ebaySetup: () => invoke<EbaySetup>("ebay_setup"),
-  ebayOptIn: () => invoke<EbaySetup>("ebay_opt_in"),
-  ebayCreateLocation: (postalCode: string, country: string) =>
-    invoke<EbaySetup>("ebay_create_location", { postalCode, country }),
+  /** The seller's policies on `marketplace` (the site chosen in Settings, saved or not) and locations. */
+  ebaySetup: (marketplace?: string) => invoke<EbaySetup>("ebay_setup", { marketplace: marketplace ?? null }),
+  ebayOptIn: (marketplace?: string) => invoke<EbaySetup>("ebay_opt_in", { marketplace: marketplace ?? null }),
+  ebayCreateLocation: (postalCode: string, country: string, marketplace?: string) =>
+    invoke<EbaySetup>("ebay_create_location", { postalCode, country, marketplace: marketplace ?? null }),
   ebayPreview: (sessionId: string) => invoke<EbayPreview[]>("ebay_preview", { sessionId }),
   /** Unpublished offers (drafts) at these prices; progress arrives through onEbayProgress. */
   ebayCreateDrafts: (sessionId: string, items: { itemId: number; price: number }[], condition: CardCondition) =>

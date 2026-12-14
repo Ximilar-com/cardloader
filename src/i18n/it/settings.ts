@@ -295,7 +295,10 @@ const messages: Messages<typeof en> = {
     },
     listings: {
       title: "Inserzioni",
-      text: "Cosa usano le nuove inserzioni. Le carte vengono messe in vendita su eBay US (EBAY_US), con prezzi in dollari USA, una copia ciascuna, a prezzo fisso fino alla vendita.",
+      text: "Cosa usano le nuove inserzioni. Le carte vengono messe in vendita sul sito scelto qui, con prezzi nella sua valuta, una copia ciascuna, a prezzo fisso fino alla vendita.",
+      site: "Vendi su",
+      siteHint:
+        "Le inserzioni lì sono scritte nella sua lingua e con prezzi nella sua valuta. Le regole di spedizione, pagamento e restituzione appartengono a un sito: sceglile di nuovo per un altro.",
       loading: "Caricamento del tuo account eBay…",
       policiesOff:
         "Le regole aziendali sono disattivate per questo account, ma le inserzioni ne hanno bisogno. Attivale, poi crea le regole di spedizione, pagamento e reso in Seller Hub.",
