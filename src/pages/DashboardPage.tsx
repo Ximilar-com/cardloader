@@ -41,8 +41,8 @@ import {
 } from "../lib/format";
 
 const SOURCE_ICONS = { folder: FolderOpen, watch_folder: Eye, scanner: ScanLine, csv: FileSpreadsheet };
-/** 53 weeks: the heatmap's columns. */
-const HEATMAP_DAYS = 53 * 7;
+/** Enough days for the activity chart's 53 weeks, whichever day a week starts on. */
+const ACTIVITY_DAYS = 53 * 7;
 
 /** A local date as the backend's day key, `YYYY-MM-DD`. */
 function dayKey(d: Date): string {
@@ -54,11 +54,11 @@ function daysBack(n: number, from = new Date()): Date {
   return new Date(from.getFullYear(), from.getMonth(), from.getDate() - n);
 }
 
-/** Short weekday names for the heatmap's rows (Sunday first), every other one blank as space allows. */
-function weekdayRows(): string[] {
-  const format = new Intl.DateTimeFormat(locale(), { weekday: "short" });
-  // 2024-01-07 was a Sunday.
-  return Array.from({ length: 7 }, (_, i) => (i % 2 === 1 ? format.format(new Date(2024, 0, 7 + i)) : ""));
+/** A step of 1, 2 or 5 times a power of ten that splits `max` into about three gridlines. */
+function niceStep(max: number): number {
+  const rough = max / 3;
+  const power = 10 ** Math.floor(Math.log10(Math.max(1, rough)));
+  return Math.max(1, [1, 2, 5, 10].map((m) => m * power).find((step) => step >= rough) ?? 10 * power);
 }
 
 export default function DashboardPage() {
@@ -75,7 +75,7 @@ export default function DashboardPage() {
     const fail = (e: unknown) => setError(errorText(e));
     api.getSettings().then(setSettings).catch(fail);
     api
-      .dashboardActivity(HEATMAP_DAYS)
+      .dashboardActivity(ACTIVITY_DAYS)
       .then((days) => {
         setCards(new Map(days.map((d) => [d.date, d.cards])));
         const week = dayKey(daysBack(6));
@@ -136,7 +136,7 @@ export default function DashboardPage() {
               {settings && <Defaults settings={settings} />}
             </Card>
           </div>
-          <Card title={t("dashboard.activity")}>{cards && <Heatmap cards={cards} />}</Card>
+          <Card title={t("dashboard.activity")}>{cards && <WeeklyActivity cards={cards} />}</Card>
           <Card
             title={t("dashboard.lastSessions")}
             action={
@@ -226,106 +226,127 @@ function WeekBars({ cards }: { cards: Map<string, number> }) {
   );
 }
 
-/** Heatmap shades, from a few cards to the busiest day's. */
-const LEVELS = ["bg-accent/30", "bg-accent/55", "bg-accent/80", "bg-accent"];
-
-/** One square per day for the last 53 weeks, darker the more cards were analysed that day. */
-function Heatmap({ cards }: { cards: Map<string, number> }) {
+/** Cards analysed in each of the last 53 weeks (this one so far, last), on a scale, with the year's figures. */
+function WeeklyActivity({ cards }: { cards: Map<string, number> }) {
   const t = useT();
-  const [hover, setHover] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
   const today = new Date();
-  // Columns are weeks starting on Sunday; the last one is the current week, up to today.
-  const start = daysBack(today.getDay() + 52 * 7, today);
-  const weeks: Date[][] = [];
-  for (let d = start; d <= today; d = daysBack(-1, d)) {
-    if (d.getDay() === 0) weeks.push([]);
-    weeks[weeks.length - 1].push(d);
-  }
-  const active = [...cards.values()].filter((n) => n > 0).length;
-  const busiest = Math.max(1, ...cards.values());
-  const CELL = 14;
-  const GAP = 3;
-  const dateOf = (d: Date) => d.toLocaleDateString(locale(), { dateStyle: "medium" });
+  // Weeks run Monday to Sunday (ISO 8601), whatever the app's language: English would otherwise start them on Sunday.
+  const thisWeek = daysBack((today.getDay() + 6) % 7, today);
+  const weeks = Array.from({ length: 53 }, (_, i) => {
+    const start = daysBack((52 - i) * 7, thisWeek);
+    const all = Array.from({ length: 7 }, (_, d) => daysBack(-d, start));
+    const days = all.filter((d) => d <= today);
+    const counts = days.map((d) => cards.get(dayKey(d)) ?? 0);
+    return {
+      start,
+      end: days[days.length - 1],
+      // A month's name goes under the week its 1st falls in.
+      month: all.find((d) => d.getDate() === 1),
+      n: counts.reduce((sum, n) => sum + n, 0),
+      active: counts.filter((n) => n > 0).length,
+    };
+  });
+  const total = weeks.reduce((sum, w) => sum + w.n, 0);
+  if (!total) return <p className="text-sm text-slate-600 dark:text-slate-400">{t("dashboard.weekly.none")}</p>;
+
+  const activeDays = weeks.reduce((sum, w) => sum + w.active, 0);
+  const busiest = weeks.reduce((best, w) => (w.n > best.n ? w : best));
+  const step = niceStep(busiest.n);
+  const top = Math.ceil(busiest.n / step) * step;
+  const ticks = Array.from({ length: top / step + 1 }, (_, i) => i * step);
+  const PLOT = 160;
+  const range = (w: (typeof weeks)[number]) =>
+    new Intl.DateTimeFormat(locale(), {
+      month: "short",
+      day: "numeric",
+      year: w.start.getFullYear() === today.getFullYear() ? undefined : "numeric",
+    }).formatRange(w.start, w.end);
+  const figures: [string, string][] = [
+    [total.toLocaleString(locale()), t("dashboard.weekly.total", { count: total })],
+    [activeDays.toLocaleString(locale()), t("dashboard.weekly.activeDays", { count: activeDays })],
+    [busiest.n.toLocaleString(locale()), t("dashboard.weekly.busiest", { count: busiest.n, range: range(busiest) })],
+  ];
 
   return (
     <div>
-      <p className="mb-3 text-sm text-slate-500">{t("dashboard.heatmap.activeDays", { count: active })}</p>
-      <div className="relative overflow-x-auto">
-        <div className="flex gap-[3px] pl-8" style={{ height: 16 }}>
-          {weeks.map((week, i) => {
-            const first = week[0];
-            const label = first.getDate() <= 7 ? first.toLocaleDateString(locale(), { month: "short" }) : "";
-            return (
-              <div key={i} className="relative shrink-0 text-[10px] text-slate-500" style={{ width: CELL }}>
-                <span className="absolute left-0 whitespace-nowrap">{label}</span>
-              </div>
-            );
-          })}
-        </div>
-        <div className="flex">
-          <div
-            className="grid w-8 shrink-0 text-[10px] text-slate-500"
-            style={{ gridTemplateRows: `repeat(7, ${CELL}px)`, rowGap: GAP }}
-          >
-            {weekdayRows().map((d, i) => (
-              <span key={i} className="leading-3">
-                {d}
-              </span>
-            ))}
+      <dl className="mb-5 flex flex-wrap gap-x-10 gap-y-3">
+        {figures.map(([value, label]) => (
+          <div key={label} className="flex flex-col-reverse">
+            <dt className="text-sm text-slate-600 dark:text-slate-400">{label}</dt>
+            <dd className="text-xl font-semibold">{value}</dd>
           </div>
-          <div className="flex gap-[3px]" onMouseLeave={() => setHover(null)}>
-            {weeks.map((week, i) => (
-              <div key={i} className="grid" style={{ gridTemplateRows: `repeat(7, ${CELL}px)`, rowGap: GAP }}>
-                {week.map((d) => {
-                  const n = cards.get(dayKey(d)) ?? 0;
-                  return (
-                    <div
-                      key={dayKey(d)}
-                      className={clsx(
-                        "rounded-[3px]",
-                        n > 0 ? LEVELS[Math.min(3, Math.floor((n / busiest) * 4))] : "bg-slate-200 dark:bg-slate-800",
-                        "hover:ring-2 hover:ring-slate-400/60",
-                      )}
-                      style={{ width: CELL, height: CELL, gridRow: d.getDay() + 1 }}
-                      onMouseEnter={(e) => {
-                        const box = e.currentTarget.getBoundingClientRect();
-                        const parent = e.currentTarget.closest(".relative")!.getBoundingClientRect();
-                        setHover({
-                          text: n
-                            ? t("dashboard.heatmap.dayCards", { count: n, date: dateOf(d) })
-                            : t("dashboard.heatmap.dayNone", { date: dateOf(d) }),
-                          x: box.left - parent.left + CELL / 2,
-                          y: box.top - parent.top,
-                        });
-                      }}
-                    />
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        </div>
-        {hover && (
-          <div
-            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-md bg-slate-900 px-2 py-1 text-xs whitespace-nowrap text-white shadow-lg dark:bg-slate-100 dark:text-slate-900"
-            style={{ left: hover.x, top: hover.y - 6 }}
-          >
-            {hover.text}
-          </div>
-        )}
-      </div>
-      <div className="mt-3 flex items-center justify-end gap-3 text-xs text-slate-500">
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-[3px] bg-slate-200 dark:bg-slate-800" /> {t("dashboard.heatmap.noScanning")}
-        </span>
-        <span className="flex items-center gap-1.5">
-          {t("dashboard.heatmap.fewer")}
-          {LEVELS.map((c) => (
-            <span key={c} className={clsx("h-3 w-3 rounded-[3px]", c)} />
+        ))}
+      </dl>
+      <div className="flex" aria-hidden>
+        <div className="relative w-10 shrink-0 text-xs text-slate-600 tabular-nums dark:text-slate-400">
+          {ticks.map((v) => (
+            <span key={v} className="absolute right-2 translate-y-1/2" style={{ bottom: (v / top) * PLOT }}>
+              {v.toLocaleString(locale())}
+            </span>
           ))}
-          {t("dashboard.heatmap.moreCards")}
-        </span>
+        </div>
+        <div className="relative flex-1" style={{ height: PLOT }}>
+          {ticks.map((v) => (
+            <div
+              key={v}
+              className={clsx(
+                "absolute inset-x-0 border-t",
+                v ? "border-slate-100 dark:border-slate-800" : "border-slate-300 dark:border-slate-700",
+              )}
+              style={{ bottom: (v / top) * PLOT }}
+            />
+          ))}
+          <div className="absolute inset-0 flex gap-[3px]" onMouseLeave={() => setHover(null)}>
+            {weeks.map((w, i) => (
+              <div key={i} className="relative flex flex-1 items-end justify-center" onMouseEnter={() => setHover(i)}>
+                {hover === i && (
+                  <div
+                    className={clsx(
+                      "pointer-events-none absolute z-10 rounded-md bg-slate-900 px-2 py-1 text-xs whitespace-nowrap text-white shadow-lg dark:bg-slate-100 dark:text-slate-900",
+                      i < 6 ? "left-0" : i > 46 ? "right-0" : "left-1/2 -translate-x-1/2",
+                    )}
+                    style={{ bottom: (w.n / top) * PLOT + 6 }}
+                  >
+                    {t(i === weeks.length - 1 ? "dashboard.weekly.thisWeekCards" : "dashboard.weekly.weekCards", {
+                      count: w.n,
+                      range: range(w),
+                    })}
+                  </div>
+                )}
+                {w.n > 0 && (
+                  <div
+                    className={clsx("w-full max-w-6 rounded-t", hover === i ? "bg-accent-hover" : "bg-accent")}
+                    style={{ height: Math.max(2, (w.n / top) * PLOT) }}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
+      <div className="mt-1.5 flex gap-[3px] pl-10 text-xs text-slate-600 dark:text-slate-400" aria-hidden>
+        {weeks.map((w, i) => (
+          <div key={i} className="relative h-4 flex-1">
+            {w.month && (
+              <span className="absolute left-0 whitespace-nowrap">
+                {w.month.toLocaleDateString(locale(), { month: "short" })}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+      <table className="sr-only">
+        <caption>{t("dashboard.activity")}</caption>
+        <tbody>
+          {weeks.map((w, i) => (
+            <tr key={i}>
+              <th scope="row">{range(w)}</th>
+              <td>{w.n.toLocaleString(locale())}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
