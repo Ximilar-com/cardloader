@@ -2178,6 +2178,9 @@ export function installDemo(snapshot?: Snapshot) {
           const results = [remote].filter((r) => r.name.toLowerCase().includes(q));
           return { count: results.length, next: null, previous: null, results };
         }
+        case "list_remote_items":
+          // The Cards Cloud session's cards aren't in the preview: an empty list, so its page still opens.
+          return { count: 0, next: null, previous: null, results: [] };
         default:
           return null;
       }

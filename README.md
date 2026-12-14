@@ -72,7 +72,9 @@ Cardloader is an open-source desktop app for Windows, macOS and Linux, built wit
   PaperStream Capture.
 - **Cards Cloud.** Sessions can be mirrored live to
   [Ximilar Cards Cloud](https://app.ximilar.com/login?open=cards-cloud). Each card is uploaded with its image,
-  match, prices and grading, and the Cards Cloud tab lets you browse what is stored there.
+  match, prices and grading, and the Cards Cloud tab lets you browse what is stored there. **View in Ximilar App**
+  (a synced session's page, its "synced" count in the session list, a Cards Cloud session) opens it in the Ximilar
+  App in your browser; changes made there don't come back to Cardloader.
 - **Continue a session.** Paste a Cards Cloud session's ID (or link) into the New session dialog to add cards to
   it, e.g. from another computer. Images of the folder that the session already has, matched by file name, are
   skipped.

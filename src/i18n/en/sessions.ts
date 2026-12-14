@@ -83,4 +83,9 @@ export default {
       other: "{count} listings on eBay · average {average} · median {median}",
     },
   },
+  ximilarApp: {
+    view: "View in Ximilar App",
+    viewTitle: "View in the Ximilar App – changes made there don’t come back",
+    cardsCloud: "Cards Cloud in Ximilar App",
+  },
 };

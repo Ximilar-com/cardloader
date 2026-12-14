@@ -1,4 +1,4 @@
-import { openFile } from "../lib/open";
+import { openFile, openLink, ximilarCardsCloudSession } from "../lib/open";
 import clsx from "clsx";
 import {
   ArrowLeft,
@@ -22,6 +22,7 @@ import {
   Square,
   Pencil,
   ArrowDownToLine,
+  ExternalLink,
   RefreshCw,
   Send,
   Store,
@@ -582,6 +583,18 @@ function SessionView({ id }: { id: string }) {
                     <Link to={`/remote/${session.remoteSessionId}`} className="ml-1 text-accent hover:underline">
                       {t("session.cloud.open")}
                     </Link>
+                  )}
+                  {session.remoteSessionId && (
+                    <>
+                      <span aria-hidden>·</span>
+                      <button
+                        className="inline-flex items-center gap-0.5 text-accent hover:underline dark:text-blue-400"
+                        title={t("sessions.ximilarApp.viewTitle")}
+                        onClick={() => openLink(ximilarCardsCloudSession(session.remoteSessionId!, "session"))}
+                      >
+                        {t("sessions.ximilarApp.view")} <ExternalLink className="h-3 w-3" />
+                      </button>
+                    </>
                   )}
                 </span>
               )}
