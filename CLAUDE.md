@@ -120,6 +120,15 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   links, files and folders through `src/lib/open.ts`, so a refusal shows as an error instead of a dead click.
 - Match the surrounding style: Rust via `cargo fmt`, frontend via Prettier (`.prettierrc.json`, width 120). Comments
   explain why, not what. User-facing text is plain and short.
+- **Colours pass WCAG AA in light and dark mode.** Text is never lighter than `text-faint` (`--faint` in
+  `src/index.css`: slate-500 in light mode, slate-400 in dark, 4.5:1 or more); red, green and amber text takes
+  `dark:text-*-400`, and green and amber use the `-700` shade in light mode. Icons use `text-icon` (`--color-icon` in
+  `src/index.css`: 3:1 or more on every background the app uses) or a status colour, never a lighter grey
+  (`text-slate-300`/`-400`). `text-accent` always comes with `dark:text-blue-400`: the accent blue is too dark on dark
+  backgrounds. A chosen or ticked row (tinted with `bg-accent/*`) takes the `tinted` class, which darkens its faint
+  text in light mode.
+- **Text sizes:** body text 14px, `text-xs` 13px and `text-2xs` 12px (both set in `src/index.css`); nothing smaller
+  and no `text-[Npx]` sizes.
 - **UI text is translated** (en, ja, es, ko, fr, pt, de, it; `settings.language`). Never write English into
   components: add the key to `src/i18n/en/<area>.ts` and the same key to every other language's `<area>.ts`
   (`Messages<typeof en>` makes `tsc` fail on a missing one; `i18n.test.ts` checks placeholders and tags). Components

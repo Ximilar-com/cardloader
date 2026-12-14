@@ -41,7 +41,7 @@ const BADGE_STYLES: Record<EbayStatus | "error", string> = {
   draft: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
   listed: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
   sold: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
-  ended: "bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
+  ended: "bg-slate-200 text-faint dark:bg-slate-800",
   error: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
 };
 
@@ -53,7 +53,7 @@ export function EbayBadge({ listing }: { listing?: EbayListing | null }) {
   const what = listing.status ? t(`ebay.badge.${listing.status}`) : "eBay";
   const title = [what, listing.price != null && price(listing.price), listing.error].filter(Boolean).join(" · ");
   return (
-    <span className={clsx("rounded px-1 py-0.5 text-[10px] font-semibold", BADGE_STYLES[key])} title={title}>
+    <span className={clsx("rounded px-1 py-0.5 text-2xs font-semibold", BADGE_STYLES[key])} title={title}>
       {listing.status === "sold" ? t("ebay.status.sold") : "eBay"}
     </span>
   );
@@ -88,24 +88,24 @@ export function EbaySection({
   const link = id && url?.id === id ? url.url : null;
   return (
     <section>
-      <h3 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">eBay</h3>
+      <h3 className="mb-2 text-xs font-semibold tracking-wide text-faint uppercase">eBay</h3>
       <div className="space-y-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-900">
         <div className="flex items-center gap-2">
           <span className="font-medium">
             {listing.status ? ebayStatusLabels()[listing.status] : t("ebay.section.notOnEbay")}
           </span>
-          {listing.price != null && <span className="text-slate-500 tabular-nums">{price(listing.price)}</span>}
+          {listing.price != null && <span className="text-faint tabular-nums">{price(listing.price)}</span>}
           <span className="flex-1" />
           {link && (
             <button
-              className="flex items-center gap-1 text-xs text-accent hover:underline"
+              className="flex items-center gap-1 text-xs text-accent dark:text-blue-400 hover:underline"
               onClick={() => openLink(link)}
             >
               {t("ebay.section.listing", { id: id ?? "" })} <ExternalLink className="h-3 w-3" />
             </button>
           )}
         </div>
-        {listing.status === "draft" && <p className="text-xs text-slate-500">{t("ebay.section.draftNote")}</p>}
+        {listing.status === "draft" && <p className="text-xs text-faint">{t("ebay.section.draftNote")}</p>}
         {listing.error && <p className="selectable text-xs text-red-600 dark:text-red-400">{listing.error}</p>}
         {listing.status !== "sold" && (
           <div className="flex gap-2">
@@ -185,10 +185,13 @@ export function EbayListDialog({ session, onClose }: { session: Session; onClose
       onClose={onClose}
       footer={
         <>
-          <span className="mr-auto self-center text-sm text-slate-500">
+          <span className="mr-auto self-center text-sm text-faint">
             {t("ebay.list.total", { cards: t("common.cards", { count: picked.length }), total: price(total) })}
             {unpriced > 0 && (
-              <span className="text-red-600"> · {t("ebay.list.withoutPrice", { count: unpriced })}</span>
+              <span className="text-red-600 dark:text-red-400">
+                {" "}
+                · {t("ebay.list.withoutPrice", { count: unpriced })}
+              </span>
             )}
           </span>
           <button className="btn" onClick={onClose}>
@@ -213,7 +216,7 @@ export function EbayListDialog({ session, onClose }: { session: Session; onClose
             </div>
           </ErrorNote>
         )}
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-faint">
           {settings?.ebay.sandbox ? t("ebay.list.introSandbox") : t("ebay.list.intro")}
         </p>
         <div className="flex items-end gap-4">
@@ -227,13 +230,13 @@ export function EbayListDialog({ session, onClose }: { session: Session; onClose
               aria-label={t("ebay.list.condition")}
             />
           </div>
-          <p className="pb-2 text-xs text-slate-500">{t("ebay.list.gradedNote")}</p>
+          <p className="pb-2 text-xs text-faint">{t("ebay.list.gradedNote")}</p>
         </div>
         <ErrorNote>{error}</ErrorNote>
         {!cards ? (
-          <p className="text-sm text-slate-500">{t("ebay.list.loadingCards")}</p>
+          <p className="text-sm text-faint">{t("ebay.list.loadingCards")}</p>
         ) : cards.length === 0 ? (
-          <p className="text-sm text-slate-500">{t("ebay.list.noCards")}</p>
+          <p className="text-sm text-faint">{t("ebay.list.noCards")}</p>
         ) : (
           <PricedCards
             cards={cards}

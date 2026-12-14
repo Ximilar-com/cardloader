@@ -20,8 +20,13 @@ export function shortPrice(value: number, currency = "USD"): string {
 
 /** Totals by currency, the largest first ("$1,234.00 · €56.00"); "—" when there are none. */
 export function amounts(values: Money[] | null | undefined): string {
+  return amountLines(values).join(" · ");
+}
+
+/** The same totals one per currency ("—" when none), for a narrow place that shows each on its own line. */
+export function amountLines(values: Money[] | null | undefined): string[] {
   const shown = (values ?? []).filter((m) => m.total > 0);
-  return shown.length ? shown.map((m) => price(m.total, m.currency)).join(" · ") : "—";
+  return shown.length ? shown.map((m) => price(m.total, m.currency)) : ["—"];
 }
 
 /** Totals by currency added up (sessions' values on the Dashboard), the largest first. */

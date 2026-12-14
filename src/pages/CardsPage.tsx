@@ -231,7 +231,7 @@ export default function CardsPage() {
         g.name
       ),
       text: g.name,
-      badge: <span className="text-xs text-slate-400 tabular-nums">{g.cards}</span>,
+      badge: <span className="text-xs text-faint tabular-nums">{g.cards}</span>,
     })),
   ];
   // The view shown, when the search is one that was saved.
@@ -250,7 +250,7 @@ export default function CardsPage() {
           <div className="flex items-center gap-3">
             <h1 className="flex-1 text-lg font-semibold">{t("cards.title")}</h1>
             {result && (
-              <span className="text-sm text-slate-500">
+              <span className="text-sm text-faint">
                 {rich(t("cards.total", { count: result.total }), {
                   b: (s) => <b className="text-slate-800 tabular-nums dark:text-slate-100">{s}</b>,
                 })}
@@ -263,7 +263,7 @@ export default function CardsPage() {
               </span>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">{t("cards.intro")}</p>
+          <p className="mt-0.5 text-xs text-faint">{t("cards.intro")}</p>
         </header>
 
         {checkedRows.length > 0 ? (
@@ -356,7 +356,7 @@ export default function CardsPage() {
               ))}
               <span className="flex-1" />
               <label className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-icon" />
                 <input
                   className="input w-64 py-1 pl-7 text-sm"
                   placeholder={t("cards.searchPlaceholder")}
@@ -435,7 +435,7 @@ export default function CardsPage() {
           </div>
         )}
         {result && result.total > result.cards.length && (
-          <p className="flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-1.5 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">
+          <p className="flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-1.5 text-xs text-faint dark:border-slate-800 dark:bg-slate-900">
             <span className="flex-1">{t("cards.showingNewest", { count: result.cards.length })}</span>
             <button className="btn px-2 py-0.5 text-xs" onClick={() => void showMore()}>
               {t("inventory.showMore")}
@@ -470,7 +470,7 @@ export default function CardsPage() {
             />
           ) : (
             result && (
-              <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-slate-500">
+              <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-faint">
                 {!sameQuery(query, START) ? (
                   t("cards.noMatch")
                 ) : (
@@ -530,7 +530,7 @@ export default function CardsPage() {
               <CardStock card={detail} collections={inventory?.collections ?? []} />
               <Link
                 to={`/sessions/${detail.sessionId}`}
-                className="flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+                className="flex items-center gap-1 text-xs font-medium text-accent hover:underline dark:text-blue-400"
               >
                 <ExternalLink className="h-3.5 w-3.5" />{" "}
                 {t("cards.inSession", { name: byId.get(selected)?.sessionName ?? "" })}
@@ -651,7 +651,7 @@ function ColumnsDialog({
         </>
       }
     >
-      <p className="mb-3 text-xs text-slate-500">{t("inventory.columns.hint")}</p>
+      <p className="mb-3 text-xs text-faint">{t("inventory.columns.hint")}</p>
       <ul className="space-y-1">
         {CARD_COLUMNS.map((column) => (
           <li key={column}>

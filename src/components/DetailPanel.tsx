@@ -149,7 +149,7 @@ export default function DetailPanel({
           )}
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             {view.status && <StatusChip status={view.status} stage={view.stage} cropping={cropping} />}
-            {view.idType && <span className="text-[11px] font-medium text-slate-500 uppercase">{view.idType}</span>}
+            {view.idType && <span className="text-2xs font-medium text-faint uppercase">{view.idType}</span>}
             <ConfidenceChip value={view.confidence} />
             {view.picked && !view.edited && <PickedChip />}
             {view.edited && <EditedChip />}
@@ -158,7 +158,7 @@ export default function DetailPanel({
             {view.rotation && (
               <button
                 className={clsx(
-                  "inline-flex items-center gap-1 rounded bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-700 dark:bg-violet-950 dark:text-violet-300",
+                  "inline-flex items-center gap-1 rounded bg-violet-50 px-1.5 py-0.5 text-2xs font-medium text-violet-700 dark:bg-violet-950 dark:text-violet-300",
                   canTurn ? "hover:bg-violet-100 dark:hover:bg-violet-900" : "cursor-default",
                 )}
                 onClick={() => canTurn && setTurning(!turning)}
@@ -176,25 +176,23 @@ export default function DetailPanel({
               </button>
             )}
             {view.distance != null && (
-              <span className="text-[11px] text-slate-400">
-                {t("detail.distance", { value: decimal(view.distance, 3) })}
-              </span>
+              <span className="text-2xs text-faint">{t("detail.distance", { value: decimal(view.distance, 3) })}</span>
             )}
-            {view.via && <span className="text-[11px] text-slate-400">{view.via}</span>}
+            {view.via && <span className="text-2xs text-faint">{view.via}</span>}
             {view.local && (
-              <span className="text-[11px] text-slate-400">
+              <span className="text-2xs text-faint">
                 {view.local.model}
                 {view.local.seconds != null && ` · ${decimal(view.local.seconds, 1)} s`}
               </span>
             )}
             {view.agent?.certainty && (
-              <span className="text-[11px] text-slate-400">
+              <span className="text-2xs text-faint">
                 {t("detail.agentCertainty", { certainty: t(`status.confidence.${view.agent.certainty}` as Key) })}
               </span>
             )}
           </div>
           {view.agent?.note && (
-            <p className="selectable mt-1 text-xs text-slate-500">{t("detail.agentNote", { note: view.agent.note })}</p>
+            <p className="selectable mt-1 text-xs text-faint">{t("detail.agentNote", { note: view.agent.note })}</p>
           )}
         </div>
         {(onPrev || onNext) && (
@@ -293,7 +291,10 @@ export default function DetailPanel({
           ) : view.toReview && onAccept ? (
             <>
               <span className="flex flex-1 items-center gap-1.5 text-orange-800 dark:text-orange-300">
-                <CircleQuestionMark className="h-4 w-4 shrink-0 text-orange-500" strokeWidth={2.5} />
+                <CircleQuestionMark
+                  className="h-4 w-4 shrink-0 text-orange-600 dark:text-orange-500"
+                  strokeWidth={2.5}
+                />
                 {view.confidence === "low" || view.confidence === "medium"
                   ? t("detail.review.unsure")
                   : t("detail.review.check")}
@@ -324,7 +325,7 @@ export default function DetailPanel({
               )}
             </>
           ) : (
-            <span className="flex-1 text-slate-500">{position}</span>
+            <span className="flex-1 text-faint">{position}</span>
           )}
         </div>
       ) : null}
@@ -359,7 +360,7 @@ export default function DetailPanel({
               sub={view.grade != null ? (view.condition ?? undefined) : undefined}
             />
             {view.priceNote && (
-              <p className="col-span-2 text-xs text-slate-500">{t("detail.priceNote", { note: view.priceNote })}</p>
+              <p className="col-span-2 text-xs text-faint">{t("detail.priceNote", { note: view.priceNote })}</p>
             )}
           </div>
         )}
@@ -429,7 +430,7 @@ export default function DetailPanel({
         {view.priceStats.length > 0 && (
           <Section title={t("detail.prices.title")}>
             <table className="w-full text-xs">
-              <thead className="text-slate-500">
+              <thead className="text-faint">
                 <tr>
                   <th className="py-1 text-left font-medium">{t("detail.prices.type")}</th>
                   <th className="py-1 text-right font-medium">{t("detail.prices.median")}</th>
@@ -471,8 +472,8 @@ export default function DetailPanel({
         {view.alternatives.length > 0 && <Candidates list={view.alternatives} onPick={onPick} />}
 
         <details className="text-xs">
-          <summary className="cursor-pointer font-medium text-slate-500">{t("detail.raw")}</summary>
-          <pre className="selectable mt-2 max-h-96 overflow-auto rounded bg-slate-50 p-2 text-[11px] dark:bg-slate-900">
+          <summary className="cursor-pointer font-medium text-faint">{t("detail.raw")}</summary>
+          <pre className="selectable mt-2 max-h-96 overflow-auto rounded bg-slate-50 p-2 text-2xs dark:bg-slate-900">
             {JSON.stringify(view.raw, null, 2)}
           </pre>
         </details>
@@ -517,7 +518,7 @@ function Images({
             <img src={img.src} alt={img.label} className="max-h-full max-w-full rounded object-contain shadow" />
           </button>
         ) : (
-          <span className="text-sm text-slate-400">{t("detail.images.none")}</span>
+          <span className="text-sm text-faint">{t("detail.images.none")}</span>
         )}
       </div>
       <Sides images={images} active={index} onActive={onActive} className="mt-2" />
@@ -548,11 +549,7 @@ function Sides({
           onClick={() => onActive(i)}
           className={clsx(
             "rounded px-2 py-0.5 text-xs",
-            i === active
-              ? "bg-accent text-white"
-              : dark
-                ? "text-slate-300 hover:bg-white/10"
-                : "btn-ghost text-slate-500",
+            i === active ? "bg-accent text-white" : dark ? "text-slate-300 hover:bg-white/10" : "btn-ghost text-faint",
           )}
         >
           {im.label}
@@ -643,10 +640,10 @@ function Files({ images }: { images: CardView["images"] }) {
       <dl className="grid grid-cols-[100px_1fr_auto] items-start gap-x-3 gap-y-1.5 text-sm">
         {files.map(({ label, path }) => (
           <div key={label} className="contents">
-            <dt className="text-slate-500">{label}</dt>
+            <dt className="text-faint">{label}</dt>
             <dd className="selectable min-w-0" title={path}>
               <span className="block break-all">{basename(path!)}</span>
-              <span className="block text-xs break-all text-slate-400">{folderOf(path!)}</span>
+              <span className="block text-xs break-all text-faint">{folderOf(path!)}</span>
             </dd>
             <button
               className="btn btn-ghost px-1.5 py-0.5"
@@ -697,7 +694,7 @@ function Grading({ view }: { view: CardView }) {
       {condition && (
         <p className="text-sm">
           <span className="font-semibold">{condition.label}</span>
-          <span className="text-slate-500">
+          <span className="text-faint">
             {" "}
             {condition.value != null
               ? t("detail.grading.scaleValue", { mode: condition.mode, value: decimal(Number(condition.value), 2) })
@@ -709,7 +706,7 @@ function Grading({ view }: { view: CardView }) {
         <div className="space-y-1.5">
           {SUBGRADES.filter((k) => grades[k] != null).map((k) => (
             <div key={k} className="flex items-center gap-2 text-sm">
-              <span className="w-20 text-slate-500">{subgradeLabels()[k]}</span>
+              <span className="w-20 text-faint">{subgradeLabels()[k]}</span>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                 <div className="h-full rounded-full bg-violet-500" style={{ width: `${(grades[k] / 10) * 100}%` }} />
               </div>
@@ -719,7 +716,7 @@ function Grading({ view }: { view: CardView }) {
         </div>
       )}
       {sides.length > 1 && (
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-faint">
           {sides
             .map(
               (r: Json, i: number) => `${i === 0 ? t("common.front") : t("common.back_side")} ${grade(r.grades.final)}`,
@@ -728,7 +725,7 @@ function Grading({ view }: { view: CardView }) {
         </p>
       )}
       {centering && (
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-faint">
           {t("detail.grading.centeringValues", { lr: centering["left/right"], tb: centering["top/bottom"] })}
         </p>
       )}
@@ -809,7 +806,7 @@ function Market({
     >
       <ErrorNote>{error}</ErrorNote>
       {!market ? (
-        <p className="text-sm text-slate-500">{t("detail.market.none")}</p>
+        <p className="text-sm text-faint">{t("detail.market.none")}</p>
       ) : (
         <div className="space-y-2">
           {range ? (
@@ -819,7 +816,7 @@ function Market({
                   ? price(range.min, range.currency)
                   : `${price(range.min, range.currency)} – ${price(range.max, range.currency)}`}
               </div>
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-faint">
                 {t("detail.market.summary", {
                   count: range.count,
                   average: price(range.average, range.currency),
@@ -828,7 +825,7 @@ function Market({
               </div>
             </div>
           ) : (
-            <p className="text-sm text-slate-500">{t("detail.market.noPrices")}</p>
+            <p className="text-sm text-faint">{t("detail.market.noPrices")}</p>
           )}
           {market.note && (
             <p className="flex items-start gap-1.5 text-xs text-slate-600 dark:text-slate-300">
@@ -856,13 +853,13 @@ function Market({
                       )}
                       <td className="px-2 py-1.5">
                         <button
-                          className="block w-full truncate text-left hover:text-accent hover:underline"
+                          className="block w-full truncate text-left hover:text-accent dark:hover:text-blue-400 hover:underline"
                           onClick={() => l.url && openLink(l.url)}
                           title={l.title}
                         >
                           {l.title}
                         </button>
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-2xs text-faint">
                           {[l.condition, l.buying.includes("AUCTION") ? t("detail.market.auction") : null, l.country]
                             .filter(Boolean)
                             .join(" · ")}
@@ -878,7 +875,7 @@ function Market({
               </table>
             </div>
           )}
-          <p className="text-[11px] text-slate-400">
+          <p className="text-2xs text-faint">
             {t("detail.market.searched", {
               query: market.query,
               date: dateTime(market.searchedAt),
@@ -910,7 +907,7 @@ function Crops({ images }: { images: CardView["cropImages"] }) {
               <img src={g.src} alt={g.label} className="h-56 w-full bg-slate-100 object-contain dark:bg-slate-900" />
             </button>
             <button
-              className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              className="flex items-center gap-1 text-xs text-faint hover:text-slate-800 dark:hover:text-slate-200"
               onClick={() => g.path && reveal(g.path)}
               title={t("detail.files.showLabel", { label: g.label })}
             >
@@ -939,7 +936,7 @@ function Candidates({ list, onPick }: { list: Candidate[]; onPick?: (index: numb
           <div key={`${c.index}:${c.fullName}`} className="flex items-center gap-2.5 px-2.5 py-1.5 text-sm">
             {onPick && i < 9 && (
               <kbd
-                className="w-4 shrink-0 text-center text-[11px] text-slate-400"
+                className="w-4 shrink-0 text-center text-2xs text-faint"
                 title={t("detail.candidates.press", { n: i + 1 })}
               >
                 {i + 1}
@@ -947,7 +944,7 @@ function Candidates({ list, onPick }: { list: Candidate[]; onPick?: (index: numb
             )}
             <div className="selectable min-w-0 flex-1" title={c.fullName || undefined}>
               <div className="truncate font-medium">{c.name}</div>
-              {c.detail && <div className="truncate text-xs text-slate-500">{c.detail}</div>}
+              {c.detail && <div className="truncate text-xs text-faint">{c.detail}</div>}
             </div>
             <div
               className="flex shrink-0 flex-col items-end gap-0.5"
@@ -978,7 +975,7 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   return (
     <section>
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</h3>
+        <h3 className="text-xs font-semibold tracking-wide text-faint uppercase">{title}</h3>
         {action}
       </div>
       {children}
@@ -1044,7 +1041,7 @@ function EditForm({
 
   const input = (label: string, value: string, onChange: (v: string) => void, disabled = false, autoFocus = false) => (
     <label key={label} className="contents">
-      <span className="pt-1.5 text-slate-500">{label}</span>
+      <span className="pt-1.5 text-faint">{label}</span>
       <input
         className="input py-1"
         value={value}
@@ -1075,7 +1072,7 @@ function EditForm({
         )}
         {automaticTitle != null && (
           <label className="contents">
-            <span className="pt-1.5 text-slate-500">{t("titles.listingTitle")}</span>
+            <span className="pt-1.5 text-faint">{t("titles.listingTitle")}</span>
             <span>
               <textarea
                 className="input min-h-14 py-1"
@@ -1091,10 +1088,14 @@ function EditForm({
                   }
                 }}
               />
-              <span className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
+              <span className="mt-0.5 flex items-center gap-2 text-xs text-faint">
                 <span className="flex-1">
                   {edit.title.trim() ? (
-                    <button type="button" className="text-accent underline" onClick={() => set("title", "")}>
+                    <button
+                      type="button"
+                      className="text-accent dark:text-blue-400 underline"
+                      onClick={() => set("title", "")}
+                    >
                       {t("titles.backToAutomatic")}
                     </button>
                   ) : (
@@ -1109,11 +1110,11 @@ function EditForm({
         {input(t("detail.edit.price", { currency }), priceText, setPriceText, !identified)}
         {input(t("detail.edit.location"), edit.location, (v) => set("location", v), false, !identified)}
         <label className="contents">
-          <span className="pt-1.5 text-slate-500">{t("detail.edit.notes")}</span>
+          <span className="pt-1.5 text-faint">{t("detail.edit.notes")}</span>
           <textarea className="input min-h-14 py-1" value={edit.notes} onChange={(e) => set("notes", e.target.value)} />
         </label>
         <div className="col-span-2 mt-1 space-y-2">
-          {!identified && <p className="text-xs text-slate-500">{t("detail.edit.notIdentified")}</p>}
+          {!identified && <p className="text-xs text-faint">{t("detail.edit.notIdentified")}</p>}
           <ErrorNote>{error}</ErrorNote>
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={onCancel}>
@@ -1133,7 +1134,7 @@ function Field({ label, value }: { label: string; value?: string | null }) {
   if (!value) return null;
   return (
     <>
-      <dt className="text-slate-500">{label}</dt>
+      <dt className="text-faint">{label}</dt>
       <dd className="min-w-0 break-words">{value}</dd>
     </>
   );
@@ -1142,9 +1143,9 @@ function Field({ label, value }: { label: string; value?: string | null }) {
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-900">
-      <div className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">{label}</div>
+      <div className="text-2xs font-medium tracking-wide text-faint uppercase">{label}</div>
       <div className="text-xl font-semibold tabular-nums">{value}</div>
-      {sub && <div className="text-xs text-slate-500">{sub}</div>}
+      {sub && <div className="text-xs text-faint">{sub}</div>}
     </div>
   );
 }
@@ -1155,7 +1156,7 @@ function TemplatesLink() {
   const navigate = useNavigate();
   return (
     <button
-      className="ml-1 inline-flex rounded p-0.5 align-[-3px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+      className="ml-1 inline-flex rounded p-0.5 align-[-3px] text-icon hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
       onClick={() => navigate("/settings", { state: { section: "ebay", anchor: "titles" } })}
       title={t("titles.openTemplates")}
       aria-label={t("titles.openTemplates")}
@@ -1237,7 +1238,7 @@ function ListingTitle({
           />
           <TitleCount text={draft.trim()} />
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-faint">
           <span>{t("titles.editHint")}</span>
           {title.custom && (
             <button
@@ -1260,7 +1261,7 @@ function ListingTitle({
     <div className="mt-0.5">
       {/* One flow of text, so the title wraps under the name's full width with its length after it. */}
       <div className="text-sm break-words text-slate-600 dark:text-slate-300">
-        <Tag className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-slate-400" aria-label={t("titles.listingTitle")} />
+        <Tag className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-icon" aria-label={t("titles.listingTitle")} />
         <span
           className={clsx("selectable", onSave && "cursor-text")}
           title={onSave ? t("titles.editTitle") : t("titles.listingTitle")}
@@ -1272,7 +1273,7 @@ function ListingTitle({
         <TitleCount text={title.title} className="ml-1.5" />
         {onSave && (
           <button
-            className="ml-1 inline-flex rounded p-0.5 align-[-3px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="ml-1 inline-flex rounded p-0.5 align-[-3px] text-icon hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             onClick={edit}
             title={t("titles.editTitle")}
             aria-label={t("titles.editTitle")}
@@ -1283,7 +1284,7 @@ function ListingTitle({
         <TemplatesLink />
       </div>
       {!title.custom && title.leftOut.length > 0 && (
-        <div className="mt-0.5 text-xs text-slate-500">{leftOutText(title.leftOut)}</div>
+        <div className="mt-0.5 text-xs text-faint">{leftOutText(title.leftOut)}</div>
       )}
     </div>
   );

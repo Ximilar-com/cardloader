@@ -230,7 +230,7 @@ export function RenameDialog({
           autoFocus
           onFocus={(e) => e.target.select()}
         />
-        {hint && <p className="text-xs text-slate-500">{hint}</p>}
+        {hint && <p className="text-xs text-faint">{hint}</p>}
         <ErrorNote>{error}</ErrorNote>
       </form>
     </Modal>
@@ -326,7 +326,7 @@ function DeleteSessionsDialog({
               checked={withRemote}
               onChange={setWithRemote}
             />
-            <p className="mt-1 pl-6 text-xs text-slate-500">
+            <p className="mt-1 pl-6 text-xs text-faint">
               {withRemote ? t("session.deleteSessions.remoteDeleted") : t("session.deleteSessions.remoteKept")}
             </p>
           </div>

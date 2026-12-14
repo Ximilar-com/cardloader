@@ -209,7 +209,7 @@ export function MarketExportDialog({
       onClose={onClose}
       footer={
         <>
-          <span className="mr-auto self-center text-sm text-slate-500">
+          <span className="mr-auto self-center text-sm text-faint">
             {busy && progress
               ? t(
                   pictures && keySet && upload ? "market.export.uploadingProgress" : "market.export.preparingProgress",
@@ -219,7 +219,10 @@ export function MarketExportDialog({
                 ? t("common.cards", { count: picked.length })
                 : t("market.export.total", { cards: t("common.cards", { count: picked.length }), total: price(total) })}
             {!busy && unpriced > 0 && (
-              <span className="text-red-600"> · {t("market.export.withoutPrice", { count: unpriced })}</span>
+              <span className="text-red-600 dark:text-red-400">
+                {" "}
+                · {t("market.export.withoutPrice", { count: unpriced })}
+              </span>
             )}
           </span>
           {busy && format !== "tcgplayer" ? (
@@ -243,13 +246,13 @@ export function MarketExportDialog({
     >
       <div className="space-y-4">
         {format === "tcgplayer" ? (
-          <p className="text-sm text-slate-500">{t("market.export.tcgplayerIntro")}</p>
+          <p className="text-sm text-faint">{t("market.export.tcgplayerIntro")}</p>
         ) : format === "shopify" ? (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-faint">
             {inventory ? t("market.export.shopifyInventoryIntro") : t("market.export.shopifyProductsIntro")}
           </p>
         ) : (
-          <p className="text-sm text-slate-500">{t("market.export.whatnotIntro")}</p>
+          <p className="text-sm text-faint">{t("market.export.whatnotIntro")}</p>
         )}
         <div className="grid grid-cols-2 gap-4">
           {format === "whatnot" && (
@@ -304,7 +307,7 @@ export function MarketExportDialog({
               onChange={setCondition}
               aria-label={t("market.export.condition")}
             />
-            <p className="mt-1 text-xs text-slate-500">{t("market.export.conditionNote")}</p>
+            <p className="mt-1 text-xs text-faint">{t("market.export.conditionNote")}</p>
           </div>
           {inventory && (
             <div>
@@ -315,7 +318,7 @@ export function MarketExportDialog({
                 placeholder={t("market.export.locationPlaceholder")}
                 onChange={(e) => setShopify({ ...shopify, location: e.target.value })}
               />
-              <p className="mt-1 text-xs text-slate-500">{t("market.export.locationNote")}</p>
+              <p className="mt-1 text-xs text-faint">{t("market.export.locationNote")}</p>
             </div>
           )}
           {format === "shopify" && !inventory && (
@@ -361,9 +364,9 @@ export function MarketExportDialog({
         )}
         <ErrorNote>{error}</ErrorNote>
         {!cards ? (
-          <p className="text-sm text-slate-500">{t("market.export.loadingCards")}</p>
+          <p className="text-sm text-faint">{t("market.export.loadingCards")}</p>
         ) : cards.length === 0 ? (
-          <p className="text-sm text-slate-500">{t("market.export.noCards")}</p>
+          <p className="text-sm text-faint">{t("market.export.noCards")}</p>
         ) : (
           <PricedCards
             cards={cards}
@@ -377,7 +380,7 @@ export function MarketExportDialog({
           />
         )}
         {format === "shopify" && shopify.grouping === "by_card" && !inventory && (
-          <p className="text-xs text-slate-500">{t("market.export.variantNote")}</p>
+          <p className="text-xs text-faint">{t("market.export.variantNote")}</p>
         )}
       </div>
     </Modal>

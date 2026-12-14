@@ -59,7 +59,7 @@ export default function PickListPage() {
         <div className="flex items-center gap-3">
           <h1 className="flex-1 text-lg font-semibold">{t("inventory.pick.title")}</h1>
           {cards && (
-            <span className="text-sm text-slate-500">
+            <span className="text-sm text-faint">
               {rich(t("inventory.pick.count", { count: left }), {
                 b: (s) => <b className="text-slate-800 tabular-nums dark:text-slate-100">{s}</b>,
               })}
@@ -73,7 +73,7 @@ export default function PickListPage() {
             <Printer className="h-4 w-4" /> {t("inventory.pick.print")}
           </button>
         </div>
-        <p className="mt-0.5 text-xs text-slate-500 print:hidden">{t("inventory.pick.intro")}</p>
+        <p className="mt-0.5 text-xs text-faint print:hidden">{t("inventory.pick.intro")}</p>
       </header>
 
       {error && (
@@ -84,7 +84,7 @@ export default function PickListPage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 print:overflow-visible">
         {cards && cards.length === 0 && (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-slate-500">
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-faint">
             <span className="font-medium text-slate-700 dark:text-slate-200">{t("inventory.pick.empty")}</span>
             <span className="max-w-sm">{t("inventory.pick.emptyHint")}</span>
             <Link to="/cards" className="btn mt-1">
@@ -98,14 +98,14 @@ export default function PickListPage() {
             return (
               <section key={location} className="break-inside-avoid">
                 <div className="mb-1.5 flex items-center gap-2 border-b border-slate-200 pb-1.5 dark:border-slate-800">
-                  <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
+                  <MapPin className="h-4 w-4 shrink-0 text-icon" />
                   <h2 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">
                     {boxColors.get(list[0]?.locationId ?? NO_GROUP) ? (
                       <CollectionBadge name={location} color={boxColors.get(list[0]?.locationId ?? NO_GROUP)} />
                     ) : (
                       <span className="truncate">{location || t("inventory.pick.noLocation")}</span>
                     )}
-                    <span className="font-normal text-slate-500 tabular-nums">{waiting.length}</span>
+                    <span className="font-normal text-faint tabular-nums">{waiting.length}</span>
                   </h2>
                   {waiting.length > 1 && (
                     <button
@@ -117,7 +117,7 @@ export default function PickListPage() {
                   )}
                 </div>
                 {!location && (
-                  <p className="mb-1.5 text-xs text-slate-500 print:hidden">{t("inventory.pick.noLocationHint")}</p>
+                  <p className="mb-1.5 text-xs text-faint print:hidden">{t("inventory.pick.noLocationHint")}</p>
                 )}
                 <ul>
                   {list.map((c) => {
@@ -133,23 +133,23 @@ export default function PickListPage() {
                             aria-label={t("inventory.pick.pulled")}
                           />
                           <Thumb src={fileUrl(c.thumbPath)} />
-                          <span className={pulled ? "min-w-0 flex-1 text-slate-400 line-through" : "min-w-0 flex-1"}>
+                          <span className={pulled ? "min-w-0 flex-1 text-faint line-through" : "min-w-0 flex-1"}>
                             <span className="block truncate text-sm font-medium" title={c.fullName}>
                               {c.name || c.fullName}
                               {c.slab && (
-                                <span className="ml-2 text-xs font-normal text-slate-500">
+                                <span className="ml-2 text-xs font-normal text-faint">
                                   {c.slab.company} {c.slab.grade}
                                 </span>
                               )}
                             </span>
-                            <span className="block truncate text-xs text-slate-500">
+                            <span className="block truncate text-xs text-faint">
                               {[c.setName, c.cardNumber && `#${c.cardNumber}`, c.sessionName]
                                 .filter(Boolean)
                                 .join(" · ")}
                             </span>
                           </span>
                           {c.sold && (
-                            <span className="shrink-0 text-right text-xs text-slate-500">{saleText(t, c.sold)}</span>
+                            <span className="shrink-0 text-right text-xs text-faint">{saleText(t, c.sold)}</span>
                           )}
                         </label>
                       </li>
@@ -169,7 +169,7 @@ function Thumb({ src }: { src?: string }) {
   if (!src)
     return (
       <span className="flex h-11 w-8 shrink-0 items-center justify-center rounded bg-slate-100 dark:bg-slate-800">
-        <ImageOff className="h-3.5 w-3.5 text-slate-400" />
+        <ImageOff className="h-3.5 w-3.5 text-icon" />
       </span>
     );
   return <img src={src} alt="" loading="lazy" className="h-11 w-8 shrink-0 rounded object-contain shadow-xs" />;

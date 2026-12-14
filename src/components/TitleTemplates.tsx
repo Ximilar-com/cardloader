@@ -129,7 +129,7 @@ export default function TitleTemplates({
       {shown && shown.length > 0 && (
         <div>
           <div className="label">{t("titles.preview.title")}</div>
-          <p className="mb-2 text-xs text-slate-500">
+          <p className="mb-2 text-xs text-faint">
             {shown[0].itemId == null ? t("titles.preview.examples") : t("titles.preview.yours")}
           </p>
           <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
@@ -280,7 +280,7 @@ function Pattern({
                 )}
               >
                 <button
-                  className="rounded-l-md px-0.5 py-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                  className="rounded-l-md px-0.5 py-1 text-icon hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-slate-700 dark:hover:text-slate-200"
                   disabled={at === 0}
                   onClick={() => setWords(moved(words, at, -1))}
                   aria-label={t("titles.moveEarlier", { field: label })}
@@ -292,7 +292,7 @@ function Pattern({
                   {label}
                 </span>
                 <button
-                  className="px-0.5 py-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                  className="px-0.5 py-1 text-icon hover:bg-slate-200 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-slate-700 dark:hover:text-slate-200"
                   disabled={at === words.length - 1}
                   onClick={() => setWords(moved(words, at, 1))}
                   aria-label={t("titles.moveLater", { field: label })}
@@ -301,7 +301,7 @@ function Pattern({
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
                 <button
-                  className="rounded-r-md border-l border-slate-300 px-1 py-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:border-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                  className="rounded-r-md border-l border-slate-300 px-1 py-1 text-icon hover:bg-slate-200 hover:text-slate-700 dark:border-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
                   onClick={() => remove(at)}
                   aria-label={t("titles.removePart", { field: label })}
                   title={t("titles.removePart", { field: label })}
@@ -331,7 +331,7 @@ function Pattern({
             onBlur={addText}
           />
         </div>
-        {words.length === 0 && <p className="mt-1.5 text-xs text-slate-500">{t("titles.noParts")}</p>}
+        {words.length === 0 && <p className="mt-1.5 text-xs text-faint">{t("titles.noParts")}</p>}
       </div>
       {leftOut.length > 0 && (
         <div>
@@ -365,7 +365,7 @@ function Pattern({
           spellCheck={false}
           onChange={(e) => set(e.target.value)}
         />
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-faint">
           {t("titles.patternHint", { parts: TITLE_FIELDS.map((f) => `{${f}}`).join(" ") })}
         </p>
         {unknown.length > 0 && (
@@ -395,7 +395,7 @@ function PreviewRow({ row }: { row: TitlePreview }) {
       )}
       <div className="min-w-0 flex-1">
         <div className="selectable text-sm font-medium break-words">{row.title || "—"}</div>
-        <div className="truncate text-xs text-slate-500" title={note}>
+        <div className="truncate text-xs text-faint" title={note}>
           {note}
         </div>
       </div>
