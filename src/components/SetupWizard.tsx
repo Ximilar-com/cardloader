@@ -136,9 +136,7 @@ export default function SetupWizard({ settings }: { settings: SettingsView }) {
   return (
     <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-slate-50 dark:bg-slate-950">
       <header className="flex items-center gap-3 px-8 py-5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-rail text-white">
-          <Logo className="h-7 w-7" />
-        </span>
+        <Logo className="h-9 w-9 shrink-0" />
         <div className="flex-1">
           <div className="font-semibold">{t("wizard.title")}</div>
           <div className="text-xs text-slate-500">{t("wizard.progress", { step: index + 1, steps: steps.length })}</div>
