@@ -10,6 +10,7 @@ import { day, grade, price, shortPrice } from "../lib/format";
 import { EbayBadge } from "./Ebay";
 import { CollectionBadge, SoldChip } from "./Inventory";
 import StatusChip, { AcceptedMark, AgentMark, ConfidenceChip, EditedChip, PickedChip, ReviewMark } from "./StatusChip";
+import Tip from "./Tip";
 
 /** Card and set take the spare width, unless conditions or slabs need it: they are words, not a number. */
 function gridColumns(shown: CardColumn[], wordy: boolean, checks: boolean): string {
@@ -273,12 +274,12 @@ export default function SessionTable({
                     </span>
                     {r.sold && <SoldChip sale={r.sold} />}
                     {r.copies != null && r.copies > 1 && (
-                      <span
+                      <Tip
                         className="shrink-0 rounded bg-slate-100 px-1 text-2xs text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300"
-                        title={t("sessions.table.copies", { count: r.copies })}
+                        text={t("sessions.table.copies", { count: r.copies })}
                       >
                         ×{r.copies}
-                      </span>
+                      </Tip>
                     )}
                   </span>
                   {r.sessionName ? (
@@ -490,9 +491,9 @@ function MarketCell({ range }: { range?: PriceRange | null }) {
   const t = useT();
   if (!range) return <span className="text-right text-faint">—</span>;
   return (
-    <span
+    <Tip
       className="text-right text-xs whitespace-nowrap tabular-nums"
-      title={t("sessions.table.ebayRangeTitle", {
+      text={t("sessions.table.ebayRangeTitle", {
         count: range.count,
         average: price(range.average, range.currency),
         median: price(range.median, range.currency),
@@ -501,6 +502,6 @@ function MarketCell({ range }: { range?: PriceRange | null }) {
       {range.min === range.max
         ? shortPrice(range.min, range.currency)
         : `${shortPrice(range.min, range.currency)}–${shortPrice(range.max, range.currency)}`}
-    </span>
+    </Tip>
   );
 }

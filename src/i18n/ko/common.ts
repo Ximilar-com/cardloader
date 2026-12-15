@@ -24,6 +24,7 @@ const messages: Messages<typeof en> = {
   search: "검색",
   select: "선택…",
   moreActions: "추가 작업",
+  whatIsThis: "이것은 무엇인가요?",
   loading: "불러오는 중…",
   none: "없음",
   any: "전체",

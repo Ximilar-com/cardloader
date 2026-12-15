@@ -28,6 +28,7 @@ import { basename, dateTime, decimal, grade, parseAmount, price } from "../lib/f
 import { ebaySite, ebaySiteOptions } from "../lib/ebaySites";
 import { ErrorNote, useBackdropClose } from "./Modal";
 import Select from "./Select";
+import Tip from "./Tip";
 import StatusChip, { AcceptedChip, AgentChip, ConfidenceChip, EditedChip, PickedChip, ReviewChip } from "./StatusChip";
 import { CustomTitleMark, leftOutText, TitleCount, titleLength } from "./TitleParts";
 
@@ -946,13 +947,14 @@ function Candidates({ list, onPick }: { list: Candidate[]; onPick?: (index: numb
               <div className="truncate font-medium">{c.name}</div>
               {c.detail && <div className="truncate text-xs text-faint">{c.detail}</div>}
             </div>
-            <div
+            <Tip
+              as="div"
               className="flex shrink-0 flex-col items-end gap-0.5"
-              title={c.distance != null ? t("detail.distance", { value: decimal(c.distance, 3) }) : undefined}
+              text={c.distance != null ? t("detail.distance", { value: decimal(c.distance, 3) }) : undefined}
             >
               {showPrice && <span className="text-xs tabular-nums">{price(c.price)}</span>}
               <ConfidenceChip value={c.confidence} />
-            </div>
+            </Tip>
             {onPick && (
               <button
                 className="btn px-2 py-0.5 text-xs"
@@ -1262,13 +1264,13 @@ function ListingTitle({
       {/* One flow of text, so the title wraps under the name's full width with its length after it. */}
       <div className="text-sm break-words text-slate-600 dark:text-slate-300">
         <Tag className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-icon" aria-label={t("titles.listingTitle")} />
-        <span
+        <Tip
           className={clsx("selectable", onSave && "cursor-text")}
-          title={onSave ? t("titles.editTitle") : t("titles.listingTitle")}
+          text={onSave ? t("titles.editTitle") : undefined}
           onDoubleClick={edit}
         >
           {title.title}
-        </span>
+        </Tip>
         {title.custom && <CustomTitleMark className="ml-1.5 align-[1px]" />}
         <TitleCount text={title.title} className="ml-1.5" />
         {onSave && (

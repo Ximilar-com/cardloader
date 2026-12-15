@@ -19,6 +19,7 @@ import {
 import { day, parseAmount, price, today } from "../lib/format";
 import Modal, { ErrorNote } from "./Modal";
 import { toast, toastError } from "./Toast";
+import Tip from "./Tip";
 
 /** The collections and locations in use and how many sold cards wait to be pulled, read again (a moment after)
  * whenever a card changes, and at once with `refresh`. */
@@ -370,16 +371,16 @@ export function saleText(t: ReturnType<typeof useT>, sale: Sale): string {
 export function SoldChip({ sale }: { sale: Sale }) {
   const t = useT();
   return (
-    <span
+    <Tip
       className={
         sale.picked
           ? "shrink-0 rounded bg-slate-200 px-1 text-2xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300"
           : "shrink-0 rounded bg-amber-100 px-1 text-2xs font-medium text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"
       }
-      title={`${saleText(t, sale)} · ${sale.picked ? t("inventory.sold.pulled") : t("inventory.sold.waiting")}`}
+      text={`${saleText(t, sale)} · ${sale.picked ? t("inventory.sold.pulled") : t("inventory.sold.waiting")}`}
     >
       {t("inventory.sold.chip")}
-    </span>
+    </Tip>
   );
 }
 

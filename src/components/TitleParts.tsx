@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { t, useT } from "../i18n";
 import { MAX_TITLE, type TitleField } from "../lib/api";
 import { TITLE_FIELDS } from "../lib/titlePattern";
+import Tip from "./Tip";
 
 /** Characters as eBay counts them: an emoji or an accented letter is one. */
 export function titleLength(text: string): number {
@@ -17,16 +18,16 @@ export function TitleCount({ text, className }: { text: string; className?: stri
   const count = titleLength(text);
   const over = count > MAX_TITLE;
   return (
-    <span
+    <Tip
       className={clsx(
         "shrink-0 text-xs tabular-nums",
         over ? "font-semibold text-red-600 dark:text-red-400" : "text-faint",
         className,
       )}
-      title={over ? t("titles.tooLong", { count, max: MAX_TITLE }) : t("titles.countHint", { max: MAX_TITLE })}
+      text={over ? t("titles.tooLong", { count, max: MAX_TITLE }) : t("titles.countHint", { max: MAX_TITLE })}
     >
       {t("titles.count", { count, max: MAX_TITLE })}
-    </span>
+    </Tip>
   );
 }
 
@@ -34,15 +35,15 @@ export function TitleCount({ text, className }: { text: string; className?: stri
 export function CustomTitleMark({ className }: { className?: string }) {
   const t = useT();
   return (
-    <span
+    <Tip
       className={clsx(
         "shrink-0 rounded bg-sky-100 px-1.5 py-0.5 text-2xs font-medium text-sky-800 dark:bg-sky-950 dark:text-sky-300",
         className,
       )}
-      title={t("titles.customHint")}
+      text={t("titles.customHint")}
     >
       {t("titles.custom")}
-    </span>
+    </Tip>
   );
 }
 

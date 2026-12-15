@@ -266,10 +266,17 @@ export default {
       sandbox: "Sandbox",
       sandboxHint: "test listings",
       appId: "App ID (Client ID)",
+      appIdInfo:
+        "The public name of your keyset. On developer.ebay.com, open Application Keys: it is the App ID (Client ID) of the keyset for the environment chosen here.",
       ruName: "RuName (eBay Redirect URL name)",
+      ruNameInfo:
+        "The name of your keyset’s sign-in settings, which Cardloader needs to connect your account. It is not a web address. On developer.ebay.com, open Application Keys › User Tokens › Get a Token from eBay via Your Application and add an eBay Redirect URL: the RuName is listed there.",
       certId: "Cert ID (Client Secret)",
+      certIdInfo:
+        "The secret of your keyset, like a password: don’t share it. On developer.ebay.com, open Application Keys: it is the Cert ID (Client Secret) of the same keyset.",
       certPlaceholder: "Paste the Cert ID",
       certNote: "Kept with the API token; changing the keys disconnects eBay.",
+      unsaved: "The keys above aren’t saved yet.",
       search:
         "These keys also let you, and AI agents, search a card's active eBay listings for its price range: no eBay login needed for that.",
       searchSite: "Search prices on",

@@ -52,6 +52,7 @@ import { ConfirmDialog, useSessionActions } from "../components/SessionActions";
 import ProgressBar from "../components/ProgressBar";
 import SessionTable from "../components/SessionTable";
 import StatusChip from "../components/StatusChip";
+import Tip from "../components/Tip";
 import { toast, toastError, turnUpright } from "../components/Toast";
 import {
   api,
@@ -388,12 +389,12 @@ function SessionView({ id }: { id: string }) {
                 />
                 <StatusChip status={status} />
                 {ximilarIds && (
-                  <span
+                  <Tip
                     className="rounded-full bg-yellow-100 px-2 py-0.5 text-2xs font-semibold tracking-wide text-yellow-800 uppercase dark:bg-yellow-950 dark:text-yellow-300"
-                    title={idModeLabels()[session.idMode]}
+                    text={idModeLabels()[session.idMode]}
                   >
                     {t(`status.idModeShort.${session.idMode}`)}
-                  </span>
+                  </Tip>
                 )}
                 {game && (
                   <span className="rounded-full bg-orange-100 px-2 py-0.5 text-2xs font-medium text-orange-800 dark:bg-orange-950 dark:text-orange-300">
@@ -569,9 +570,9 @@ function SessionView({ id }: { id: string }) {
                 <span>{t("session.progress.totalValue", { price: amounts(counts.values) })}</span>
               )}
               {counts.calls > 0 && (
-                <span title={t("session.progress.apiCallsTitle")}>
+                <Tip text={t("session.progress.apiCallsTitle")}>
                   {t("session.progress.apiCalls", { count: counts.calls })}
-                </span>
+                </Tip>
               )}
               <span className="flex-1" />
               {(session.remoteSessionId || session.options.syncRemote) && (

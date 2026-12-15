@@ -36,6 +36,7 @@ import { create } from "zustand";
 import Backup from "../components/Backup";
 import { ebayReady } from "../components/Ebay";
 import { DevicePicker, ModelPicker, useModels } from "../components/LocalModels";
+import { InfoTip } from "../components/Tip";
 import { ErrorNote } from "../components/Modal";
 import { toast } from "../components/Toast";
 import {
@@ -86,10 +87,13 @@ let reopenTab: Tab | null = null;
 export const useUnsavedSettings = create<{
   saved: Settings | null;
   draft: Settings | null;
+  /** An eBay Cert ID typed but not saved: a secret with a command of its own, saved with the rest. */
+  ebayCert: string;
   setDraft: (d: Settings | ((d: Settings | null) => Settings | null)) => void;
 }>((set) => ({
   saved: null,
   draft: null,
+  ebayCert: "",
   setDraft: (d) => set((s) => ({ draft: typeof d === "function" ? d(s.draft) : d })),
 }));
 
@@ -112,6 +116,8 @@ export default function SettingsPage() {
   const [view, setViewState] = useState<SettingsView | null>(null);
   const draft = useUnsavedSettings((s) => s.draft);
   const setDraft = useUnsavedSettings((s) => s.setDraft);
+  const ebayCert = useUnsavedSettings((s) => s.ebayCert);
+  const setEbayCert = (ebayCert: string) => useUnsavedSettings.setState({ ebayCert });
   const setView = (v: SettingsView) => {
     setViewState(v);
     useUnsavedSettings.setState({ saved: strip(v) });
@@ -180,7 +186,7 @@ export default function SettingsPage() {
   }, []);
 
   if (!view || !draft) return null;
-  const dirty = isUnsaved(view, draft);
+  const dirty = isUnsaved(view, draft) || !!ebayCert;
   const invalid = problems(draft);
   const valid = Object.keys(invalid).length === 0;
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => {
@@ -203,6 +209,11 @@ export default function SettingsPage() {
   const save = async () => {
     setError(null);
     try {
+      // The Cert ID goes first, so the keys saved below are complete (and a failure here saves nothing).
+      if (ebayCert) {
+        setView(await api.setEbayCert(ebayCert));
+        setEbayCert("");
+      }
       // Only what was changed here: settings saved elsewhere while the page was open stay.
       const stored = await api.getSettings();
       const next = withUsername(rebaseSettings(strip(view), draft, strip(stored)), stored);
@@ -267,7 +278,14 @@ export default function SettingsPage() {
             <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" /> {t("settings.unsavedChanges")}
           </span>
         )}
-        <button className="btn" disabled={!dirty} onClick={() => setDraft(strip(view))}>
+        <button
+          className="btn"
+          disabled={!dirty}
+          onClick={() => {
+            setDraft(strip(view));
+            setEbayCert("");
+          }}
+        >
           {t("settings.discard")}
         </button>
         {/* Gray until something changes, then the accent with a ring, so a pending save stands out. */}
@@ -608,7 +626,16 @@ export default function SettingsPage() {
             )}
             {tab === "ebay" && (
               <>
-                <EbayTab view={view} draft={draft} setEbay={setEbay} applyView={applyView} setError={setError} />
+                <EbayTab
+                  view={view}
+                  draft={draft}
+                  setEbay={setEbay}
+                  applyView={applyView}
+                  setError={setError}
+                  cert={ebayCert}
+                  setCert={setEbayCert}
+                  onSave={dirty && valid ? save : undefined}
+                />
                 <Section
                   id="titles"
                   title={t("titles.section.title")}
@@ -1293,15 +1320,22 @@ function EbayTab({
   setEbay,
   applyView,
   setError,
+  cert,
+  setCert,
+  onSave,
 }: {
   view: SettingsView;
   draft: Settings;
   setEbay: (patch: Partial<EbaySettings>) => void;
   applyView: (v: SettingsView) => void;
   setError: (e: string | null) => void;
+  /** The Cert ID typed and not saved yet: the page's Save stores it with the other keys. */
+  cert: string;
+  setCert: (cert: string) => void;
+  /** The page's Save, while there is something it can save. */
+  onSave?: () => void;
 }) {
   const t = useT();
-  const [cert, setCert] = useState("");
   const [imgbbKey, setImgbbKey] = useState("");
   const [connecting, setConnecting] = useState(false);
   /** The pasted consent address; null while the paste field is hidden. */
@@ -1312,7 +1346,8 @@ function EbayTab({
   const [busy, setBusy] = useState(false);
   const saved = view.ebay;
   const ebay = draft.ebay;
-  const keysChanged = ebay.appId !== saved.appId || ebay.ruName !== saved.ruName || ebay.sandbox !== saved.sandbox;
+  const keysChanged =
+    ebay.appId !== saved.appId || ebay.ruName !== saved.ruName || ebay.sandbox !== saved.sandbox || !!cert;
   const keysReady = !!(saved.appId && saved.ruName && view.ebayCertSet) && !keysChanged;
   const sellOn = ebay.marketplace || "EBAY_US";
   // The setup belongs to one account, site (policies are a site's) and reload: an older answer isn't shown.
@@ -1332,10 +1367,10 @@ function EbayTab({
 
   const current = view.ebayConnected && setup?.for === account ? setup : null;
 
-  const saveCert = async (value: string) => {
+  const removeCert = async () => {
     setError(null);
     try {
-      applyView(await api.setEbayCert(value));
+      applyView(await api.setEbayCert(""));
       setCert("");
     } catch (e) {
       setError(errorText(e));
@@ -1434,41 +1469,50 @@ function EbayTab({
             onChange={(v) => setEbay({ sandbox: v === "sandbox" })}
           />
           <div>
-            <label className="label">{t("settings.ebay.keys.appId")}</label>
+            <div className="label flex items-center gap-1.5">
+              {t("settings.ebay.keys.appId")}
+              <InfoTip>{t("settings.ebay.keys.appIdInfo")}</InfoTip>
+            </div>
             <input
               className="input font-mono"
+              aria-label={t("settings.ebay.keys.appId")}
               value={ebay.appId}
               onChange={(e) => setEbay({ appId: e.target.value })}
               spellCheck={false}
             />
           </div>
           <div className="col-span-2">
-            <label className="label">{t("settings.ebay.keys.ruName")}</label>
+            <div className="label flex items-center gap-1.5">
+              {t("settings.ebay.keys.ruName")}
+              <InfoTip>{t("settings.ebay.keys.ruNameInfo")}</InfoTip>
+            </div>
             <input
               className="input font-mono"
+              aria-label={t("settings.ebay.keys.ruName")}
               value={ebay.ruName}
               onChange={(e) => setEbay({ ruName: e.target.value })}
               spellCheck={false}
             />
           </div>
           <div className="col-span-2">
-            <label className="label">{t("settings.ebay.keys.certId")}</label>
+            <div className="label flex items-center gap-1.5">
+              {t("settings.ebay.keys.certId")}
+              <InfoTip>{t("settings.ebay.keys.certIdInfo")}</InfoTip>
+            </div>
             <div className="flex gap-2">
               <input
                 type="password"
                 className="input font-mono"
+                aria-label={t("settings.ebay.keys.certId")}
                 placeholder={
                   view.ebayCertSet ? t("settings.savedPlaceholder") : t("settings.ebay.keys.certPlaceholder")
                 }
                 value={cert}
                 onChange={(e) => setCert(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && cert && saveCert(cert)}
+                onKeyDown={(e) => e.key === "Enter" && onSave?.()}
               />
-              <button className="btn btn-primary" disabled={!cert} onClick={() => saveCert(cert)}>
-                <KeyRound className="h-4 w-4" /> {t("common.save")}
-              </button>
               {view.ebayCertSet && (
-                <button className="btn" onClick={() => saveCert("")}>
+                <button className="btn shrink-0" onClick={removeCert}>
                   {t("common.remove")}
                 </button>
               )}
@@ -1476,6 +1520,16 @@ function EbayTab({
             <p className="mt-1 text-xs text-faint">{t("settings.ebay.keys.certNote")}</p>
           </div>
         </div>
+        {/* The page's Save is far from here (its own author looked for it under these fields), so the keys get
+            one of their own: the same Save, which stores the Cert ID too. */}
+        {keysChanged && (
+          <div className="flex items-center gap-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+            <span className="flex-1">{t("settings.ebay.keys.unsaved")}</span>
+            <button className="btn btn-primary shrink-0" disabled={!onSave} onClick={onSave}>
+              {t("common.save")}
+            </button>
+          </div>
+        )}
       </Section>
 
       <Section

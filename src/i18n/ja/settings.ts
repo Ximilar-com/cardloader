@@ -269,10 +269,17 @@ const messages: Messages<typeof en> = {
       sandbox: "サンドボックス",
       sandboxHint: "テスト出品",
       appId: "App ID（Client ID）",
+      appIdInfo:
+        "キーセットの公開名です。developer.ebay.comでApplication Keysを開くと、ここで選んだ環境のキーセットのApp ID（Client ID）として表示されています。",
       ruName: "RuName（eBay Redirect URL名）",
+      ruNameInfo:
+        "キーセットのサインイン設定の名前で、Cardloaderがアカウントを接続するのに必要です。ウェブアドレスではありません。developer.ebay.comでApplication Keys › User Tokens › Get a Token from eBay via Your Applicationを開き、eBay Redirect URLを追加すると、そこにRuNameが表示されます。",
       certId: "Cert ID（Client Secret）",
+      certIdInfo:
+        "キーセットの秘密の値で、パスワードのようなものです。他人に教えないでください。developer.ebay.comでApplication Keysを開くと、同じキーセットのCert ID（Client Secret）として表示されています。",
       certPlaceholder: "Cert IDを貼り付け",
       certNote: "APIトークンと一緒に保存されます。キーを変更するとeBayとの接続が解除されます。",
+      unsaved: "上のキーはまだ保存されていません。",
       search:
         "このキーで、あなたやAIエージェントがカードのeBay出品中リストを検索して価格帯を調べることもできます（eBayへのログインは不要）。",
       searchSite: "価格を検索するサイト",

@@ -267,10 +267,17 @@ const messages: Messages<typeof en> = {
       sandbox: "샌드박스",
       sandboxHint: "테스트 리스팅",
       appId: "App ID(Client ID)",
+      appIdInfo:
+        "키셋의 공개 이름입니다. developer.ebay.com에서 Application Keys를 열면 여기서 선택한 환경의 키셋에 App ID(Client ID)로 표시됩니다.",
       ruName: "RuName(eBay Redirect URL 이름)",
+      ruNameInfo:
+        "키셋의 로그인 설정 이름으로, Cardloader가 계정을 연결할 때 필요합니다. 웹 주소가 아닙니다. developer.ebay.com에서 Application Keys › User Tokens › Get a Token from eBay via Your Application을 열고 eBay Redirect URL을 추가하면 그곳에 RuName이 표시됩니다.",
       certId: "Cert ID(Client Secret)",
+      certIdInfo:
+        "키셋의 비밀 값으로, 비밀번호와 같습니다. 다른 사람과 공유하지 마세요. developer.ebay.com에서 Application Keys를 열면 같은 키셋에 Cert ID(Client Secret)로 표시됩니다.",
       certPlaceholder: "Cert ID를 붙여 넣으세요",
       certNote: "API 토큰과 함께 보관됩니다. 키를 바꾸면 eBay 연결이 해제됩니다.",
+      unsaved: "위의 키가 아직 저장되지 않았습니다.",
       search:
         "이 키로 나와 AI 에이전트가 카드의 eBay 판매 중 목록을 검색해 가격대를 알 수도 있습니다. eBay 로그인은 필요 없습니다.",
       searchSite: "가격 검색 사이트",

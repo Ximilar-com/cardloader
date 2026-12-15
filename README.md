@@ -357,8 +357,9 @@ ship eBay's client secret, and nothing runs on a server in between.
    Account Deletion notifications or apply for the exemption (Cardloader keeps no eBay user data on a server).
 2. Under **User Tokens** of the keyset, add an eBay Redirect URL (RuName). Leave its "auth accepted" URL as eBay's
    own page.
-3. In **Settings → Selling**, choose the environment and enter the App ID, Cert ID and RuName, then **Connect eBay
-   account** and agree on eBay's page. The login lasts about 18 months and is kept in the system keychain.
+3. In **Settings → Selling**, choose the environment and enter the App ID, Cert ID and RuName, **Save**, then
+   **Connect eBay account** and agree on eBay's page. The login lasts about 18 months and is kept in the system
+   keychain.
 4. Choose the eBay site you sell on (ebay.com, ebay.de, ebay.co.uk, ebay.fr, … 16 in all), then its shipping,
    payment and return policies and where cards ship from. Policies belong to one site, so another site needs its
    own. Accounts without business policies can turn them on there; create the policies in eBay's Seller Hub.

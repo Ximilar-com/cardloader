@@ -8,6 +8,7 @@ import { useUpdate } from "../lib/update";
 import { isUnsaved, useUnsavedSettings } from "../pages/SettingsPage";
 import { useInventory } from "./Inventory";
 import Logo from "./Logo";
+import Tip from "./Tip";
 
 const NAV = [
   { to: "/", label: "sidebar.nav.home" as Key, icon: LayoutDashboard, match: [] as string[] },
@@ -20,7 +21,7 @@ const NAV = [
 
 export default function Sidebar() {
   const { pathname } = useLocation();
-  const unsaved = useUnsavedSettings((s) => isUnsaved(s.saved, s.draft));
+  const unsaved = useUnsavedSettings((s) => isUnsaved(s.saved, s.draft) || !!s.ebayCert);
   const update = useUpdate((s) => (s.status === "available" ? s.info?.version : null));
   const navigate = useNavigate();
   const t = useT();
@@ -49,17 +50,17 @@ export default function Sidebar() {
             <span className="relative">
               <Icon className="h-5 w-5" strokeWidth={1.8} />
               {to === "/picklist" && toPull > 0 && (
-                <span
+                <Tip
                   className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-amber-400 px-1 text-center text-2xs leading-4 font-semibold text-slate-900 tabular-nums"
-                  title={t("inventory.toPull", { count: toPull })}
+                  text={t("inventory.toPull", { count: toPull })}
                 >
                   {toPull > 99 ? "99+" : toPull}
-                </span>
+                </Tip>
               )}
               {to === "/settings" && unsaved && (
-                <span
+                <Tip
                   className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-amber-400"
-                  title={t("sidebar.unsavedSettings")}
+                  text={t("sidebar.unsavedSettings")}
                   aria-label={t("sidebar.unsavedSettings")}
                 />
               )}

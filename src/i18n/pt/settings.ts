@@ -270,10 +270,17 @@ const messages: Messages<typeof en> = {
       sandbox: "Sandbox",
       sandboxHint: "anúncios de teste",
       appId: "App ID (Client ID)",
+      appIdInfo:
+        "O nome público do seu keyset. Em developer.ebay.com, abra Application Keys: é o App ID (Client ID) do keyset do ambiente escolhido aqui.",
       ruName: "RuName (nome da eBay Redirect URL)",
+      ruNameInfo:
+        "O nome das configurações de login do seu keyset; o Cardloader precisa dele para conectar a sua conta. Não é um endereço web. Em developer.ebay.com, abra Application Keys › User Tokens › Get a Token from eBay via Your Application e adicione uma eBay Redirect URL: o RuName aparece ali.",
       certId: "Cert ID (Client Secret)",
+      certIdInfo:
+        "O segredo do seu keyset, como uma senha: não o compartilhe. Em developer.ebay.com, abra Application Keys: é o Cert ID (Client Secret) do mesmo keyset.",
       certPlaceholder: "Cole o Cert ID",
       certNote: "Guardado junto com o token de API; mudar as chaves desconecta o eBay.",
+      unsaved: "As chaves acima ainda não foram salvas.",
       search:
         "Essas chaves também permitem que você e os agentes de IA busquem os anúncios ativos de uma carta no eBay para ver a faixa de preço: sem precisar entrar no eBay.",
       searchSite: "Pesquisar preços em",

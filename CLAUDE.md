@@ -139,6 +139,14 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   export files and their values, marketplace condition names, MCP texts, card data, brand and game names. The OS
   notification is the backend's only translated text (`src-tauri/src/i18n.rs`).
 - Use `components/Select` (icons, hints, badges; fixed-positioned so dialogs don't clip it), not a native `<select>`.
+- **Tips** are `components/Tip`, all with one look (`BUBBLE`, which the dashboard's chart readouts use too). What
+  explains itself on hover (a mark, a chip, an abbreviation, a count) is a `<Tip text={…}>` in place of a span with
+  a native `title`; a native `title` stays for a button's name and for the whole of a text that is cut short. A
+  field whose name doesn't say what it is or where its value comes from (the eBay keys) gets `InfoTip` beside its
+  label: an (i) that shows its text on hover, focus or click. The bubble is rendered into `<body>`: a virtualized
+  table's rows are positioned with a transform, which a fixed-positioned child would be laid out against.
+- A Settings field is saved by the page's Save, secrets too (the eBay Cert ID is typed like the other keys and
+  `save` stores it first; it once had a Save of its own under the keys, which read as theirs).
 - ESLint runs `react-hooks` v7: no synchronous `setState` in effects (derive state, use keyed remounts, or set it in
   async callbacks).
 

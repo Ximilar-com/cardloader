@@ -18,6 +18,7 @@ import { ErrorNote } from "../components/Modal";
 import NewSessionDialog, { GAME_LABELS } from "../components/NewSessionDialog";
 import { useSetupWizard } from "../components/SetupWizard";
 import StatusChip from "../components/StatusChip";
+import { BUBBLE } from "../components/Tip";
 import {
   api,
   errorText,
@@ -197,7 +198,7 @@ function WeekBars({ cards }: { cards: Map<string, number> }) {
           >
             {hover === i && (
               <div
-                className="pointer-events-none absolute z-10 rounded-md bg-slate-900 px-2 py-1 text-xs whitespace-nowrap text-white shadow-lg dark:bg-slate-100 dark:text-slate-900"
+                className={clsx("pointer-events-none absolute z-10 whitespace-nowrap", BUBBLE)}
                 style={{ bottom: Math.max(4, (d.n / max) * (PLOT - 8)) + 6 }}
               >
                 {t("dashboard.week.dayCards", {
@@ -303,7 +304,8 @@ function WeeklyActivity({ cards }: { cards: Map<string, number> }) {
                 {hover === i && (
                   <div
                     className={clsx(
-                      "pointer-events-none absolute z-10 rounded-md bg-slate-900 px-2 py-1 text-xs whitespace-nowrap text-white shadow-lg dark:bg-slate-100 dark:text-slate-900",
+                      "pointer-events-none absolute z-10 whitespace-nowrap",
+                      BUBBLE,
                       i < 6 ? "left-0" : i > 46 ? "right-0" : "left-1/2 -translate-x-1/2",
                     )}
                     style={{ bottom: (w.n / top) * PLOT + 6 }}

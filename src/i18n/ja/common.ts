@@ -24,6 +24,7 @@ const messages: Messages<typeof en> = {
   search: "検索",
   select: "選択…",
   moreActions: "その他の操作",
+  whatIsThis: "これは何ですか？",
   loading: "読み込み中…",
   none: "なし",
   any: "指定なし",

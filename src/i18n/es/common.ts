@@ -24,6 +24,7 @@ const messages: Messages<typeof en> = {
   search: "Buscar",
   select: "Seleccionar…",
   moreActions: "Más acciones",
+  whatIsThis: "¿Qué es esto?",
   loading: "Cargando…",
   none: "Ninguno",
   any: "Cualquiera",

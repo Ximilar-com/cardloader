@@ -23,6 +23,7 @@ export default {
   search: "Search",
   select: "Select…",
   moreActions: "More actions",
+  whatIsThis: "What is this?",
   loading: "Loading…",
   none: "None",
   any: "Any",
