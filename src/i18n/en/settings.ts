@@ -128,7 +128,8 @@ export default {
       delete: "Delete",
       deleteHint: "cards and sessions, also in Cards Cloud",
       market: "Marketplaces",
-      marketHint: "eBay drafts, publishing and removing listings; Whatnot and Shopify exports (they upload pictures)",
+      marketHint:
+        "preparing, publishing and removing eBay listings; Whatnot and Shopify exports (they upload pictures)",
       settings: "Settings",
       settingsHint: "the defaults of new sessions (never your tokens or keys)",
       web: "Search the internet",

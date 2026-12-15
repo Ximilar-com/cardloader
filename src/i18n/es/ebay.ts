@@ -3,13 +3,13 @@ import type en from "../en/ebay";
 
 const messages: Messages<typeof en> = {
   status: {
-    draft: "Borrador",
+    draft: "Sin publicar",
     listed: "Publicado",
     sold: "Vendido",
     ended: "Finalizado",
   },
   badge: {
-    draft: "eBay: borrador",
+    draft: "eBay: sin publicar",
     listed: "eBay: publicado",
     sold: "eBay: vendido",
     ended: "eBay: finalizado",
@@ -17,7 +17,7 @@ const messages: Messages<typeof en> = {
   section: {
     notOnEbay: "No está en eBay",
     listing: "Anuncio {id}",
-    draftNote: "Un anuncio sin publicar. No aparece entre tus borradores en eBay: eBay lo muestra cuando se publica.",
+    draftNote: "Aún no está en el sitio de eBay: eBay muestra un anuncio cuando se publica.",
     publish: "Publicar",
     endListing: "Finalizar anuncio",
     remove: "Quitar de eBay",
@@ -29,11 +29,11 @@ const messages: Messages<typeof en> = {
     total: "{cards} · {total}",
     withoutPrice: { one: "{count} sin precio", other: "{count} sin precio" },
     starting: "Iniciando…",
-    createDrafts: { one: "Crear {count} borrador", other: "Crear {count} borradores" },
+    createDrafts: { one: "Preparar {count} anuncio", other: "Preparar {count} anuncios" },
     intro:
-      "Cada carta se convierte en un anuncio sin publicar (un borrador) en {site}, con sus fotos y a precio fijo en {currency}. Revisa los borradores aquí y luego publícalos desde la sesión. No aparecen entre tus borradores en eBay: eBay muestra un anuncio cuando se publica. Se usa el precio de la carta cuando está en {currency}.",
+      "Cada carta se guarda en {site} como un anuncio sin publicar, con sus fotos y a precio fijo en {currency}. eBay no lo muestra en ningún sitio hasta que se publica, tampoco entre tus borradores: revisa los anuncios aquí y luego publícalos desde la sesión. Se usa el precio de la carta cuando está en {currency}.",
     introSandbox:
-      "Cada carta se convierte en un anuncio sin publicar (un borrador) en el sandbox de eBay ({site}), con sus fotos y a precio fijo en {currency}. Revisa los borradores aquí y luego publícalos desde la sesión. No aparecen entre tus borradores en eBay: eBay muestra un anuncio cuando se publica. Se usa el precio de la carta cuando está en {currency}.",
+      "Cada carta se guarda en el sandbox de eBay ({site}) como un anuncio sin publicar, con sus fotos y a precio fijo en {currency}. eBay no lo muestra en ningún sitio hasta que se publica, tampoco entre tus borradores: revisa los anuncios aquí y luego publícalos desde la sesión. Se usa el precio de la carta cuando está en {currency}.",
     condition: "Estado de las cartas sin gradar",
     gradedNote: "Las cartas en un slab gradado se anuncian con su empresa de gradación y su nota.",
     loadingCards: "Cargando cartas…",
@@ -42,7 +42,7 @@ const messages: Messages<typeof en> = {
   note: {
     sold: "Vendida en eBay",
     live: "Publicada en eBay: un precio nuevo se aplica al anuncio · {note}",
-    draft: "Ya es un borrador en eBay: anunciarla de nuevo lo actualiza · {note}",
+    draft: "Ya está en eBay sin publicar: anunciarla de nuevo actualiza el anuncio · {note}",
     elsewhere: "En {site}: quítala de allí para anunciarla aquí",
   },
 };

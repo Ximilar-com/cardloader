@@ -129,7 +129,7 @@ const messages: Messages<typeof en> = {
       delete: "삭제",
       deleteHint: "카드와 세션(Cards Cloud 포함)",
       market: "마켓플레이스",
-      marketHint: "eBay 초안, 리스팅 게시 및 제거; Whatnot 및 Shopify 내보내기(사진 업로드)",
+      marketHint: "eBay 리스팅 준비, 게시 및 제거; Whatnot 및 Shopify 내보내기(사진 업로드)",
       settings: "설정",
       settingsHint: "새 세션 기본값(토큰과 키는 제외)",
       web: "인터넷 검색",

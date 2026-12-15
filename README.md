@@ -78,9 +78,9 @@ Cardloader is an open-source desktop app for Windows, macOS and Linux, built wit
 - **Continue a session.** Paste a Cards Cloud session's ID (or link) into the New session dialog to add cards to
   it, e.g. from another computer. Images of the folder that the session already has, matched by file name, are
   skipped.
-- **Sell on eBay.** List a session's cards on eBay with your own eBay developer keys: each card becomes a draft with
-  its pictures, title, item specifics and condition (graded slabs with their grader and grade), at Ximilar's price
-  or yours. Publish the drafts when they look right; Cardloader then shows which listings sold. See
+- **Sell on eBay.** List a session's cards on eBay with your own eBay developer keys: each card is saved there as an
+  unpublished listing with its pictures, title, item specifics and condition (graded slabs with their grader and
+  grade), at Ximilar's price or yours. Publish them when they look right; Cardloader then shows which listings sold. See
   [Selling on eBay](#selling-on-ebay).
 - **Listing titles your way.** Choose which parts of a card make its title and in what order, add words of your
   own (`{name} {year} {set} {series} Auto {printRun} #{number}`), with templates for sports cards, trading cards,
@@ -126,7 +126,7 @@ Cardloader is an open-source desktop app for Windows, macOS and Linux, built wit
     become one), opens a collection's cards and deletes one (the cards stay). To fill one, name it in **New session**, or tick cards and click **Collection…**; a new name
     typed there makes a collection too.
   - *Sold*: tick cards (or open one) and **Mark sold…**: where it sold, for how much and when. The card leaves the
-    stock, its eBay draft or listing is taken down (when eBay is connected), and it is left out of new listings and
+    stock, its eBay listing, unpublished or live, is taken down (when eBay is connected), and it is left out of new listings and
     marketplace files. A card that sells on eBay is marked sold by itself. **Back in stock** undoes it.
   - *Pick list*: the sold cards still in their boxes, grouped by location in the order you walk the boxes
     ("Box 2" before "Box 10"). Tick each as you pull it, or print the list. The sidebar shows how many wait.
@@ -365,10 +365,10 @@ ship eBay's client secret, and nothing runs on a server in between.
    own. Accounts without business policies can turn them on there; create the policies in eBay's Seller Hub.
 5. On a finished session, **⋯ → List on eBay…** shows each identified card with its title, category and condition.
    Prices are in the site's currency; a card's own price is used when it is in that currency, other cards need a
-   price. **Create drafts** uploads the pictures to eBay and creates unpublished listings. They are kept through
-   eBay's API and shown in Cardloader, not among the drafts of eBay's Seller Hub: eBay shows a listing once it is
-   published.
-6. **Publish on eBay** makes the drafts live. The session shows how many are drafts, listed and sold; listings are
+   price. **Prepare listings** uploads the pictures to eBay and saves each card there as an unpublished listing.
+   eBay keeps those through its API and shows them nowhere on its site until they are published, also not among
+   the drafts of its Seller Hub: check them in Cardloader.
+6. **Publish on eBay** makes them live. The session shows how many are unpublished, listed and sold; listings are
    checked again when the session is opened (at most every 10 minutes) or with the refresh button.
 
 Listings are written in the site's language: on ebay.de a card's item specifics are *Spiel*, *Kartenname*,
@@ -589,7 +589,7 @@ Agents can always read sessions, cards and their pictures. Everything else needs
 | --- | --- |
 | **Run and review** (on by default) | Create, run, pause and stop sessions, wait for them, accept cards, pick another candidate, edit cards (one, or a text added to many cards' listing titles or features at once), make, rename and colour collections and boxes and move cards into them, mark cards sold, back in stock or pulled, analyse cards again, sync to Cards Cloud, and export CSV and TCGplayer files |
 | **Delete** | Delete cards and sessions, collections and boxes (their cards stay), and Cards Cloud sessions |
-| **Marketplaces** | Create eBay drafts, publish and remove listings, and export Whatnot and Shopify files (these upload pictures) |
+| **Marketplaces** | Prepare eBay listings, publish and remove them, and export Whatnot and Shopify files (these upload pictures) |
 | **Settings** | Change the defaults of new sessions |
 
 No tool reads or changes your API token or other keys, and agents can't start scanner sessions. Everything an agent
@@ -730,7 +730,7 @@ src-tauri/src/
   runner.rs               session runner: ingest → recognise → grade (async) → events
   sync.rs                 Cards Cloud mirroring
   crop.rs                 cutting a card out at four corners (the local model's or an agent's), straightened
-  ebay/                   eBay: sign-in, listings (drafts, publish, status), listing titles (templates, 80
+  ebay/                   eBay: sign-in, listings (prepare, publish, status), listing titles (templates, 80
                           characters), Inventory/Media API client
   market/                 TCGplayer, Whatnot and Shopify CSV exports, ImgBB picture hosting
   ximilar/                HTTP client, recognition, grading, Cards Cloud API

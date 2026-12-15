@@ -130,7 +130,7 @@ const messages: Messages<typeof en> = {
       deleteHint: "cartes et sessions, y compris dans Cards Cloud",
       market: "Places de marché",
       marketHint:
-        "brouillons eBay, publication et retrait d’annonces ; exports Whatnot et Shopify (ils envoient des images)",
+        "préparation, publication et retrait d’annonces eBay ; exports Whatnot et Shopify (ils envoient des images)",
       settings: "Réglages",
       settingsHint: "les valeurs par défaut des nouvelles sessions (jamais vos jetons ni vos clés)",
       web: "Chercher sur Internet",

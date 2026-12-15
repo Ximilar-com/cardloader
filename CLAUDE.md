@@ -665,7 +665,10 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   navigation (`consent_result`); pasting the final address is the fallback. Access tokens live in memory
   (`EbayAuth`). A card becomes an inventory item (SKU `cl-<session[..8]>-<event_id>`) plus an **unpublished offer =
   a draft**; publishing is a separate job. Such a draft exists only through the API: eBay's site shows it nowhere
-  (not among Seller Hub's drafts) until it is published, and the UI says so (a user looked for his on ebay.de). Bulk
+  (not among Seller Hub's drafts) until it is published. So "draft" is a word of the code only (`EbayStatus::Draft`,
+  `Job::Drafts`, `ebay_create_drafts`, the i18n keys): the UI, the README and the agents' tool texts say
+  "unpublished" listings that are "prepared" (**Prepare N listings**), after a user looked for his drafts on
+  ebay.de. Whatnot's and Shopify's drafts are those platforms' own and keep the word. Bulk
   calls take ≤ 25 and answer per card (HTTP 207, and HTTP 400 with the same `responses` when every card failed, as
   one card published alone does: `EbayClient::call_bulk` reads that as the answer, `sync::by_key` gives an entry
   without its key to the card in its place): a card's error stays

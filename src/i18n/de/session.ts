@@ -15,7 +15,7 @@ const messages: Messages<typeof en> = {
   upload: "Hochladen",
   uploadTitle: "Diese Sitzung in Ximilar Cards Cloud hochladen",
   publishOnEbay: "Auf eBay veröffentlichen",
-  publishOnEbayTitle: "Die Entwürfe veröffentlichen: Sie gehen auf eBay live",
+  publishOnEbayTitle: "Die vorbereiteten Angebote veröffentlichen: Sie gehen auf eBay live",
   sellMenu: "Karten anbieten oder exportieren",
   sellExport: "Verkaufen / Export",
   sessionActions: "Sitzungsaktionen",
@@ -90,9 +90,9 @@ const messages: Messages<typeof en> = {
     title: "Auf eBay veröffentlichen?",
     confirm: { one: "{count} Angebot veröffentlichen", other: "{count} Angebote veröffentlichen" },
     text: {
-      one: "Der Entwurf geht auf eBay live, zum Preis aus dem Entwurf. Sobald gelistet oder verkauft, fallen eBay-Gebühren an.",
+      one: "Das Angebot geht auf eBay live, zu dem Preis, mit dem es vorbereitet wurde. Sobald gelistet oder verkauft, fallen eBay-Gebühren an.",
       other:
-        "{count} Entwürfe gehen auf eBay live, zu den Preisen aus den Entwürfen. Sobald gelistet oder verkauft, fallen eBay-Gebühren an.",
+        "{count} Angebote gehen auf eBay live, zu den Preisen, mit denen sie vorbereitet wurden. Sobald gelistet oder verkauft, fallen eBay-Gebühren an.",
     },
   },
   deleteCards: {
@@ -124,7 +124,7 @@ const messages: Messages<typeof en> = {
   },
   ebay: {
     job: {
-      drafts: "Entwürfe werden erstellt",
+      drafts: "Angebote werden vorbereitet",
       publish: "wird veröffentlicht",
       refresh: "Angebote werden geprüft",
       remove: "wird entfernt",
@@ -133,7 +133,7 @@ const messages: Messages<typeof en> = {
     running: "eBay: {job}…",
     runningProgress: "eBay: {job} {done}/{total}…",
     status: "eBay: {status}",
-    drafts: { one: "{count} Entwurf", other: "{count} Entwürfe" },
+    drafts: { one: "{count} unveröffentlicht", other: "{count} unveröffentlicht" },
     listed: "{count} gelistet",
     sold: "{count} verkauft",
     nothingListed: "nichts gelistet",

@@ -130,7 +130,7 @@ const messages: Messages<typeof en> = {
       deleteHint: "Karten und Sitzungen, auch in Cards Cloud",
       market: "Marktplätze",
       marketHint:
-        "eBay-Entwürfe, Angebote veröffentlichen und entfernen; Whatnot- und Shopify-Exporte (sie laden Bilder hoch)",
+        "eBay-Angebote vorbereiten, veröffentlichen und entfernen; Whatnot- und Shopify-Exporte (sie laden Bilder hoch)",
       settings: "Einstellungen",
       settingsHint: "die Standards neuer Sitzungen (nie deine Tokens oder Schlüssel)",
       web: "Im Internet suchen",

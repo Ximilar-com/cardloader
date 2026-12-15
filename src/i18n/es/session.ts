@@ -15,7 +15,7 @@ const messages: Messages<typeof en> = {
   upload: "Subir",
   uploadTitle: "Subir esta sesión a Ximilar Cards Cloud",
   publishOnEbay: "Publicar en eBay",
-  publishOnEbayTitle: "Publicar los borradores: pasan a estar activos en eBay",
+  publishOnEbayTitle: "Publicar los anuncios preparados: pasan a estar activos en eBay",
   sellMenu: "Anunciar o exportar las cartas",
   sellExport: "Vender / Exportar",
   sessionActions: "Acciones de la sesión",
@@ -90,9 +90,9 @@ const messages: Messages<typeof en> = {
     title: "¿Publicar en eBay?",
     confirm: { one: "Publicar {count} anuncio", other: "Publicar {count} anuncios" },
     text: {
-      one: "El borrador pasa a estar activo en eBay al precio con el que se creó. Las comisiones de eBay se aplican al publicarlo o venderlo.",
+      one: "El anuncio pasa a estar activo en eBay al precio con el que se preparó. Las comisiones de eBay se aplican al publicarlo o venderlo.",
       other:
-        "{count} borradores pasan a estar activos en eBay a los precios con los que se crearon. Las comisiones de eBay se aplican al publicarlos o venderlos.",
+        "{count} anuncios pasan a estar activos en eBay a los precios con los que se prepararon. Las comisiones de eBay se aplican al publicarlos o venderlos.",
     },
   },
   deleteCards: {
@@ -124,7 +124,7 @@ const messages: Messages<typeof en> = {
   },
   ebay: {
     job: {
-      drafts: "creando borradores",
+      drafts: "preparando anuncios",
       publish: "publicando",
       refresh: "comprobando anuncios",
       remove: "quitando",
@@ -133,7 +133,7 @@ const messages: Messages<typeof en> = {
     running: "eBay: {job}…",
     runningProgress: "eBay: {job} {done}/{total}…",
     status: "eBay: {status}",
-    drafts: { one: "{count} borrador", other: "{count} borradores" },
+    drafts: { one: "{count} sin publicar", other: "{count} sin publicar" },
     listed: "{count} publicadas",
     sold: "{count} vendidas",
     nothingListed: "nada publicado",

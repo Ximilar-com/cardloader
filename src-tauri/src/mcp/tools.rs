@@ -915,7 +915,7 @@ fn specs() -> Vec<Spec> {
         spec::<EditGroup>(Run, "edit_collection", "Rename or colour a collection", "Gives a collection a new name, a new badge colour or both. Its cards stay in it. Taking another collection's name joins the two."),
         spec::<EditGroup>(Run, "edit_location", "Rename or colour a location", "Gives a location (a box) a new name, a new badge colour or both. Its cards stay there. Taking another location's name joins the two."),
         spec::<SetCollection>(Run, "set_collection", "Put cards into a collection", "Puts the cards into a collection (a card is in one at most), e.g. \"For sale\", \"Personal\" or a consignor's name."),
-        spec::<MarkSold>(Run, "mark_sold", "Mark cards sold", "Marks the cards sold: they leave the stock, with what they sold for, where and when, and wait on the pick list until pulled. A card that is a draft or live on eBay is taken off eBay. With sold false the sales are taken back."),
+        spec::<MarkSold>(Run, "mark_sold", "Mark cards sold", "Marks the cards sold: they leave the stock, with what they sold for, where and when, and wait on the pick list until pulled. A card that is on eBay, unpublished or live, is taken off eBay. With sold false the sales are taken back."),
         spec::<MarkPicked>(Run, "mark_picked", "Mark sold cards pulled", "Sold cards were pulled from where they are kept: they leave the pick list."),
         spec::<SessionArg>(Run, "sync_session", "Sync to Cards Cloud", "Sends the session's changes to Cards Cloud now."),
         spec::<ExportCsv>(Run, "export_csv", "Export a CSV", "Writes the session's cards to a CSV file."),
@@ -926,11 +926,11 @@ fn specs() -> Vec<Spec> {
         spec::<DeleteSession>(Delete, "delete_session", "Delete a session", "Deletes a session and the files Cardloader made for it (never the user's images), optionally its Cards Cloud copy."),
         spec::<RemoteSession>(Delete, "delete_cards_cloud_session", "Delete a Cards Cloud session", "Deletes a session in Cards Cloud; local sessions linked to it keep their cards."),
         spec::<SessionArg>(Market, "ebay_preview", "Preview eBay listings", "How each identified card of the session would be listed on eBay, on the site the user sells on (Settings), with the price in that site's currency."),
-        spec::<EbayDrafts>(Market, "ebay_create_drafts", "Create eBay drafts", "Creates unpublished eBay offers (drafts) for the cards at the given prices. The job runs in the background: see ebay_status."),
-        spec::<EbayCards>(Market, "ebay_publish", "Publish on eBay", "Publishes the session's eBay drafts (or the given cards'): they go live."),
+        spec::<EbayDrafts>(Market, "ebay_create_drafts", "Prepare eBay listings", "Saves the cards on eBay as unpublished listings at the given prices. eBay shows those nowhere on its site, also not among Seller Hub's drafts, until ebay_publish: say \"unpublished listings\" to the user, not \"drafts\". The job runs in the background: see ebay_status."),
+        spec::<EbayCards>(Market, "ebay_publish", "Publish on eBay", "Publishes the session's unpublished eBay listings (or the given cards'): they go live."),
         spec::<EbayRefresh>(Market, "ebay_refresh", "Refresh eBay listings", "Reads the session's listings back from eBay (sold, ended)."),
-        spec::<DeleteCards>(Market, "ebay_remove", "Remove from eBay", "Takes the cards off eBay: drafts are deleted, live listings end."),
-        spec::<SessionArg>(Market, "ebay_status", "eBay job status", "The session's running eBay job, if any."),
+        spec::<DeleteCards>(Market, "ebay_remove", "Remove from eBay", "Takes the cards off eBay: unpublished listings are deleted, live listings end."),
+        spec::<SessionArg>(Market, "ebay_status", "eBay job status", "The session's running eBay job, if any, and how many of its cards are unpublished, listed and sold on eBay."),
         spec::<ExportWhatnot>(Market, "export_whatnot", "Export for Whatnot", "Uploads the pictures (ImgBB) and writes Whatnot's bulk listing CSV."),
         spec::<ExportShopify>(Market, "export_shopify", "Export for Shopify", "Uploads the pictures (ImgBB) and writes Shopify's product CSV, or its inventory CSV."),
         spec::<UpdateDefaults>(Settings, "update_defaults", "Change defaults", "Changes the defaults new sessions get; given fields change, others stay."),
@@ -1284,7 +1284,7 @@ impl Handler {
                 }
                 if sold.still_listed > 0 {
                     v["stillOnEbay"] = json!(sold.still_listed);
-                    v["next"] = json!("these are still drafts or live on eBay: take them off with ebay_remove, or tell the user to end them on eBay");
+                    v["next"] = json!("these are still on eBay, unpublished or live: take them off with ebay_remove, or tell the user to end them on eBay");
                 }
                 out(v)
             }
@@ -1401,7 +1401,7 @@ impl Handler {
                 out(json!({
                     "job": self.state.runner.ebay_job(&id),
                     "error": session.ebay_error,
-                    "drafts": session.counts.ebay_drafts,
+                    "unpublished": session.counts.ebay_drafts,
                     "listed": session.counts.ebay_listed,
                     "sold": session.counts.ebay_sold,
                 }))

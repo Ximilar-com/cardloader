@@ -15,7 +15,7 @@ const messages: Messages<typeof en> = {
   upload: "Enviar",
   uploadTitle: "Enviar esta sessão ao Ximilar Cards Cloud",
   publishOnEbay: "Publicar no eBay",
-  publishOnEbayTitle: "Publicar os rascunhos: eles entram no ar no eBay",
+  publishOnEbayTitle: "Publicar os anúncios preparados: eles entram no ar no eBay",
   sellMenu: "Anunciar ou exportar as cartas",
   sellExport: "Vender / Exportar",
   sessionActions: "Ações da sessão",
@@ -93,9 +93,9 @@ const messages: Messages<typeof en> = {
     title: "Publicar no eBay?",
     confirm: { one: "Publicar {count} anúncio", other: "Publicar {count} anúncios" },
     text: {
-      one: "O rascunho entra no ar no eBay pelo preço com que foi criado. As taxas do eBay se aplicam quando anunciado ou vendido.",
+      one: "O anúncio entra no ar no eBay pelo preço com que foi preparado. As taxas do eBay se aplicam quando anunciado ou vendido.",
       other:
-        "{count} rascunhos entram no ar no eBay pelos preços com que foram criados. As taxas do eBay se aplicam quando anunciados ou vendidos.",
+        "{count} anúncios entram no ar no eBay pelos preços com que foram preparados. As taxas do eBay se aplicam quando anunciados ou vendidos.",
     },
   },
   deleteCards: {
@@ -127,7 +127,7 @@ const messages: Messages<typeof en> = {
   },
   ebay: {
     job: {
-      drafts: "criando rascunhos",
+      drafts: "preparando anúncios",
       publish: "publicando",
       refresh: "verificando anúncios",
       remove: "removendo",
@@ -136,7 +136,7 @@ const messages: Messages<typeof en> = {
     running: "eBay: {job}…",
     runningProgress: "eBay: {job} {done}/{total}…",
     status: "eBay: {status}",
-    drafts: { one: "{count} rascunho", other: "{count} rascunhos" },
+    drafts: { one: "{count} não publicada", other: "{count} não publicadas" },
     listed: "{count} anunciadas",
     sold: "{count} vendidas",
     nothingListed: "nada anunciado",

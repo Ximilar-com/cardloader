@@ -15,7 +15,7 @@ const messages: Messages<typeof en> = {
   upload: "Envoyer",
   uploadTitle: "Envoyer cette session vers Ximilar Cards Cloud",
   publishOnEbay: "Publier sur eBay",
-  publishOnEbayTitle: "Publier les brouillons : ils seront en ligne sur eBay",
+  publishOnEbayTitle: "Publier les annonces préparées : elles seront en ligne sur eBay",
   sellMenu: "Mettre en vente ou exporter les cartes",
   sellExport: "Vendre / Exporter",
   sessionActions: "Actions de la session",
@@ -90,9 +90,9 @@ const messages: Messages<typeof en> = {
     title: "Publier sur eBay ?",
     confirm: { one: "Publier {count} annonce", other: "Publier {count} annonces" },
     text: {
-      one: "Le brouillon sera mis en ligne sur eBay au prix fixé lors de sa création. Les frais d’eBay s’appliquent dès la mise en vente ou la vente.",
+      one: "L’annonce sera mise en ligne sur eBay au prix fixé lors de sa préparation. Les frais d’eBay s’appliquent dès la mise en vente ou la vente.",
       other:
-        "{count} brouillons seront mis en ligne sur eBay aux prix fixés lors de leur création. Les frais d’eBay s’appliquent dès la mise en vente ou la vente.",
+        "{count} annonces seront mises en ligne sur eBay aux prix fixés lors de leur préparation. Les frais d’eBay s’appliquent dès la mise en vente ou la vente.",
     },
   },
   deleteCards: {
@@ -124,7 +124,7 @@ const messages: Messages<typeof en> = {
   },
   ebay: {
     job: {
-      drafts: "création des brouillons",
+      drafts: "préparation des annonces",
       publish: "publication",
       refresh: "vérification des annonces",
       remove: "retrait",
@@ -133,7 +133,7 @@ const messages: Messages<typeof en> = {
     running: "eBay : {job}…",
     runningProgress: "eBay : {job} {done}/{total}…",
     status: "eBay : {status}",
-    drafts: { one: "{count} brouillon", other: "{count} brouillons" },
+    drafts: { one: "{count} non publiée", other: "{count} non publiées" },
     listed: "{count} en ligne",
     sold: "{count} vendue(s)",
     nothingListed: "rien en ligne",

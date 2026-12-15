@@ -14,7 +14,7 @@ export default {
   upload: "Upload",
   uploadTitle: "Upload this session to Ximilar Cards Cloud",
   publishOnEbay: "Publish on eBay",
-  publishOnEbayTitle: "Publish the drafts: they go live on eBay",
+  publishOnEbayTitle: "Publish the prepared listings: they go live on eBay",
   sellMenu: "List or export the cards",
   sellExport: "Sell / Export",
   sessionActions: "Session actions",
@@ -89,9 +89,9 @@ export default {
     title: "Publish on eBay?",
     confirm: { one: "Publish {count} listing", other: "Publish {count} listings" },
     text: {
-      one: "The draft goes live on eBay at the prices they were drafted with. eBay’s fees apply once listed or sold.",
+      one: "The listing goes live on eBay at the price it was prepared with. eBay’s fees apply once listed or sold.",
       other:
-        "{count} drafts go live on eBay at the prices they were drafted with. eBay’s fees apply once listed or sold.",
+        "{count} listings go live on eBay at the prices they were prepared with. eBay’s fees apply once listed or sold.",
     },
   },
   deleteCards: {
@@ -123,7 +123,7 @@ export default {
   },
   ebay: {
     job: {
-      drafts: "creating drafts",
+      drafts: "preparing listings",
       publish: "publishing",
       refresh: "checking listings",
       remove: "removing",
@@ -132,7 +132,7 @@ export default {
     running: "eBay: {job}…",
     runningProgress: "eBay: {job} {done}/{total}…",
     status: "eBay: {status}",
-    drafts: { one: "{count} draft", other: "{count} drafts" },
+    drafts: { one: "{count} unpublished", other: "{count} unpublished" },
     listed: "{count} listed",
     sold: "{count} sold",
     nothingListed: "nothing listed",

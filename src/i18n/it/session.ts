@@ -15,7 +15,7 @@ const messages: Messages<typeof en> = {
   upload: "Carica",
   uploadTitle: "Carica questa sessione su Ximilar Cards Cloud",
   publishOnEbay: "Pubblica su eBay",
-  publishOnEbayTitle: "Pubblica le bozze: vanno online su eBay",
+  publishOnEbayTitle: "Pubblica le inserzioni preparate: vanno online su eBay",
   sellMenu: "Metti in vendita o esporta le carte",
   sellExport: "Vendi / Esporta",
   sessionActions: "Azioni sessione",
@@ -93,9 +93,9 @@ const messages: Messages<typeof en> = {
     title: "Pubblicare su eBay?",
     confirm: { one: "Pubblica {count} inserzione", other: "Pubblica {count} inserzioni" },
     text: {
-      one: "La bozza va online su eBay al prezzo con cui è stata creata. Le commissioni di eBay si applicano alla messa in vendita o alla vendita.",
+      one: "L’inserzione va online su eBay al prezzo con cui è stata preparata. Le commissioni di eBay si applicano alla messa in vendita o alla vendita.",
       other:
-        "{count} bozze vanno online su eBay ai prezzi con cui sono state create. Le commissioni di eBay si applicano alla messa in vendita o alla vendita.",
+        "{count} inserzioni vanno online su eBay ai prezzi con cui sono state preparate. Le commissioni di eBay si applicano alla messa in vendita o alla vendita.",
     },
   },
   deleteCards: {
@@ -127,7 +127,7 @@ const messages: Messages<typeof en> = {
   },
   ebay: {
     job: {
-      drafts: "creazione bozze",
+      drafts: "preparazione inserzioni",
       publish: "pubblicazione",
       refresh: "controllo inserzioni",
       remove: "rimozione",
@@ -136,7 +136,7 @@ const messages: Messages<typeof en> = {
     running: "eBay: {job}…",
     runningProgress: "eBay: {job} {done}/{total}…",
     status: "eBay: {status}",
-    drafts: { one: "{count} bozza", other: "{count} bozze" },
+    drafts: { one: "{count} non pubblicata", other: "{count} non pubblicate" },
     listed: "{count} in vendita",
     sold: "{count} vendute",
     nothingListed: "niente in vendita",

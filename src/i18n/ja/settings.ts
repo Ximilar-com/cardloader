@@ -130,7 +130,7 @@ const messages: Messages<typeof en> = {
       delete: "削除",
       deleteHint: "カードとセッション（Cards Cloud上のものも含む）",
       market: "マーケットプレイス",
-      marketHint: "eBayの下書き、出品の公開と取り下げ、WhatnotとShopifyのエクスポート（画像をアップロードします）",
+      marketHint: "eBayの出品の準備・公開・取り下げ、WhatnotとShopifyのエクスポート（画像をアップロードします）",
       settings: "設定",
       settingsHint: "新しいセッションの既定値（トークンやキーは対象外）",
       web: "インターネットを検索",

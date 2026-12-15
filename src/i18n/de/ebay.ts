@@ -3,13 +3,13 @@ import type en from "../en/ebay";
 
 const messages: Messages<typeof en> = {
   status: {
-    draft: "Entwurf",
+    draft: "Unveröffentlicht",
     listed: "Gelistet",
     sold: "Verkauft",
     ended: "Beendet",
   },
   badge: {
-    draft: "eBay: Entwurf",
+    draft: "eBay: unveröffentlicht",
     listed: "eBay: gelistet",
     sold: "eBay: verkauft",
     ended: "eBay: beendet",
@@ -17,8 +17,7 @@ const messages: Messages<typeof en> = {
   section: {
     notOnEbay: "Nicht auf eBay",
     listing: "Angebot {id}",
-    draftNote:
-      "Ein unveröffentlichtes Angebot. Es steht nicht unter deinen Entwürfen auf eBay: eBay zeigt es, sobald es veröffentlicht ist.",
+    draftNote: "Noch nicht auf der eBay-Website: eBay zeigt ein Angebot, sobald es veröffentlicht ist.",
     publish: "Veröffentlichen",
     endListing: "Angebot beenden",
     remove: "Von eBay entfernen",
@@ -31,11 +30,11 @@ const messages: Messages<typeof en> = {
     total: "{cards} · {total}",
     withoutPrice: { one: "{count} ohne Preis", other: "{count} ohne Preis" },
     starting: "Wird gestartet…",
-    createDrafts: { one: "{count} Entwurf erstellen", other: "{count} Entwürfe erstellen" },
+    createDrafts: { one: "{count} Angebot vorbereiten", other: "{count} Angebote vorbereiten" },
     intro:
-      "Jede Karte wird ein unveröffentlichtes Angebot (ein Entwurf) auf {site}, mit ihren Bildern, zum Festpreis in {currency}. Prüfe die Entwürfe hier und veröffentliche sie dann aus der Sitzung. Sie stehen nicht unter deinen Entwürfen auf eBay: eBay zeigt ein Angebot, sobald es veröffentlicht ist. Der eigene Preis einer Karte wird verwendet, wenn er in {currency} ist.",
+      "Jede Karte wird auf {site} als unveröffentlichtes Angebot gespeichert, mit ihren Bildern, zum Festpreis in {currency}. eBay zeigt es nirgends, bis es veröffentlicht ist, auch nicht unter deinen Entwürfen dort: Prüfe die Angebote hier und veröffentliche sie dann aus der Sitzung. Der eigene Preis einer Karte wird verwendet, wenn er in {currency} ist.",
     introSandbox:
-      "Jede Karte wird ein unveröffentlichtes Angebot (ein Entwurf) in eBays Sandbox ({site}), mit ihren Bildern, zum Festpreis in {currency}. Prüfe die Entwürfe hier und veröffentliche sie dann aus der Sitzung. Sie stehen nicht unter deinen Entwürfen auf eBay: eBay zeigt ein Angebot, sobald es veröffentlicht ist. Der eigene Preis einer Karte wird verwendet, wenn er in {currency} ist.",
+      "Jede Karte wird in eBays Sandbox ({site}) als unveröffentlichtes Angebot gespeichert, mit ihren Bildern, zum Festpreis in {currency}. eBay zeigt es nirgends, bis es veröffentlicht ist, auch nicht unter deinen Entwürfen dort: Prüfe die Angebote hier und veröffentliche sie dann aus der Sitzung. Der eigene Preis einer Karte wird verwendet, wenn er in {currency} ist.",
     condition: "Zustand unbewerteter Karten",
     gradedNote: "Karten in einem bewerteten Slab werden mit Grader und Bewertung angeboten.",
     loadingCards: "Karten werden geladen…",
@@ -44,7 +43,7 @@ const messages: Messages<typeof en> = {
   note: {
     sold: "Auf eBay verkauft",
     live: "Live auf eBay — ein neuer Preis gilt für das Angebot · {note}",
-    draft: "Schon ein Entwurf auf eBay — erneutes Anbieten aktualisiert ihn · {note}",
+    draft: "Schon unveröffentlicht auf eBay — erneutes Anbieten aktualisiert das Angebot · {note}",
     elsewhere: "Auf {site}: Entferne sie dort, um sie hier anzubieten",
   },
 };

@@ -15,7 +15,7 @@ const messages: Messages<typeof en> = {
   upload: "アップロード",
   uploadTitle: "このセッションをXimilar Cards Cloudにアップロード",
   publishOnEbay: "eBayで公開",
-  publishOnEbayTitle: "下書きを公開します：eBayに出品されます",
+  publishOnEbayTitle: "準備した出品を公開します：eBayに出品されます",
   sellMenu: "カードを出品またはエクスポート",
   sellExport: "出品 / エクスポート",
   sessionActions: "セッションの操作",
@@ -90,7 +90,7 @@ const messages: Messages<typeof en> = {
     title: "eBayで公開しますか？",
     confirm: { other: "{count}件の出品を公開" },
     text: {
-      other: "{count}件の下書きが、作成時の価格でeBayに出品されます。出品時または販売時にeBayの手数料がかかります。",
+      other: "{count}件の出品が、準備時の価格でeBayに出品されます。出品時または販売時にeBayの手数料がかかります。",
     },
   },
   deleteCards: {
@@ -121,7 +121,7 @@ const messages: Messages<typeof en> = {
   },
   ebay: {
     job: {
-      drafts: "下書きを作成中",
+      drafts: "出品を準備中",
       publish: "公開中",
       refresh: "出品を確認中",
       remove: "削除中",
@@ -130,7 +130,7 @@ const messages: Messages<typeof en> = {
     running: "eBay：{job}…",
     runningProgress: "eBay：{job} {done}/{total}…",
     status: "eBay：{status}",
-    drafts: { other: "下書き{count}件" },
+    drafts: { other: "未公開{count}件" },
     listed: "出品中{count}件",
     sold: "販売済み{count}件",
     nothingListed: "出品なし",

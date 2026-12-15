@@ -15,7 +15,7 @@ const messages: Messages<typeof en> = {
   upload: "업로드",
   uploadTitle: "이 세션을 Ximilar Cards Cloud에 업로드",
   publishOnEbay: "eBay에 게시",
-  publishOnEbayTitle: "초안을 게시합니다: eBay에 공개됩니다",
+  publishOnEbayTitle: "준비한 리스팅을 게시합니다: eBay에 공개됩니다",
   sellMenu: "카드 등록 또는 내보내기",
   sellExport: "판매 / 내보내기",
   sessionActions: "세션 작업",
@@ -90,7 +90,7 @@ const messages: Messages<typeof en> = {
     title: "eBay에 게시하시겠습니까?",
     confirm: { other: "리스팅 {count}개 게시" },
     text: {
-      other: "초안 {count}개가 작성 당시 가격으로 eBay에 공개됩니다. 등록되거나 판매되면 eBay 수수료가 부과됩니다.",
+      other: "리스팅 {count}개가 준비 당시 가격으로 eBay에 공개됩니다. 등록되거나 판매되면 eBay 수수료가 부과됩니다.",
     },
   },
   deleteCards: {
@@ -121,7 +121,7 @@ const messages: Messages<typeof en> = {
   },
   ebay: {
     job: {
-      drafts: "초안 만드는 중",
+      drafts: "리스팅 준비 중",
       publish: "게시 중",
       refresh: "리스팅 확인 중",
       remove: "제거 중",
@@ -130,7 +130,7 @@ const messages: Messages<typeof en> = {
     running: "eBay: {job}…",
     runningProgress: "eBay: {job} {done}/{total}…",
     status: "eBay: {status}",
-    drafts: { other: "초안 {count}개" },
+    drafts: { other: "{count}개 미게시" },
     listed: "{count}개 등록됨",
     sold: "{count}개 판매됨",
     nothingListed: "등록된 항목 없음",
