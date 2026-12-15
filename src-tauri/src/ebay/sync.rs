@@ -122,17 +122,23 @@ fn entry_error(entry: &Value) -> Option<String> {
     }
 }
 
-/// A bulk response's entries by `key` (`sku`, `offerId`).
-fn by_key(resp: &Value, key: &str) -> HashMap<String, Value> {
-    resp["responses"]
-        .as_array()
-        .map(|entries| {
-            entries
-                .iter()
-                .filter_map(|e| Some((e[key].as_str()?.to_string(), e.clone())))
-                .collect()
+/// A bulk response's entries by `key` (`sku`, `offerId`). An entry that doesn't say whose it is (a refusal may
+/// not) is the one in its place of those `asked` for, when eBay answered for each.
+fn by_key(resp: &Value, key: &str, asked: &[String]) -> HashMap<String, Value> {
+    let entries = resp["responses"].as_array().map_or(&[][..], Vec::as_slice);
+    let in_place = entries.len() == asked.len();
+    entries
+        .iter()
+        .enumerate()
+        .filter_map(|(i, e)| {
+            let whose = match e[key].as_str() {
+                Some(k) => k.to_string(),
+                None if in_place => asked[i].clone(),
+                None => return None,
+            };
+            Some((whose, e.clone()))
         })
-        .unwrap_or_default()
+        .collect()
 }
 
 /// The offer eBay says the SKU already has ("Offer entity already exists", 25002).
@@ -355,15 +361,16 @@ impl Work {
         if cards.is_empty() {
             return Ok(HashMap::new());
         }
-        match self.call(Method::POST, path, Some(&body)).await {
-            Ok(resp) => Ok(by_key(&resp, key)
+        let asked: Vec<String> = cards.iter().map(&key_of).collect();
+        match self.client.call_bulk(path, &body, &self.cancel).await {
+            Ok(resp) => Ok(by_key(&resp, key, &asked)
                 .into_iter()
                 .map(|(k, entry)| (k, entry_error(&entry)))
                 .collect()),
             Err(e) if fatal(&e) => Err(e),
-            Err(e) => Ok(cards
-                .iter()
-                .map(|c| (key_of(c), Some(e.to_string())))
+            Err(e) => Ok(asked
+                .into_iter()
+                .map(|k| (k, Some(e.to_string())))
                 .collect()),
         }
     }
@@ -394,10 +401,11 @@ impl Work {
             .map(|r| listing::offer(&r.item.summary, &r.listing, &r.sku, cfg, r.price))
             .collect();
         let resp = match self
-            .call(
-                Method::POST,
+            .client
+            .call_bulk(
                 "sell/inventory/v1/bulk_create_offer",
-                Some(&json!({"requests": offers})),
+                &json!({"requests": offers}),
+                &self.cancel,
             )
             .await
         {
@@ -410,7 +418,8 @@ impl Work {
                 return Ok(());
             }
         };
-        let entries = by_key(&resp, "sku");
+        let skus: Vec<String> = new.iter().map(|r| r.sku.clone()).collect();
+        let entries = by_key(&resp, "sku", &skus);
         for r in &new {
             let id = r.item.summary.id;
             let Some(entry) = entries.get(&r.sku) else {
@@ -483,14 +492,18 @@ impl Work {
                 .map(|(_, offer)| json!({"offerId": offer}))
                 .collect();
             let entries: HashMap<String, Value> = match self
-                .call(
-                    Method::POST,
+                .client
+                .call_bulk(
                     "sell/inventory/v1/bulk_publish_offer",
-                    Some(&json!({"requests": requests})),
+                    &json!({"requests": requests}),
+                    &self.cancel,
                 )
                 .await
             {
-                Ok(resp) => by_key(&resp, "offerId"),
+                Ok(resp) => {
+                    let offers: Vec<String> = chunk.iter().map(|(_, o)| o.clone()).collect();
+                    by_key(&resp, "offerId", &offers)
+                }
                 Err(e) if fatal(&e) => return Err(e),
                 Err(e) => {
                     for (id, _) in chunk {
@@ -666,5 +679,24 @@ mod tests {
         let exists = json!({"statusCode": 400, "errors": [{"errorId": 25002, "message": "Offer entity already exists",
             "parameters": [{"name": "offerId", "value": "9"}]}]});
         assert_eq!(existing_offer(&exists).as_deref(), Some("9"));
+    }
+
+    #[test]
+    fn an_entry_without_its_key_is_the_one_asked_for_in_its_place() {
+        let asked = ["7".to_string(), "8".to_string()];
+        let refused = json!({"responses": [
+            {"statusCode": 400, "errors": [{"errorId": 25002, "message": "Herstellungsjahr enthält einen ungültigen Wert."}]},
+            {"statusCode": 200, "offerId": "8", "listingId": "1100"},
+        ]});
+        let entries = by_key(&refused, "offerId", &asked);
+        assert_eq!(
+            entry_error(&entries["7"]).as_deref(),
+            Some("Herstellungsjahr enthält einen ungültigen Wert. (25002)")
+        );
+        assert_eq!(entry_error(&entries["8"]), None);
+        // Fewer answers than cards: nothing says whose the nameless one is.
+        let short = json!({"responses": [{"statusCode": 400}]});
+        assert!(by_key(&short, "offerId", &asked).is_empty());
+        assert!(by_key(&json!({}), "offerId", &asked).is_empty());
     }
 }

@@ -349,7 +349,8 @@ fn clip(text: &str, limit: usize) -> String {
 }
 
 /// Item specifics in the site's language. A card's grade and certification go in condition descriptors, not here
-/// (eBay retired those); a comic's stay here, as comics have no descriptors.
+/// (eBay retired those); a comic's stay here, as comics have no descriptors. The year is the only one of them eBay
+/// reads as a number (`year_made`); a sports card's season has a specific of its own.
 pub fn aspects(item: &ItemSummary, listing: &Listing, words: &Words) -> Map<String, Value> {
     let card = &item.card;
     let w = words;
@@ -359,14 +360,15 @@ pub fn aspects(item: &ItemSummary, listing: &Listing, words: &Words) -> Map<Stri
             (w.card_name, card.name.clone()),
             (w.set, card.set_name.clone()),
             (w.card_number, card.card_number.clone()),
-            (w.year, card.year.clone()),
+            (w.year, year_made(&card.year)),
         ],
         Kind::Sport => vec![
             (w.sport, w.sport_value(&card.subcategory)),
             (w.player, card.name.clone()),
             (w.set, card.set_name.clone()),
             (w.card_number, card.card_number.clone()),
-            (w.year, card.year.clone()),
+            (w.year, year_made(&card.year)),
+            (w.season, season_of(&card.year).unwrap_or_default()),
         ],
         Kind::Comic => {
             let year = year_of(&card.year);
@@ -398,6 +400,32 @@ pub fn aspects(item: &ItemSummary, listing: &Listing, words: &Words) -> Map<Stri
         .filter(|(_, v)| !v.trim().is_empty())
         .map(|(k, v)| (k.to_string(), json!([clip(&v, MAX_ASPECT)])))
         .collect()
+}
+
+/// A card's year as eBay's "Year Manufactured" takes it. That is a whole number on every site, and a listing
+/// with anything else there isn't published ("Herstellungsjahr enthält einen ungültigen Wert"), so a season is
+/// the year it starts in ("2022-23" → 2022) and a year that can't be read is left out.
+fn year_made(year: &str) -> String {
+    year.split(|c: char| !c.is_ascii_digit())
+        .find(|d| d.len() == 4)
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// The season a sports card's year names, as eBay's "Season" lists them: "2022-23" (also of "2022/2023").
+/// A single year is no season here: a card of 2022 may be of the 2022-23 one.
+fn season_of(year: &str) -> Option<String> {
+    let mut parts = year
+        .split(|c: char| !c.is_ascii_digit())
+        .filter(|p| !p.is_empty());
+    let (first, second) = (parts.next()?, parts.next()?);
+    if parts.next().is_some() || first.len() != 4 || !matches!(second.len(), 2 | 4) {
+        return None;
+    }
+    let start: u32 = first.parse().ok()?;
+    let end = &second[second.len() - 2..];
+    // The year after, not a print run or a number that happens to follow the year.
+    (end.parse::<u32>().ok()? == (start + 1) % 100).then(|| format!("{first}-{end}"))
 }
 
 /// The four digits of a year in a comic's cover date ("August 1976"), else the date as it is.
@@ -745,6 +773,54 @@ mod tests {
         let auth = plan(&card("tcg", "Pokemon", Some(("PSA", "Authentic", "")))).unwrap();
         assert_eq!(auth.graded.unwrap().grade_id, AUTHENTIC_GRADE);
         assert!(plan(&card("tcg", "Pokemon", Some(("PSA", "", "123")))).is_err());
+    }
+
+    #[test]
+    fn the_year_is_a_number_and_a_season_goes_beside_it() {
+        use crate::ebay::sites::site_of;
+        // What ebay.de refused: "Herstellungsjahr enthält einen ungültigen Wert" for "2022-23".
+        let mut depay = card("sport", "Soccer", None);
+        depay.card.year = "2022-23".into();
+        let listing = plan(&depay).unwrap();
+        let de = super::aspects(&depay, &listing, site_of("EBAY_DE").words);
+        assert_eq!(de["Herstellungsjahr"], json!(["2022"]));
+        assert_eq!(de["Saison"], json!(["2022-23"]));
+        let us = on_us(&depay, &listing);
+        assert_eq!(us["Year Manufactured"], json!(["2022"]));
+        assert_eq!(us["Season"], json!(["2022-23"]));
+
+        // One year is the year and names no season; a trading card has no season at all.
+        depay.card.year = "2014".into();
+        let us = on_us(&depay, &plan(&depay).unwrap());
+        assert_eq!(us["Year Manufactured"], json!(["2014"]));
+        assert!(!us.contains_key("Season"));
+        let mut tcg = card("tcg", "Pokemon", None);
+        tcg.card.year = "1999-2000".into();
+        let us = on_us(&tcg, &plan(&tcg).unwrap());
+        assert_eq!(us["Year Manufactured"], json!(["1999"]));
+        assert!(!us.contains_key("Season"));
+
+        assert_eq!(year_made(" 2023 "), "2023");
+        assert_eq!(year_made("c. 1986"), "1986");
+        // Nothing eBay would take as a year: the listing goes without one instead of being refused.
+        for unread in ["", "'23", "Topps", "86-87"] {
+            assert_eq!(year_made(unread), "", "{unread}");
+            tcg.card.year = unread.into();
+            assert!(!on_us(&tcg, &plan(&tcg).unwrap()).contains_key("Year Manufactured"));
+        }
+        for (year, season) in [
+            ("2022-23", Some("2022-23")),
+            ("2022/2023", Some("2022-23")),
+            ("1999-00", Some("1999-00")),
+            ("1999–2000", Some("1999-00")),
+            ("2022", None),
+            ("2022-25", None),
+            ("2022 /99", None),
+            ("2022-23-24", None),
+            ("", None),
+        ] {
+            assert_eq!(season_of(year).as_deref(), season, "{year}");
+        }
     }
 
     #[test]

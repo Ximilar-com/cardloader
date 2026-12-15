@@ -4391,11 +4391,37 @@ pub(crate) mod tests {
             "Charizard ex Obsidian Flames PSA 10 GEM MINT"
         );
 
+        // eBay refuses the only draft of a call with HTTP 400, and says why for the card: its reason is the
+        // card's, not the raw answer, and the draft stays one to publish again.
+        Mock::given(method("POST"))
+            .and(path("/sell/inventory/v1/bulk_publish_offer"))
+            .respond_with(ResponseTemplate::new(400).set_body_json(
+                json!({"responses": [{"statusCode": 400, "offerId": "offer-1", "errors": [{
+                    "errorId": 25002, "domain": "API_INVENTORY", "category": "REQUEST",
+                    "message": "A user error has occurred. Herstellungsjahr enthält einen ungültigen Wert.",
+                    "parameters": [{"name": "0", "value": "Herstellungsjahr enthält einen ungültigen Wert."}],
+                }]}]}),
+            ))
+            .up_to_n_times(1)
+            .with_priority(1)
+            .mount(&ebay)
+            .await;
+        runner.ebay_start(&session.id, Job::Publish(None)).unwrap();
+        wait_ebay(&runner, &session.id).await;
+        let refused = db.item_summary(first).unwrap().ebay.unwrap();
+        assert_eq!(refused.status, Some(EbayStatus::Draft));
+        assert_eq!(
+            refused.error.as_deref(),
+            Some("A user error has occurred. Herstellungsjahr enthält einen ungültigen Wert. (25002)")
+        );
+        assert_eq!(db.session(&session.id).unwrap().ebay_error, None);
+
         runner.ebay_start(&session.id, Job::Publish(None)).unwrap();
         wait_ebay(&runner, &session.id).await;
         let requests = ebay.received_requests().await.unwrap();
         let published = bodies(&requests, "/sell/inventory/v1/bulk_publish_offer");
-        assert_eq!(published[0]["requests"], json!([{"offerId": "offer-1"}]));
+        assert_eq!(published.len(), 2);
+        assert_eq!(published[1]["requests"], json!([{"offerId": "offer-1"}]));
         let listing = db.item_summary(first).unwrap().ebay.unwrap();
         assert_eq!(listing.status, Some(EbayStatus::Listed));
         assert_eq!(listing.listing_id.as_deref(), Some("1100"));

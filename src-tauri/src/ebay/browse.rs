@@ -665,8 +665,8 @@ mod tests {
         );
     }
 
-    /// Whether every site still names its item specifics, eras and comic grades as `sites::Words` says, in the
-    /// three categories cards are listed in: `CARDLOADER_REAL_EBAY=1 EBAY_APP_ID=… cargo test -p cardloader
+    /// Whether every site still names its item specifics, eras and comic grades as `sites::Words` says, and reads
+    /// each as what is sent (text, the year a number), in the three categories cards are listed in: `CARDLOADER_REAL_EBAY=1 EBAY_APP_ID=… cargo test -p cardloader
     /// real_ebay_item_specifics -- --ignored --nocapture`.
     #[tokio::test]
     #[ignore]
@@ -705,7 +705,7 @@ mod tests {
                 ),
                 (
                     Kind::Sport,
-                    vec![w.sport, w.player, w.set, w.card_number, w.year],
+                    vec![w.sport, w.player, w.set, w.card_number, w.year, w.season],
                 ),
                 (
                     Kind::Comic,
@@ -743,9 +743,31 @@ mod tests {
                                 .collect::<Vec<_>>()
                         })
                 };
+                // What eBay reads a specific as: text, except the year, which `listing::year_made` sends as a
+                // number (a season there kept a listing from being published).
+                let kind_of = |name: &str| {
+                    aspects["aspects"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .find(|a| a["localizedAspectName"] == name)
+                        .and_then(|a| a["aspectConstraint"]["aspectDataType"].as_str())
+                        .unwrap_or_default()
+                        .to_string()
+                };
                 for name in names {
                     if listed(name).is_none() {
                         wrong.push(format!("{}: no {name:?} in {}", site.id, kind.category()));
+                        continue;
+                    }
+                    let expected = if name == w.year { "NUMBER" } else { "STRING" };
+                    if kind_of(name) != expected {
+                        wrong.push(format!(
+                            "{}: {name:?} in {} is {}, not {expected}",
+                            site.id,
+                            kind.category(),
+                            kind_of(name)
+                        ));
                     }
                 }
                 if kind == Kind::Comic {

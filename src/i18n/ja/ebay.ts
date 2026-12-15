@@ -17,7 +17,7 @@ const messages: Messages<typeof en> = {
   section: {
     notOnEbay: "eBay未出品",
     listing: "出品 {id}",
-    draftNote: "未公開の出品です。公開するか、eBayで編集してください。",
+    draftNote: "未公開の出品です。eBayの下書きには表示されず、公開するとeBayに表示されます。",
     publish: "公開",
     endListing: "出品を終了",
     remove: "eBayから削除",
@@ -31,9 +31,9 @@ const messages: Messages<typeof en> = {
     starting: "開始中…",
     createDrafts: { other: "{count}件の下書きを作成" },
     intro:
-      "各カードは画像付き・{currency}の固定価格の未公開の出品（下書き）として{site}に作成されます。下書きを確認してから、セッションまたはeBayで公開してください。カードの価格が{currency}の場合はその価格を使います。",
+      "各カードは画像付き・{currency}の固定価格の未公開の出品（下書き）として{site}に作成されます。下書きをここで確認してから、セッションで公開してください。eBayの下書きには表示されず、公開するとeBayに表示されます。カードの価格が{currency}の場合はその価格を使います。",
     introSandbox:
-      "各カードは画像付き・{currency}の固定価格の未公開の出品（下書き）としてeBayのサンドボックス（{site}）に作成されます。下書きを確認してから、セッションまたはeBayで公開してください。カードの価格が{currency}の場合はその価格を使います。",
+      "各カードは画像付き・{currency}の固定価格の未公開の出品（下書き）としてeBayのサンドボックス（{site}）に作成されます。下書きをここで確認してから、セッションで公開してください。eBayの下書きには表示されず、公開するとeBayに表示されます。カードの価格が{currency}の場合はその価格を使います。",
     condition: "グレードなしカードのコンディション",
     gradedNote: "鑑定済みスラブのカードは、鑑定会社とグレード付きで出品されます。",
     loadingCards: "カードを読み込み中…",

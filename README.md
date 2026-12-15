@@ -364,8 +364,9 @@ ship eBay's client secret, and nothing runs on a server in between.
    own. Accounts without business policies can turn them on there; create the policies in eBay's Seller Hub.
 5. On a finished session, **⋯ → List on eBay…** shows each identified card with its title, category and condition.
    Prices are in the site's currency; a card's own price is used when it is in that currency, other cards need a
-   price. **Create drafts** uploads the pictures to eBay and creates unpublished listings, which you can check on
-   eBay.
+   price. **Create drafts** uploads the pictures to eBay and creates unpublished listings. They are kept through
+   eBay's API and shown in Cardloader, not among the drafts of eBay's Seller Hub: eBay shows a listing once it is
+   published.
 6. **Publish on eBay** makes the drafts live. The session shows how many are drafts, listed and sold; listings are
    checked again when the session is opened (at most every 10 minutes) or with the refresh button.
 

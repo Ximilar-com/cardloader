@@ -17,7 +17,8 @@ const messages: Messages<typeof en> = {
   section: {
     notOnEbay: "Não está no eBay",
     listing: "Anúncio {id}",
-    draftNote: "Um anúncio não publicado: publique-o ou edite-o no eBay.",
+    draftNote:
+      "Um anúncio não publicado. Ele não aparece entre seus rascunhos no eBay: o eBay o mostra depois de publicado.",
     publish: "Publicar",
     endListing: "Encerrar anúncio",
     remove: "Remover do eBay",
@@ -31,9 +32,9 @@ const messages: Messages<typeof en> = {
     starting: "Iniciando…",
     createDrafts: { one: "Criar {count} rascunho", other: "Criar {count} rascunhos" },
     intro:
-      "Cada carta vira um anúncio não publicado (um rascunho) no {site}, com suas fotos, a preço fixo em {currency}. Confira os rascunhos e publique-os pela sessão — ou no eBay. O preço da carta é usado quando está em {currency}.",
+      "Cada carta vira um anúncio não publicado (um rascunho) no {site}, com suas fotos, a preço fixo em {currency}. Confira os rascunhos aqui e publique-os pela sessão. Eles não aparecem entre seus rascunhos no eBay: o eBay mostra um anúncio depois de publicado. O preço da carta é usado quando está em {currency}.",
     introSandbox:
-      "Cada carta vira um anúncio não publicado (um rascunho) no sandbox do eBay ({site}), com suas fotos, a preço fixo em {currency}. Confira os rascunhos e publique-os pela sessão — ou no eBay. O preço da carta é usado quando está em {currency}.",
+      "Cada carta vira um anúncio não publicado (um rascunho) no sandbox do eBay ({site}), com suas fotos, a preço fixo em {currency}. Confira os rascunhos aqui e publique-os pela sessão. Eles não aparecem entre seus rascunhos no eBay: o eBay mostra um anúncio depois de publicado. O preço da carta é usado quando está em {currency}.",
     condition: "Condição das cartas não graduadas",
     gradedNote: "Cartas em um slab graduado são anunciadas com a empresa avaliadora e a nota.",
     loadingCards: "Carregando cartas…",

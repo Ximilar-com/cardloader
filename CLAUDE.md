@@ -656,10 +656,18 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   https pages, so consent opens in a webview window (`ebay-login`, in no capability) and the code is read from its
   navigation (`consent_result`); pasting the final address is the fallback. Access tokens live in memory
   (`EbayAuth`). A card becomes an inventory item (SKU `cl-<session[..8]>-<event_id>`) plus an **unpublished offer =
-  a draft**; publishing is a separate job. Bulk calls take ≤ 25 and answer per card (HTTP 207): a card's error stays
+  a draft**; publishing is a separate job. Such a draft exists only through the API: eBay's site shows it nowhere
+  (not among Seller Hub's drafts) until it is published, and the UI says so (a user looked for his on ebay.de). Bulk
+  calls take ≤ 25 and answer per card (HTTP 207, and HTTP 400 with the same `responses` when every card failed, as
+  one card published alone does: `EbayClient::call_bulk` reads that as the answer, `sync::by_key` gives an entry
+  without its key to the card in its place): a card's error stays
   on the card (`items.ebay_error`), login/network failures stop the job (`sessions.ebay_error`). TCG → 183454, sports
   → 261328; graded only from a slab label (descriptors 27501/27502/27503), else ungraded with 40001 (value ids
-  differ per category). **Comics** (`Kind::Comic`: `id_type` comics, or subcategory "Comics" for a slab) → 259104
+  differ per category). **The year** ("Year Manufactured") is the one item specific eBay reads as a number, on
+  every site, and a listing with a season there is refused when published, not when drafted ("Herstellungsjahr
+  enthält einen ungültigen Wert"): `listing::year_made` sends the four digits ("2022-23" → 2022) or nothing, and a
+  sports card's season goes into "Season" (`season_of`, `Words::season`). `real_ebay_item_specifics` checks what
+  eBay reads each specific as. **Comics** (`Kind::Comic`: `id_type` comics, or subcategory "Comics" for a slab) → 259104
   Comics & Graphic Novels (price searches stay in 63, `Kind::search_category`), with no descriptors (eBay documents
   them for card categories only): the condition enum (raw by the dialog's condition, a slab by its grade) and item
   specifics Series Title, Issue Number, Publisher, Publication Year (`listing::year_of`: a comic's "year" can be
@@ -725,8 +733,10 @@ whether TCG matches have any is unknown), how well a local model tells a card's 
 made-up listings, see above), the listing titles agents write (a real Claude wrote three, before the rules gave an order and a chosen template was
 followed exactly; none has sent a `slab`) and
 the ones Gemma 4 writes (only Qwen3.5 and LFM were measured), listing on a site other than EBAY_US (the words
-were checked against eBay's taxonomy, but no listing was created there; whether a site takes a location in
-another country, and the Hong Kong site's `zh-HK` with English item specifics, are unknown), eBay's real picture addresses and whether every size of a picture is served (the
+were checked against eBay's taxonomy; a user made drafts on ebay.de in 0.9.3 and publishing one was refused for
+its year, so no published listing there was seen, nor one with the year as a number and a season; whether a site
+takes a location in another country, and the Hong Kong site's `zh-HK` with English item specifics, are unknown),
+whether a refused bulk entry carries its `offerId` or `sku` (the fixtures' do), eBay's real picture addresses and whether every size of a picture is served (the
 fixtures' are made up), whether Claude Desktop takes a result with about 26 pictures, real GPUs (Vulkan/CUDA: CI has
 none, so it builds the backend and runs on the CPU), the llama.cpp libraries in the Windows/Linux bundles, and real MCP clients (Claude Desktop,
 Claude Code; the tests speak JSON-RPC over HTTP and through the bridge, and `npx @modelcontextprotocol/inspector`

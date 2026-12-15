@@ -17,7 +17,7 @@ const messages: Messages<typeof en> = {
   section: {
     notOnEbay: "eBay에 없음",
     listing: "리스팅 {id}",
-    draftNote: "게시되지 않은 리스팅입니다. 게시하거나 eBay에서 편집하세요.",
+    draftNote: "게시되지 않은 리스팅입니다. eBay의 초안 목록에는 나타나지 않으며, 게시하면 eBay에 표시됩니다.",
     publish: "게시",
     endListing: "리스팅 종료",
     remove: "eBay에서 제거",
@@ -31,9 +31,9 @@ const messages: Messages<typeof en> = {
     starting: "시작 중…",
     createDrafts: { other: "초안 {count}개 만들기" },
     intro:
-      "각 카드는 사진과 함께 {currency} 고정 가격의 게시되지 않은 리스팅(초안)으로 {site}에 만들어집니다. 초안을 확인한 다음 세션에서 — 또는 eBay에서 — 게시하세요. 카드의 가격이 {currency}이면 그 가격을 사용합니다.",
+      "각 카드는 사진과 함께 {currency} 고정 가격의 게시되지 않은 리스팅(초안)으로 {site}에 만들어집니다. 초안을 여기에서 확인한 다음 세션에서 게시하세요. eBay의 초안 목록에는 나타나지 않으며, 게시하면 eBay에 표시됩니다. 카드의 가격이 {currency}이면 그 가격을 사용합니다.",
     introSandbox:
-      "각 카드는 사진과 함께 {currency} 고정 가격의 게시되지 않은 리스팅(초안)으로 eBay 샌드박스({site})에 만들어집니다. 초안을 확인한 다음 세션에서 — 또는 eBay에서 — 게시하세요. 카드의 가격이 {currency}이면 그 가격을 사용합니다.",
+      "각 카드는 사진과 함께 {currency} 고정 가격의 게시되지 않은 리스팅(초안)으로 eBay 샌드박스({site})에 만들어집니다. 초안을 여기에서 확인한 다음 세션에서 게시하세요. eBay의 초안 목록에는 나타나지 않으며, 게시하면 eBay에 표시됩니다. 카드의 가격이 {currency}이면 그 가격을 사용합니다.",
     condition: "그레이딩되지 않은 카드의 상태",
     gradedNote: "그레이딩 슬랩에 든 카드는 감정 회사와 등급을 포함해 등록됩니다.",
     loadingCards: "카드 불러오는 중…",

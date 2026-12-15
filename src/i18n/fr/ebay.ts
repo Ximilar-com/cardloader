@@ -17,7 +17,8 @@ const messages: Messages<typeof en> = {
   section: {
     notOnEbay: "Pas sur eBay",
     listing: "Annonce {id}",
-    draftNote: "Une annonce non publiée : publiez-la, ou modifiez-la sur eBay.",
+    draftNote:
+      "Une annonce non publiée. Elle n’apparaît pas parmi vos brouillons sur eBay : eBay l’affiche une fois publiée.",
     publish: "Publier",
     endListing: "Terminer l’annonce",
     remove: "Retirer d’eBay",
@@ -32,9 +33,9 @@ const messages: Messages<typeof en> = {
     starting: "Démarrage…",
     createDrafts: { one: "Créer {count} brouillon", other: "Créer {count} brouillons" },
     intro:
-      "Chaque carte devient une annonce non publiée (un brouillon) sur {site}, avec ses images, à prix fixe en {currency}. Vérifiez les brouillons, puis publiez-les depuis la session — ou sur eBay. Le prix de la carte est repris quand il est en {currency}.",
+      "Chaque carte devient une annonce non publiée (un brouillon) sur {site}, avec ses images, à prix fixe en {currency}. Vérifiez les brouillons ici, puis publiez-les depuis la session. Ils n’apparaissent pas parmi vos brouillons sur eBay : eBay affiche une annonce une fois publiée. Le prix de la carte est repris quand il est en {currency}.",
     introSandbox:
-      "Chaque carte devient une annonce non publiée (un brouillon) dans la sandbox d’eBay ({site}), avec ses images, à prix fixe en {currency}. Vérifiez les brouillons, puis publiez-les depuis la session — ou sur eBay. Le prix de la carte est repris quand il est en {currency}.",
+      "Chaque carte devient une annonce non publiée (un brouillon) dans la sandbox d’eBay ({site}), avec ses images, à prix fixe en {currency}. Vérifiez les brouillons ici, puis publiez-les depuis la session. Ils n’apparaissent pas parmi vos brouillons sur eBay : eBay affiche une annonce une fois publiée. Le prix de la carte est repris quand il est en {currency}.",
     condition: "État des cartes non gradées",
     gradedNote: "Les cartes dans un slab gradé sont mises en vente avec leur gradeur et leur note.",
     loadingCards: "Chargement des cartes…",

@@ -17,7 +17,7 @@ const messages: Messages<typeof en> = {
   section: {
     notOnEbay: "No está en eBay",
     listing: "Anuncio {id}",
-    draftNote: "Un anuncio sin publicar: publícalo o edítalo en eBay.",
+    draftNote: "Un anuncio sin publicar. No aparece entre tus borradores en eBay: eBay lo muestra cuando se publica.",
     publish: "Publicar",
     endListing: "Finalizar anuncio",
     remove: "Quitar de eBay",
@@ -31,9 +31,9 @@ const messages: Messages<typeof en> = {
     starting: "Iniciando…",
     createDrafts: { one: "Crear {count} borrador", other: "Crear {count} borradores" },
     intro:
-      "Cada carta se convierte en un anuncio sin publicar (un borrador) en {site}, con sus fotos y a precio fijo en {currency}. Revisa los borradores y luego publícalos desde la sesión o en eBay. Se usa el precio de la carta cuando está en {currency}.",
+      "Cada carta se convierte en un anuncio sin publicar (un borrador) en {site}, con sus fotos y a precio fijo en {currency}. Revisa los borradores aquí y luego publícalos desde la sesión. No aparecen entre tus borradores en eBay: eBay muestra un anuncio cuando se publica. Se usa el precio de la carta cuando está en {currency}.",
     introSandbox:
-      "Cada carta se convierte en un anuncio sin publicar (un borrador) en el sandbox de eBay ({site}), con sus fotos y a precio fijo en {currency}. Revisa los borradores y luego publícalos desde la sesión o en eBay. Se usa el precio de la carta cuando está en {currency}.",
+      "Cada carta se convierte en un anuncio sin publicar (un borrador) en el sandbox de eBay ({site}), con sus fotos y a precio fijo en {currency}. Revisa los borradores aquí y luego publícalos desde la sesión. No aparecen entre tus borradores en eBay: eBay muestra un anuncio cuando se publica. Se usa el precio de la carta cuando está en {currency}.",
     condition: "Estado de las cartas sin gradar",
     gradedNote: "Las cartas en un slab gradado se anuncian con su empresa de gradación y su nota.",
     loadingCards: "Cargando cartas…",

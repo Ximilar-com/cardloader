@@ -80,6 +80,16 @@ impl EbayClient {
         query: &[(&str, String)],
         body: Option<&Value>,
     ) -> Result<Value, ApiError> {
+        read(self.send(method, path, query, body).await, false).await
+    }
+
+    async fn send(
+        &self,
+        method: Method,
+        path: &str,
+        query: &[(&str, String)],
+        body: Option<&Value>,
+    ) -> reqwest::Result<reqwest::Response> {
         let url = if path.starts_with("http") {
             path.to_string()
         } else {
@@ -95,7 +105,7 @@ impl EbayClient {
         if let Some(body) = body {
             req = req.header("Content-Language", self.language).json(body);
         }
-        read(req.send().await).await
+        req.send().await
     }
 
     /// `request`, retried while the failure is transient.
@@ -108,6 +118,20 @@ impl EbayClient {
     ) -> Result<Value, ApiError> {
         retry(path, cancel, || {
             self.request(method.clone(), path, &[], body)
+        })
+        .await
+    }
+
+    /// `call` for a bulk method, which answers for each entry in `responses`. eBay sends those with HTTP 400 when
+    /// every entry failed (one card published alone, say), and they are still the answer: each card's own reason.
+    pub async fn call_bulk(
+        &self,
+        path: &str,
+        body: &Value,
+        cancel: &CancellationToken,
+    ) -> Result<Value, ApiError> {
+        retry(path, cancel, || async {
+            read(self.send(Method::POST, path, &[], Some(body)).await, true).await
         })
         .await
     }
@@ -132,7 +156,7 @@ impl EbayClient {
                 .post(&url)
                 .bearer_auth(&self.token)
                 .multipart(reqwest::multipart::Form::new().part("image", part));
-            async move { read(req.send().await).await }
+            async move { read(req.send().await, false).await }
         })
         .await?;
         created["imageUrl"]
@@ -142,7 +166,11 @@ impl EbayClient {
     }
 }
 
-async fn read(sent: reqwest::Result<reqwest::Response>) -> Result<Value, ApiError> {
+/// The answer's JSON. `per_entry`: a refusal that answers for each entry of a bulk call is an answer too.
+async fn read(
+    sent: reqwest::Result<reqwest::Response>,
+    per_entry: bool,
+) -> Result<Value, ApiError> {
     let resp = sent.map_err(|e| ApiError::Network(e.to_string()))?;
     let status = resp.status();
     let text = resp
@@ -150,6 +178,13 @@ async fn read(sent: reqwest::Result<reqwest::Response>) -> Result<Value, ApiErro
         .await
         .map_err(|e| ApiError::Network(e.to_string()))?;
     if !status.is_success() {
+        if per_entry && status.is_client_error() {
+            if let Ok(body) = serde_json::from_str::<Value>(&text) {
+                if body["responses"].is_array() {
+                    return Ok(body);
+                }
+            }
+        }
         return Err(ApiError::Status {
             status: status.as_u16(),
             detail: detail(status, &text),
@@ -196,5 +231,56 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(err.to_string(), "HTTP 400: Invalid category. (25005)");
+    }
+
+    #[tokio::test]
+    async fn a_bulk_call_refused_for_every_entry_still_answers_for_each() {
+        let server = MockServer::start().await;
+        let refused = serde_json::json!({"responses": [{"statusCode": 400, "offerId": "7",
+            "errors": [{"errorId": 25002, "message": "Herstellungsjahr enthält einen ungültigen Wert."}]}]});
+        Mock::given(method("POST"))
+            .and(path("/sell/inventory/v1/bulk_publish_offer"))
+            .respond_with(ResponseTemplate::new(400).set_body_json(&refused))
+            .mount(&server)
+            .await;
+        // A refusal of the call itself has no entries and stays an error.
+        Mock::given(method("POST"))
+            .and(path("/sell/inventory/v1/bulk_create_offer"))
+            .respond_with(ResponseTemplate::new(400).set_body_json(serde_json::json!(
+                {"errors": [{"errorId": 25709, "message": "Invalid value for requests."}]}
+            )))
+            .mount(&server)
+            .await;
+        let cfg = EbaySettings {
+            api_base: server.uri(),
+            ..Default::default()
+        };
+        let client = EbayClient::new(&cfg, "access").unwrap();
+        let body = serde_json::json!({"requests": [{"offerId": "7"}]});
+        let cancel = CancellationToken::new();
+        let answer = client
+            .call_bulk("sell/inventory/v1/bulk_publish_offer", &body, &cancel)
+            .await
+            .unwrap();
+        assert_eq!(answer, refused);
+        let err = client
+            .call_bulk("sell/inventory/v1/bulk_create_offer", &body, &cancel)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "HTTP 400: Invalid value for requests. (25709)"
+        );
+        // The same refusal read as one answer is the whole body, which no card could show.
+        let err = client
+            .call(
+                Method::POST,
+                "sell/inventory/v1/bulk_publish_offer",
+                Some(&body),
+                &cancel,
+            )
+            .await
+            .unwrap_err();
+        assert!(err.to_string().starts_with("HTTP 400: {"), "{err}");
     }
 }

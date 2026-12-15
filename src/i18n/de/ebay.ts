@@ -17,7 +17,8 @@ const messages: Messages<typeof en> = {
   section: {
     notOnEbay: "Nicht auf eBay",
     listing: "Angebot {id}",
-    draftNote: "Ein unveröffentlichtes Angebot: Veröffentliche es oder bearbeite es auf eBay.",
+    draftNote:
+      "Ein unveröffentlichtes Angebot. Es steht nicht unter deinen Entwürfen auf eBay: eBay zeigt es, sobald es veröffentlicht ist.",
     publish: "Veröffentlichen",
     endListing: "Angebot beenden",
     remove: "Von eBay entfernen",
@@ -32,9 +33,9 @@ const messages: Messages<typeof en> = {
     starting: "Wird gestartet…",
     createDrafts: { one: "{count} Entwurf erstellen", other: "{count} Entwürfe erstellen" },
     intro:
-      "Jede Karte wird ein unveröffentlichtes Angebot (ein Entwurf) auf {site}, mit ihren Bildern, zum Festpreis in {currency}. Prüfe die Entwürfe und veröffentliche sie dann aus der Sitzung — oder auf eBay. Der eigene Preis einer Karte wird verwendet, wenn er in {currency} ist.",
+      "Jede Karte wird ein unveröffentlichtes Angebot (ein Entwurf) auf {site}, mit ihren Bildern, zum Festpreis in {currency}. Prüfe die Entwürfe hier und veröffentliche sie dann aus der Sitzung. Sie stehen nicht unter deinen Entwürfen auf eBay: eBay zeigt ein Angebot, sobald es veröffentlicht ist. Der eigene Preis einer Karte wird verwendet, wenn er in {currency} ist.",
     introSandbox:
-      "Jede Karte wird ein unveröffentlichtes Angebot (ein Entwurf) in eBays Sandbox ({site}), mit ihren Bildern, zum Festpreis in {currency}. Prüfe die Entwürfe und veröffentliche sie dann aus der Sitzung — oder auf eBay. Der eigene Preis einer Karte wird verwendet, wenn er in {currency} ist.",
+      "Jede Karte wird ein unveröffentlichtes Angebot (ein Entwurf) in eBays Sandbox ({site}), mit ihren Bildern, zum Festpreis in {currency}. Prüfe die Entwürfe hier und veröffentliche sie dann aus der Sitzung. Sie stehen nicht unter deinen Entwürfen auf eBay: eBay zeigt ein Angebot, sobald es veröffentlicht ist. Der eigene Preis einer Karte wird verwendet, wenn er in {currency} ist.",
     condition: "Zustand unbewerteter Karten",
     gradedNote: "Karten in einem bewerteten Slab werden mit Grader und Bewertung angeboten.",
     loadingCards: "Karten werden geladen…",
