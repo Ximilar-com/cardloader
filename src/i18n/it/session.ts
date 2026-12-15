@@ -15,7 +15,7 @@ const messages: Messages<typeof en> = {
   upload: "Carica",
   uploadTitle: "Carica questa sessione su Ximilar Cards Cloud",
   publishOnEbay: "Pubblica su eBay",
-  publishOnEbayTitle: "Pubblica le inserzioni preparate: vanno online su eBay",
+  publishOnEbayTitle: "Pubblica le inserzioni preparate: vanno online su eBay, subito o quando scegli tu",
   sellMenu: "Metti in vendita o esporta le carte",
   sellExport: "Vendi / Esporta",
   sessionActions: "Azioni sessione",
@@ -97,6 +97,19 @@ const messages: Messages<typeof en> = {
       other:
         "{count} inserzioni vanno online su eBay ai prezzi con cui sono state preparate. Le commissioni di eBay si applicano alla messa in vendita o alla vendita.",
     },
+    later: "Metti online più tardi",
+    date: "Data",
+    time: "Ora",
+    laterHint:
+      "eBay non mostra l’inserzione agli acquirenti fino ad allora e la avvia da solo. L’inizio può essere al massimo tra 3 settimane. Per cambiare l’inserzione prima, preparala di nuovo qui: eBay non permette di modificare sul suo sito un’inserzione creata da un’app.",
+    schedule: { one: "Programma {count} inserzione", other: "Programma {count} inserzioni" },
+    tooSoon: "Scegli un momento ad almeno 5 minuti da adesso.",
+    tooLate: "eBay programma un’inserzione con al massimo 3 settimane di anticipo.",
+    move: {
+      title: "Cambia quando va online",
+      text: "L’inserzione va online su eBay al nuovo momento. Fino ad allora gli acquirenti non la vedono.",
+      confirm: "Cambia inizio",
+    },
   },
   deleteCards: {
     title: { one: "Eliminare questa carta?", other: "Eliminare {count} carte?" },
@@ -137,6 +150,7 @@ const messages: Messages<typeof en> = {
     runningProgress: "eBay: {job} {done}/{total}…",
     status: "eBay: {status}",
     drafts: { one: "{count} non pubblicata", other: "{count} non pubblicate" },
+    scheduled: { one: "{count} programmata", other: "{count} programmate" },
     listed: "{count} in vendita",
     sold: "{count} vendute",
     nothingListed: "niente in vendita",

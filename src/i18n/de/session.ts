@@ -15,7 +15,8 @@ const messages: Messages<typeof en> = {
   upload: "Hochladen",
   uploadTitle: "Diese Sitzung in Ximilar Cards Cloud hochladen",
   publishOnEbay: "Auf eBay veröffentlichen",
-  publishOnEbayTitle: "Die vorbereiteten Angebote veröffentlichen: Sie gehen auf eBay live",
+  publishOnEbayTitle:
+    "Die vorbereiteten Angebote veröffentlichen: Sie gehen auf eBay live, sofort oder zu einem Zeitpunkt deiner Wahl",
   sellMenu: "Karten anbieten oder exportieren",
   sellExport: "Verkaufen / Export",
   sessionActions: "Sitzungsaktionen",
@@ -94,6 +95,19 @@ const messages: Messages<typeof en> = {
       other:
         "{count} Angebote gehen auf eBay live, zu den Preisen, mit denen sie vorbereitet wurden. Sobald gelistet oder verkauft, fallen eBay-Gebühren an.",
     },
+    later: "Später live gehen",
+    date: "Datum",
+    time: "Uhrzeit",
+    laterHint:
+      "eBay zeigt das Angebot Käufern bis dahin nicht und startet es von selbst. Der Start darf höchstens 3 Wochen in der Zukunft liegen. Um das Angebot vorher zu ändern, bereite es hier erneut vor: Ein über eine App erstelltes Angebot lässt sich auf der eBay-Website nicht bearbeiten.",
+    schedule: { one: "{count} Angebot planen", other: "{count} Angebote planen" },
+    tooSoon: "Wähle einen Zeitpunkt, der mindestens 5 Minuten entfernt ist.",
+    tooLate: "eBay plant ein Angebot höchstens 3 Wochen im Voraus.",
+    move: {
+      title: "Start ändern",
+      text: "Das Angebot geht zum neuen Zeitpunkt auf eBay live. Bis dahin sehen Käufer es nicht.",
+      confirm: "Start ändern",
+    },
   },
   deleteCards: {
     title: { one: "Diese Karte löschen?", other: "{count} Karten löschen?" },
@@ -134,6 +148,7 @@ const messages: Messages<typeof en> = {
     runningProgress: "eBay: {job} {done}/{total}…",
     status: "eBay: {status}",
     drafts: { one: "{count} unveröffentlicht", other: "{count} unveröffentlicht" },
+    scheduled: { one: "{count} geplant", other: "{count} geplant" },
     listed: "{count} gelistet",
     sold: "{count} verkauft",
     nothingListed: "nichts gelistet",

@@ -37,7 +37,7 @@ import AddToCardsDialog from "../components/AddToCards";
 import BulkEditDialog from "../components/BulkEditDialog";
 import DetailPanel from "../components/DetailPanel";
 import { knownGame } from "../components/NewSessionDialog";
-import { EbaySection } from "../components/Ebay";
+import { EbayPublishDialog, EbaySection } from "../components/Ebay";
 import {
   CardStock,
   CollectionDialog,
@@ -129,8 +129,12 @@ function SessionView({ id }: { id: string }) {
   const actions = useSessionActions({ onDeleted: () => navigate("/sessions") });
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [ebayJob, setEbayJob] = useState<EbayProgress | null>(null);
-  /** Cards to publish (all drafts: null), awaiting confirmation. */
-  const [publishing, setPublishing] = useState<{ ids: number[] | null; count: number } | null>(null);
+  /** Cards to publish (all drafts: null), awaiting confirmation; `scheduled`: one to give another start. */
+  const [publishing, setPublishing] = useState<{
+    ids: number[] | null;
+    count: number;
+    scheduled?: string | null;
+  } | null>(null);
   const [params] = useSearchParams();
   const [filter, setFilterState] = useState<RowFilter>(() => {
     const f = params.get("filter");
@@ -169,7 +173,8 @@ function SessionView({ id }: { id: string }) {
       .then((s) => {
         setSession(s);
         // Listings may have sold since: read them back (eBay limits how often).
-        if (s.counts.ebayListed > 0 || s.counts.ebayDrafts > 0) api.ebayRefresh(id).catch(() => {});
+        const { ebayListed, ebayScheduled, ebayDrafts } = s.counts;
+        if (ebayListed + ebayScheduled + ebayDrafts > 0) api.ebayRefresh(id).catch(() => {});
       })
       .catch((e) => setError(errorText(e)));
     api.ebayJob(id).then((job) => setEbayJob(job?.running ? job : null));
@@ -928,7 +933,13 @@ function SessionView({ id }: { id: string }) {
               <EbaySection
                 listing={detail.ebay}
                 busy={!!ebayJob || active}
-                onPublish={() => setPublishing({ ids: [detail.id], count: 1 })}
+                onPublish={() =>
+                  setPublishing({
+                    ids: [detail.id],
+                    count: 1,
+                    scheduled: detail.ebay?.status === "scheduled" ? (detail.ebay.startsAt ?? "") : null,
+                  })
+                }
                 onRemove={() => act(() => api.ebayRemove(id, [detail.id]))}
               />
             )
@@ -946,15 +957,13 @@ function SessionView({ id }: { id: string }) {
       )}
 
       {publishing && (
-        <ConfirmDialog
-          title={t("session.publish.title")}
-          confirm={t("session.publish.confirm", { count: publishing.count })}
-          danger={false}
+        <EbayPublishDialog
+          sessionId={id}
+          ids={publishing.ids}
+          count={publishing.count}
+          scheduled={publishing.scheduled}
           onClose={() => setPublishing(null)}
-          onConfirm={() => api.ebayPublish(id, publishing.ids ?? undefined)}
-        >
-          {t("session.publish.text", { count: publishing.count })}
-        </ConfirmDialog>
+        />
       )}
 
       {deleting && (
@@ -1079,10 +1088,11 @@ function jobLabels(): Record<EbayProgress["action"], string> {
 /** The session's cards on eBay, or the job running for them. */
 function EbayStatus({ session, job }: { session: Session; job: EbayProgress | null }) {
   const t = useT();
-  const { ebayDrafts, ebayListed, ebaySold } = session.counts;
-  if (!job && !session.ebayError && ebayDrafts + ebayListed + ebaySold === 0) return null;
+  const { ebayDrafts, ebayScheduled, ebayListed, ebaySold } = session.counts;
+  if (!job && !session.ebayError && ebayDrafts + ebayScheduled + ebayListed + ebaySold === 0) return null;
   const parts = [
     ebayDrafts > 0 && t("session.ebay.drafts", { count: ebayDrafts }),
+    ebayScheduled > 0 && t("session.ebay.scheduled", { count: ebayScheduled }),
     ebayListed > 0 && t("session.ebay.listed", { count: ebayListed }),
     ebaySold > 0 && t("session.ebay.sold", { count: ebaySold }),
   ].filter(Boolean);

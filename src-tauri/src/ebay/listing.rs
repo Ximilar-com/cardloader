@@ -603,6 +603,34 @@ pub fn offer(
     })
 }
 
+/// A listing's start as eBay's `listingStartDate` takes it: UTC, to the second.
+pub fn start_date(start: chrono::DateTime<chrono::Utc>) -> String {
+    start.format("%Y-%m-%dT%H:%M:%SZ").to_string()
+}
+
+/// The offer eBay returned, as an update that changes only when its listing starts (`None`: when it is
+/// published). An update replaces the offer, so everything else eBay has of it goes back; what eBay adds when it
+/// returns one isn't part of an update.
+pub fn starting_at(mut offer: Value, start: Option<chrono::DateTime<chrono::Utc>>) -> Value {
+    if let Some(fields) = offer.as_object_mut() {
+        for added in [
+            "offerId",
+            "sku",
+            "marketplaceId",
+            "format",
+            "status",
+            "listing",
+        ] {
+            fields.remove(added);
+        }
+        fields.remove("listingStartDate");
+        if let Some(start) = start {
+            fields.insert("listingStartDate".into(), json!(start_date(start)));
+        }
+    }
+    offer
+}
+
 /// One card in the "List on eBay" dialog.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -1059,5 +1087,49 @@ mod tests {
         assert_eq!(preview.price, Some(12.5));
         assert_eq!(preview.condition.as_deref(), Some("Ungraded"));
         assert!(setup_missing(&EbaySettings::default()).is_some());
+    }
+
+    #[test]
+    fn a_start_goes_onto_the_offer_ebay_has() {
+        let theirs = json!({
+            "offerId": "9", "sku": "cl-1", "marketplaceId": "EBAY_DE", "format": "FIXED_PRICE",
+            "status": "UNPUBLISHED", "listing": {"listingStatus": "NOT_LISTED"},
+            "availableQuantity": 1, "categoryId": "183454", "listingDuration": "GTC",
+            "listingPolicies": {"fulfillmentPolicyId": "f1"}, "merchantLocationKey": "home",
+            "pricingSummary": {"price": {"value": "12.50", "currency": "EUR"}},
+            "tax": {"applyTax": false},
+        });
+        let start = chrono::DateTime::parse_from_rfc3339("2026-12-18T10:00:00+01:00")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        let update = starting_at(theirs.clone(), Some(start));
+        assert_eq!(update["listingStartDate"], "2026-12-18T09:00:00Z");
+        // What an update takes stays as eBay had it, also a field Cardloader never sets.
+        for kept in [
+            "availableQuantity",
+            "categoryId",
+            "listingDuration",
+            "listingPolicies",
+            "merchantLocationKey",
+            "pricingSummary",
+            "tax",
+        ] {
+            assert_eq!(update[kept], theirs[kept], "{kept}");
+        }
+        // What eBay adds when it returns an offer is no part of an update.
+        for added in [
+            "offerId",
+            "sku",
+            "marketplaceId",
+            "format",
+            "status",
+            "listing",
+        ] {
+            assert!(update.get(added).is_none(), "{added}");
+        }
+        // No start: the one it had comes off.
+        let now = starting_at(update, None);
+        assert!(now.get("listingStartDate").is_none());
+        assert_eq!(now["pricingSummary"], theirs["pricingSummary"]);
     }
 }

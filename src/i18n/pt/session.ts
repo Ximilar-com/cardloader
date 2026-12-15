@@ -15,7 +15,7 @@ const messages: Messages<typeof en> = {
   upload: "Enviar",
   uploadTitle: "Enviar esta sessão ao Ximilar Cards Cloud",
   publishOnEbay: "Publicar no eBay",
-  publishOnEbayTitle: "Publicar os anúncios preparados: eles entram no ar no eBay",
+  publishOnEbayTitle: "Publicar os anúncios preparados: eles entram no ar no eBay, agora ou quando você escolher",
   sellMenu: "Anunciar ou exportar as cartas",
   sellExport: "Vender / Exportar",
   sessionActions: "Ações da sessão",
@@ -97,6 +97,19 @@ const messages: Messages<typeof en> = {
       other:
         "{count} anúncios entram no ar no eBay pelos preços com que foram preparados. As taxas do eBay se aplicam quando anunciados ou vendidos.",
     },
+    later: "Entrar no ar mais tarde",
+    date: "Data",
+    time: "Hora",
+    laterHint:
+      "O eBay não mostra o anúncio aos compradores até lá e o inicia sozinho. O início pode ser em até 3 semanas. Para mudar o anúncio antes, prepare-o de novo aqui: o eBay não deixa editar no site um anúncio criado por um aplicativo.",
+    schedule: { one: "Agendar {count} anúncio", other: "Agendar {count} anúncios" },
+    tooSoon: "Escolha um horário pelo menos 5 minutos à frente.",
+    tooLate: "O eBay agenda um anúncio com no máximo 3 semanas de antecedência.",
+    move: {
+      title: "Mudar quando entra no ar",
+      text: "O anúncio entra no ar no eBay no novo horário. Até lá, os compradores não o veem.",
+      confirm: "Mudar início",
+    },
   },
   deleteCards: {
     title: { one: "Excluir esta carta?", other: "Excluir {count} cartas?" },
@@ -137,6 +150,7 @@ const messages: Messages<typeof en> = {
     runningProgress: "eBay: {job} {done}/{total}…",
     status: "eBay: {status}",
     drafts: { one: "{count} não publicada", other: "{count} não publicadas" },
+    scheduled: { one: "{count} agendada", other: "{count} agendadas" },
     listed: "{count} anunciadas",
     sold: "{count} vendidas",
     nothingListed: "nada anunciado",

@@ -766,12 +766,16 @@ struct EbayDrafts {
 }
 
 #[derive(Deserialize, JsonSchema)]
-struct EbayCards {
+struct EbayPublish {
     /// The session: its id, its name, or "latest".
     #[serde(rename = "session", alias = "session_id")]
     session_id: String,
-    /// Default: all of the session's cards that apply.
+    /// Default: all of the session's unpublished listings.
     item_ids: Option<Vec<i64>>,
+    /// When the listings go live, as a time with its UTC offset (2026-12-18T10:00:00+01:00), 5 minutes to 3
+    /// weeks from now: eBay keeps them from buyers until then and starts them itself. Cards named in item_ids
+    /// that are scheduled already are moved to it. Default: they go live now.
+    start: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -927,10 +931,10 @@ fn specs() -> Vec<Spec> {
         spec::<RemoteSession>(Delete, "delete_cards_cloud_session", "Delete a Cards Cloud session", "Deletes a session in Cards Cloud; local sessions linked to it keep their cards."),
         spec::<SessionArg>(Market, "ebay_preview", "Preview eBay listings", "How each identified card of the session would be listed on eBay, on the site the user sells on (Settings), with the price in that site's currency."),
         spec::<EbayDrafts>(Market, "ebay_create_drafts", "Prepare eBay listings", "Saves the cards on eBay as unpublished listings at the given prices. eBay shows those nowhere on its site, also not among Seller Hub's drafts, until ebay_publish: say \"unpublished listings\" to the user, not \"drafts\". The job runs in the background: see ebay_status."),
-        spec::<EbayCards>(Market, "ebay_publish", "Publish on eBay", "Publishes the session's unpublished eBay listings (or the given cards'): they go live."),
-        spec::<EbayRefresh>(Market, "ebay_refresh", "Refresh eBay listings", "Reads the session's listings back from eBay (sold, ended)."),
-        spec::<DeleteCards>(Market, "ebay_remove", "Remove from eBay", "Takes the cards off eBay: unpublished listings are deleted, live listings end."),
-        spec::<SessionArg>(Market, "ebay_status", "eBay job status", "The session's running eBay job, if any, and how many of its cards are unpublished, listed and sold on eBay."),
+        spec::<EbayPublish>(Market, "ebay_publish", "Publish on eBay", "Publishes the session's unpublished eBay listings (or the given cards'): they go live, now or at the start given (scheduled). eBay doesn't let a listing made here be edited on its site: to change one, scheduled or live, prepare it again with ebay_create_drafts; ebay_remove takes it off."),
+        spec::<EbayRefresh>(Market, "ebay_refresh", "Refresh eBay listings", "Reads the session's listings back from eBay (live, sold, ended)."),
+        spec::<DeleteCards>(Market, "ebay_remove", "Remove from eBay", "Takes the cards off eBay: unpublished listings are deleted, scheduled and live listings end."),
+        spec::<SessionArg>(Market, "ebay_status", "eBay job status", "The session's running eBay job, if any, and how many of its cards are unpublished, scheduled (published to go live later), listed and sold on eBay."),
         spec::<ExportWhatnot>(Market, "export_whatnot", "Export for Whatnot", "Uploads the pictures (ImgBB) and writes Whatnot's bulk listing CSV."),
         spec::<ExportShopify>(Market, "export_shopify", "Export for Shopify", "Uploads the pictures (ImgBB) and writes Shopify's product CSV, or its inventory CSV."),
         spec::<UpdateDefaults>(Settings, "update_defaults", "Change defaults", "Changes the defaults new sessions get; given fields change, others stay."),
@@ -1284,7 +1288,7 @@ impl Handler {
                 }
                 if sold.still_listed > 0 {
                     v["stillOnEbay"] = json!(sold.still_listed);
-                    v["next"] = json!("these are still on eBay, unpublished or live: take them off with ebay_remove, or tell the user to end them on eBay");
+                    v["next"] = json!("these are still on eBay, unpublished, scheduled or live: take them off with ebay_remove, or tell the user to end them on eBay");
                 }
                 out(v)
             }
@@ -1373,12 +1377,10 @@ impl Handler {
                 out(json!({"started": true, "job": self.state.runner.ebay_job(&id)}))
             }
             "ebay_publish" => {
-                let a: EbayCards = args(a)?;
+                let a: EbayPublish = args(a)?;
                 let id = self.session_id(&a.session_id)?;
-                self.state.ebay_ready()?;
                 self.state
-                    .runner
-                    .ebay_start(&id, crate::ebay::sync::Job::Publish(a.item_ids))?;
+                    .ebay_publish(&id, a.item_ids, a.start.as_deref())?;
                 out(json!({"started": true, "job": self.state.runner.ebay_job(&id)}))
             }
             "ebay_refresh" => {
@@ -1402,6 +1404,7 @@ impl Handler {
                     "job": self.state.runner.ebay_job(&id),
                     "error": session.ebay_error,
                     "unpublished": session.counts.ebay_drafts,
+                    "scheduled": session.counts.ebay_scheduled,
                     "listed": session.counts.ebay_listed,
                     "sold": session.counts.ebay_sold,
                 }))

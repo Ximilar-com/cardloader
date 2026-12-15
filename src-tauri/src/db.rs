@@ -35,6 +35,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/019_location_color.sql"),
     include_str!("../migrations/020_groups_by_id.sql"),
     include_str!("../migrations/021_ebay_marketplace.sql"),
+    include_str!("../migrations/022_ebay_start.sql"),
 ];
 
 #[derive(Clone)]
@@ -79,6 +80,7 @@ const ITEM_SUMMARY: &[&str] = &[
     "ebay_marketplace",
     "ebay_currency",
     "ebay_listing_id",
+    "ebay_starts_at",
     "ebay_error",
     "reviewed",
     "edited",
@@ -250,8 +252,11 @@ fn group_row(r: &Row<'_>) -> rusqlite::Result<CardGroup> {
 fn stock(name: &str) -> &'static str {
     match name {
         "in_stock" => "i.sold_at IS NULL",
-        "listed" => "(i.sold_at IS NULL AND i.ebay_status = 'listed')",
-        "unlisted" => "(i.sold_at IS NULL AND COALESCE(i.ebay_status, '') != 'listed')",
+        // A listing waiting for its start is as good as listed: it goes live by itself.
+        "listed" => "(i.sold_at IS NULL AND i.ebay_status IN ('listed', 'scheduled'))",
+        "unlisted" => {
+            "(i.sold_at IS NULL AND COALESCE(i.ebay_status, '') NOT IN ('listed', 'scheduled'))"
+        }
         "sold" => "i.sold_at IS NOT NULL",
         "to_pick" => "(i.sold_at IS NOT NULL AND i.picked_at IS NULL)",
         _ => "1",
@@ -520,7 +525,8 @@ impl Db {
                     COALESCE(SUM(i.stage IS NULL AND i.status = 'recognizing'), 0),
                     (SELECT json_group_array(json_object('currency', cur, 'total', total)) FROM (
                         SELECT COALESCE(price_currency, 'USD') AS cur, SUM(price) AS total FROM items
-                        WHERE session_id = s.id AND price IS NOT NULL GROUP BY cur ORDER BY total DESC))
+                        WHERE session_id = s.id AND price IS NOT NULL GROUP BY cur ORDER BY total DESC)),
+                    COALESCE(SUM(i.ebay_status = 'scheduled'), 0)
              FROM sessions s LEFT JOIN items i ON i.session_id = s.id
              {filter} GROUP BY s.id {order}"
         );
@@ -559,6 +565,7 @@ impl Db {
                         synced: r.get(21)?,
                         total_price: r.get(22)?,
                         ebay_drafts: r.get(23)?,
+                        ebay_scheduled: r.get(32)?,
                         ebay_listed: r.get(24)?,
                         ebay_sold: r.get(25)?,
                         to_review: r.get(26)?,
@@ -1939,14 +1946,17 @@ impl Db {
         Ok(())
     }
 
-    /// The card's offer exists at `price`: a draft, unless it is already live.
-    /// The card's offer on `site`, at `price` in that site's currency.
+    /// The card's offer on `site`, at `price` in that site's currency: a draft, unless it is published already
+    /// (live, or waiting for its start). The offer was written anew: only a scheduled one was given its start
+    /// again.
     pub fn set_ebay_offer(&self, id: i64, offer_id: &str, price: f64, site: &Site) -> Result<()> {
         self.with(|c| {
             c.execute(
                 "UPDATE items SET ebay_offer_id = ?2, ebay_price = ?3, ebay_error = NULL,
                     ebay_marketplace = ?4, ebay_currency = ?5,
-                    ebay_status = CASE WHEN ebay_status = 'listed' THEN 'listed' ELSE 'draft' END
+                    ebay_starts_at = CASE WHEN ebay_status = 'scheduled' THEN ebay_starts_at END,
+                    ebay_status = CASE WHEN ebay_status IN ('listed', 'scheduled') THEN ebay_status
+                        ELSE 'draft' END
                  WHERE id = ?1",
                 params![id, offer_id, price, site.id, site.currency],
             )
@@ -1955,7 +1965,8 @@ impl Db {
     }
 
     /// Where the card's listing is. One eBay says sold is sold: at the listing's price, there, and still to be
-    /// pulled from where it is kept (the pick list), unless it was marked sold already.
+    /// pulled from where it is kept (the pick list), unless it was marked sold already. A start (`set_ebay_start`)
+    /// is kept only while it is still to come: by a scheduled listing, and by a draft whose offer carries one.
     pub fn set_ebay_status(
         &self,
         id: i64,
@@ -1966,12 +1977,25 @@ impl Db {
             c.execute(
                 "UPDATE items SET ebay_status = ?2, ebay_listing_id = COALESCE(?3, ebay_listing_id),
                     ebay_error = NULL,
+                    ebay_starts_at = CASE WHEN ?2 IN ('scheduled', 'draft') THEN ebay_starts_at END,
                     sold_at = CASE WHEN ?2 = 'sold' THEN COALESCE(sold_at, ?4) ELSE sold_at END,
                     sold_via = CASE WHEN ?2 = 'sold' AND sold_at IS NULL THEN 'eBay' ELSE sold_via END,
                     sold_price = CASE WHEN ?2 = 'sold' AND sold_at IS NULL THEN ebay_price ELSE sold_price END,
                     sold_currency = CASE WHEN ?2 = 'sold' AND sold_at IS NULL THEN ebay_currency ELSE sold_currency END
                  WHERE id = ?1",
                 params![id, status.as_str(), listing_id, now()],
+            )
+        })?;
+        Ok(())
+    }
+
+    /// The start the card's offer carries on eBay (RFC 3339, UTC): when a scheduled listing goes live. `None`:
+    /// its listing starts when it is published.
+    pub fn set_ebay_start(&self, id: i64, starts_at: Option<&str>) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "UPDATE items SET ebay_starts_at = ?2 WHERE id = ?1",
+                params![id, starts_at],
             )
         })?;
         Ok(())
@@ -1993,7 +2017,7 @@ impl Db {
             c.execute(
                 "UPDATE items SET ebay_offer_id = NULL, ebay_listing_id = NULL, ebay_status = NULL,
                     ebay_price = NULL, ebay_images = NULL, ebay_error = NULL, ebay_marketplace = NULL,
-                    ebay_currency = NULL
+                    ebay_currency = NULL, ebay_starts_at = NULL
                  WHERE id = ?1",
                 params![id],
             )
@@ -2118,6 +2142,7 @@ fn ebay_listing(r: &Row) -> rusqlite::Result<Option<EbayListing>> {
         status: status.as_deref().map(EbayStatus::parse),
         price: r.get(col!("ebay_price"))?,
         listing_id: r.get(col!("ebay_listing_id"))?,
+        starts_at: r.get(col!("ebay_starts_at"))?,
         error: r.get(col!("ebay_error"))?,
         ..EbayListing::default()
     };
@@ -2917,6 +2942,13 @@ mod tests {
         // eBay says a listing sold: at its price, in its site's currency, and the card is still in its box.
         db.set_ebay_offer(c, "offer-1", 18.0, site_of("EBAY_DE"))
             .unwrap();
+        db.set_ebay_status(c, EbayStatus::Scheduled, Some("110"))
+            .unwrap();
+        assert_eq!(
+            (stock("listed"), stock("unlisted")),
+            (1, 2),
+            "one waiting for its start is as good as listed"
+        );
         db.set_ebay_status(c, EbayStatus::Listed, Some("110"))
             .unwrap();
         assert_eq!((stock("listed"), stock("unlisted")), (1, 2));
@@ -2954,11 +2986,49 @@ mod tests {
                 marketplace: "EBAY_US".into(),
                 currency: "USD".into(),
                 listing_id: None,
+                starts_at: None,
                 error: None,
             })
         );
         assert_eq!(item.ebay_images.len(), 1);
         assert_eq!(db.session(&s.id).unwrap().counts.ebay_drafts, 1);
+
+        // Published to go live later: scheduled, and a new price keeps it so, with its start.
+        let start = "2026-12-18T09:00:00.000Z";
+        db.set_ebay_start(id, Some(start)).unwrap();
+        db.set_ebay_status(id, EbayStatus::Scheduled, Some("1100"))
+            .unwrap();
+        db.set_ebay_offer(id, "offer-1", 10.0, site_of("EBAY_US"))
+            .unwrap();
+        let listing = db.item_summary(id).unwrap().ebay.unwrap();
+        assert_eq!(
+            (listing.status, listing.starts_at.as_deref(), listing.price),
+            (Some(EbayStatus::Scheduled), Some(start), Some(10.0))
+        );
+        let counts = db.session(&s.id).unwrap().counts;
+        assert_eq!(
+            (
+                counts.ebay_drafts,
+                counts.ebay_scheduled,
+                counts.ebay_listed
+            ),
+            (0, 1, 0)
+        );
+        // A draft whose offer was given a start keeps it until the offer is written anew.
+        db.set_ebay_status(id, EbayStatus::Draft, None).unwrap();
+        assert!(db
+            .item_summary(id)
+            .unwrap()
+            .ebay
+            .unwrap()
+            .starts_at
+            .is_some());
+        db.set_ebay_offer(id, "offer-1", 9.5, site_of("EBAY_US"))
+            .unwrap();
+        assert_eq!(db.item_summary(id).unwrap().ebay.unwrap().starts_at, None);
+        // Live: the start has come.
+        db.set_ebay_start(id, Some(start)).unwrap();
+        db.set_ebay_status(id, EbayStatus::Scheduled, None).unwrap();
 
         db.set_ebay_status(id, EbayStatus::Listed, Some("1100"))
             .unwrap();
@@ -2970,6 +3040,7 @@ mod tests {
             Some(EbayStatus::Listed),
             "a new price keeps it live"
         );
+        assert_eq!(listing.starts_at, None);
         assert_eq!(listing.listing_id.as_deref(), Some("1100"));
         assert_eq!(db.session(&s.id).unwrap().counts.ebay_listed, 1);
 

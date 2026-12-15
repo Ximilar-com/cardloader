@@ -126,8 +126,15 @@ str_enum!(
 );
 
 str_enum!(
-    /// Where a card's eBay listing is: an unpublished offer, live, sold, or ended without a sale.
-    EbayStatus { Draft = "draft", Listed = "listed", Sold = "sold", Ended = "ended" } default Draft
+    /// Where a card's eBay listing is: an unpublished offer, published to go live later (`ebay_starts_at`), live,
+    /// sold, or ended without a sale.
+    EbayStatus {
+        Draft = "draft",
+        Scheduled = "scheduled",
+        Listed = "listed",
+        Sold = "sold",
+        Ended = "ended",
+    } default Draft
 );
 
 str_enum!(
@@ -602,6 +609,9 @@ pub struct SessionCounts {
     /// The cards' prices by currency, the largest first.
     pub values: Vec<Money>,
     pub ebay_drafts: i64,
+    /// Published to go live later.
+    #[serde(default)]
+    pub ebay_scheduled: i64,
     pub ebay_listed: i64,
     pub ebay_sold: i64,
     /// Identified cards nobody has accepted or corrected yet.
@@ -1292,6 +1302,9 @@ pub struct EbayListing {
     pub marketplace: String,
     pub currency: String,
     pub listing_id: Option<String>,
+    /// The start its offer carries (RFC 3339, UTC): when a scheduled listing goes live.
+    #[serde(default)]
+    pub starts_at: Option<String>,
     pub error: Option<String>,
 }
 

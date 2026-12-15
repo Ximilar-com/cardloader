@@ -3,12 +3,14 @@
 export default {
   status: {
     draft: "Unpublished",
+    scheduled: "Scheduled",
     listed: "Listed",
     sold: "Sold",
     ended: "Ended",
   },
   badge: {
     draft: "eBay: unpublished",
+    scheduled: "eBay: scheduled for {when}",
     listed: "eBay: listed",
     sold: "eBay: sold",
     ended: "eBay: ended",
@@ -17,7 +19,9 @@ export default {
     notOnEbay: "Not on eBay",
     listing: "Listing {id}",
     draftNote: "Not on eBay’s site yet: eBay shows a listing once it is published.",
+    scheduledNote: "Goes live on {when}. Buyers don’t see it until then.",
     publish: "Publish",
+    reschedule: "Change start",
     endListing: "End listing",
     remove: "Remove from eBay",
   },
@@ -42,6 +46,7 @@ export default {
     sold: "Sold on eBay",
     live: "Live on eBay — a new price applies to the listing · {note}",
     draft: "Unpublished on eBay already — listing it again updates it · {note}",
+    scheduled: "Scheduled on eBay already — listing it again updates it · {note}",
     elsewhere: "On {site}: remove it there to list it here",
   },
 };

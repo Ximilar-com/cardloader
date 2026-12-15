@@ -14,7 +14,7 @@ export default {
   upload: "Upload",
   uploadTitle: "Upload this session to Ximilar Cards Cloud",
   publishOnEbay: "Publish on eBay",
-  publishOnEbayTitle: "Publish the prepared listings: they go live on eBay",
+  publishOnEbayTitle: "Publish the prepared listings: they go live on eBay, now or at a time you choose",
   sellMenu: "List or export the cards",
   sellExport: "Sell / Export",
   sessionActions: "Session actions",
@@ -93,6 +93,19 @@ export default {
       other:
         "{count} listings go live on eBay at the prices they were prepared with. eBay’s fees apply once listed or sold.",
     },
+    later: "Go live later",
+    date: "Date",
+    time: "Time",
+    laterHint:
+      "eBay keeps the listing from buyers until then and starts it by itself. The start can be up to 3 weeks ahead. To change the listing before that, prepare it again here: eBay doesn’t let a listing made through an app be edited on its site.",
+    schedule: { one: "Schedule {count} listing", other: "Schedule {count} listings" },
+    tooSoon: "Choose a time at least 5 minutes from now.",
+    tooLate: "eBay schedules a listing at most 3 weeks ahead.",
+    move: {
+      title: "Change when it goes live",
+      text: "The listing goes live on eBay at the new time. Buyers don’t see it until then.",
+      confirm: "Change start",
+    },
   },
   deleteCards: {
     title: { one: "Delete this card?", other: "Delete {count} cards?" },
@@ -133,6 +146,7 @@ export default {
     runningProgress: "eBay: {job} {done}/{total}…",
     status: "eBay: {status}",
     drafts: { one: "{count} unpublished", other: "{count} unpublished" },
+    scheduled: { one: "{count} scheduled", other: "{count} scheduled" },
     listed: "{count} listed",
     sold: "{count} sold",
     nothingListed: "nothing listed",

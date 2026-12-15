@@ -142,6 +142,8 @@ export interface SessionCounts {
   /** The cards' prices by currency, the largest first. */
   values: Money[];
   ebayDrafts: number;
+  /** Published to go live later. */
+  ebayScheduled: number;
   ebayListed: number;
   ebaySold: number;
   /** Identified cards nobody has accepted or corrected yet. */
@@ -206,8 +208,9 @@ export interface SlabLabel {
   certificate: string;
 }
 
-/** Where a card's eBay listing is: an unpublished offer, live, sold, or ended without a sale. */
-export type EbayStatus = "draft" | "listed" | "sold" | "ended";
+/** Where a card's eBay listing is: an unpublished offer, published to go live later, live, sold, or ended
+ * without a sale. */
+export type EbayStatus = "draft" | "scheduled" | "listed" | "sold" | "ended";
 
 export interface EbayListing {
   /** null: nothing is on eBay yet (the first attempt failed, see `error`). */
@@ -217,6 +220,8 @@ export interface EbayListing {
   marketplace: string;
   currency: string;
   listingId: string | null;
+  /** The start its offer carries: when a scheduled listing goes live. */
+  startsAt: string | null;
   error: string | null;
 }
 
@@ -1151,7 +1156,10 @@ export const api = {
   ebayCreateDrafts: (sessionId: string, items: { itemId: number; price: number }[], condition: CardCondition) =>
     invoke<void>("ebay_create_drafts", { sessionId, items, condition }),
   /** Publishes the session's drafts (or the given cards'). */
-  ebayPublish: (sessionId: string, itemIds?: number[]) => invoke<void>("ebay_publish", { sessionId, itemIds }),
+  /** Publishes unpublished listings: live now, or at `start` (a time with its offset). With a start, the cards
+   * named that are scheduled already are moved to it. */
+  ebayPublish: (sessionId: string, itemIds?: number[], start?: string) =>
+    invoke<void>("ebay_publish", { sessionId, itemIds, start }),
   ebayRefresh: (sessionId: string, force = false) => invoke<void>("ebay_refresh", { sessionId, force }),
   /** Deletes drafts and ends live listings. */
   ebayRemove: (sessionId: string, itemIds: number[]) => invoke<void>("ebay_remove", { sessionId, itemIds }),

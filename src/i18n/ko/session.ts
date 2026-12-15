@@ -15,7 +15,7 @@ const messages: Messages<typeof en> = {
   upload: "업로드",
   uploadTitle: "이 세션을 Ximilar Cards Cloud에 업로드",
   publishOnEbay: "eBay에 게시",
-  publishOnEbayTitle: "준비한 리스팅을 게시합니다: eBay에 공개됩니다",
+  publishOnEbayTitle: "준비한 리스팅을 게시합니다: 지금 또는 선택한 시간에 eBay에 공개됩니다",
   sellMenu: "카드 등록 또는 내보내기",
   sellExport: "판매 / 내보내기",
   sessionActions: "세션 작업",
@@ -92,6 +92,19 @@ const messages: Messages<typeof en> = {
     text: {
       other: "리스팅 {count}개가 준비 당시 가격으로 eBay에 공개됩니다. 등록되거나 판매되면 eBay 수수료가 부과됩니다.",
     },
+    later: "나중에 공개",
+    date: "날짜",
+    time: "시간",
+    laterHint:
+      "그때까지 eBay는 리스팅을 구매자에게 표시하지 않고, 시간이 되면 자동으로 시작합니다. 시작 시간은 최대 3주 후까지 지정할 수 있습니다. 그 전에 리스팅을 변경하려면 여기에서 다시 준비하세요. 앱으로 만든 리스팅은 eBay 사이트에서 편집할 수 없습니다.",
+    schedule: { other: "리스팅 {count}개 예약" },
+    tooSoon: "지금부터 5분 이후의 시간을 선택하세요.",
+    tooLate: "eBay는 최대 3주 후까지만 예약할 수 있습니다.",
+    move: {
+      title: "공개 시간 변경",
+      text: "리스팅이 새 시간에 eBay에 공개됩니다. 그때까지 구매자에게 표시되지 않습니다.",
+      confirm: "시작 시간 변경",
+    },
   },
   deleteCards: {
     title: { other: "카드 {count}장을 삭제하시겠습니까?" },
@@ -131,6 +144,7 @@ const messages: Messages<typeof en> = {
     runningProgress: "eBay: {job} {done}/{total}…",
     status: "eBay: {status}",
     drafts: { other: "{count}개 미게시" },
+    scheduled: { other: "{count}개 예약됨" },
     listed: "{count}개 등록됨",
     sold: "{count}개 판매됨",
     nothingListed: "등록된 항목 없음",

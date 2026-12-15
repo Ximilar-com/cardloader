@@ -4,12 +4,14 @@ import type en from "../en/ebay";
 const messages: Messages<typeof en> = {
   status: {
     draft: "미게시",
+    scheduled: "예약됨",
     listed: "등록됨",
     sold: "판매됨",
     ended: "종료됨",
   },
   badge: {
     draft: "eBay: 미게시",
+    scheduled: "eBay: {when}에 공개 예약",
     listed: "eBay: 등록됨",
     sold: "eBay: 판매됨",
     ended: "eBay: 종료됨",
@@ -18,7 +20,9 @@ const messages: Messages<typeof en> = {
     notOnEbay: "eBay에 없음",
     listing: "리스팅 {id}",
     draftNote: "아직 eBay 사이트에 표시되지 않습니다. 게시하면 eBay에 표시됩니다.",
+    scheduledNote: "{when}에 공개됩니다. 그때까지 구매자에게 표시되지 않습니다.",
     publish: "게시",
+    reschedule: "시작 시간 변경",
     endListing: "리스팅 종료",
     remove: "eBay에서 제거",
   },
@@ -43,6 +47,7 @@ const messages: Messages<typeof en> = {
     sold: "eBay에서 판매됨",
     live: "eBay에 공개 중 — 새 가격이 리스팅에 적용됩니다 · {note}",
     draft: "이미 eBay에 게시되지 않은 리스팅이 있습니다 — 다시 등록하면 업데이트됩니다 · {note}",
+    scheduled: "이미 eBay에 예약된 리스팅이 있습니다 — 다시 등록하면 업데이트됩니다 · {note}",
     elsewhere: "{site}에 있습니다. 여기에 등록하려면 먼저 그곳에서 삭제하세요",
   },
 };

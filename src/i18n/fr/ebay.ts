@@ -4,12 +4,14 @@ import type en from "../en/ebay";
 const messages: Messages<typeof en> = {
   status: {
     draft: "Non publiée",
+    scheduled: "Programmée",
     listed: "En ligne",
     sold: "Vendue",
     ended: "Terminée",
   },
   badge: {
     draft: "eBay : non publiée",
+    scheduled: "eBay : programmée pour le {when}",
     listed: "eBay : en ligne",
     sold: "eBay : vendue",
     ended: "eBay : terminée",
@@ -18,7 +20,9 @@ const messages: Messages<typeof en> = {
     notOnEbay: "Pas sur eBay",
     listing: "Annonce {id}",
     draftNote: "Pas encore sur le site d’eBay : eBay affiche une annonce une fois publiée.",
+    scheduledNote: "Mise en ligne le {when}. D’ici là, les acheteurs ne la voient pas.",
     publish: "Publier",
+    reschedule: "Modifier le début",
     endListing: "Terminer l’annonce",
     remove: "Retirer d’eBay",
   },
@@ -44,6 +48,7 @@ const messages: Messages<typeof en> = {
     sold: "Vendue sur eBay",
     live: "En ligne sur eBay — un nouveau prix s’applique à l’annonce · {note}",
     draft: "Déjà sur eBay, non publiée — la remettre en vente met l’annonce à jour · {note}",
+    scheduled: "Déjà programmée sur eBay — la remettre en vente met l’annonce à jour · {note}",
     elsewhere: "Sur {site} : retirez-la de là-bas pour la mettre en vente ici",
   },
 };

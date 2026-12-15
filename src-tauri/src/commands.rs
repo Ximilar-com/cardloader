@@ -1093,7 +1093,10 @@ impl AppState {
         let mut on_ebay: Vec<(String, Vec<i64>)> = Vec::new();
         for card in &sold {
             let status = card.ebay.as_ref().and_then(|e| e.status);
-            if !matches!(status, Some(EbayStatus::Draft | EbayStatus::Listed)) {
+            if !matches!(
+                status,
+                Some(EbayStatus::Draft | EbayStatus::Scheduled | EbayStatus::Listed)
+            ) {
                 continue;
             }
             match on_ebay.iter_mut().find(|(s, _)| *s == card.session_id) {
@@ -1659,14 +1662,15 @@ pub fn ebay_create_drafts(
     state.ebay_create_drafts(&session_id, items, condition)
 }
 
-/// Publishes the session's drafts (or the given cards'): they go live on eBay.
+/// Publishes the session's drafts (or the given cards'): they go live on eBay, now or at `start`.
 #[tauri::command]
-pub fn ebay_publish(state: S, session_id: String, item_ids: Option<Vec<i64>>) -> Result<()> {
-    state.ebay_ready()?;
-    state
-        .runner
-        .ebay_start(&session_id, Job::Publish(item_ids))
-        .map(|_| ())
+pub fn ebay_publish(
+    state: S,
+    session_id: String,
+    item_ids: Option<Vec<i64>>,
+    start: Option<String>,
+) -> Result<()> {
+    state.ebay_publish(&session_id, item_ids, start.as_deref())
 }
 
 /// Reads the session's listings back from eBay (at most every few minutes unless `force`).
@@ -1735,6 +1739,24 @@ impl AppState {
             .map(|_| ())
     }
 
+    /// Publishes drafts: live at once, or at `start` (RFC 3339), until which eBay keeps them from buyers. With
+    /// a start, the cards named that are scheduled already are moved to it.
+    pub fn ebay_publish(
+        &self,
+        session_id: &str,
+        items: Option<Vec<i64>>,
+        start: Option<&str>,
+    ) -> Result<()> {
+        self.ebay_ready()?;
+        let start = start
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| ebay::sync::start_of(s, chrono::Utc::now()).map_err(Error::msg))
+            .transpose()?;
+        self.runner
+            .ebay_start(session_id, Job::Publish { items, start })
+            .map(|_| ())
+    }
+
     pub fn ebay_refresh(&self, session_id: &str, force: bool) -> Result<()> {
         if !self.settings.view().ebay_connected {
             return Err(Error::msg("connect your eBay account in Settings first"));
@@ -1745,7 +1767,7 @@ impl AppState {
     }
 }
 
-/// Takes the cards off eBay: drafts are deleted, live listings end.
+/// Takes the cards off eBay: drafts are deleted, scheduled and live listings end.
 #[tauri::command]
 pub fn ebay_remove(state: S, session_id: String, item_ids: Vec<i64>) -> Result<()> {
     state

@@ -15,7 +15,7 @@ const messages: Messages<typeof en> = {
   upload: "アップロード",
   uploadTitle: "このセッションをXimilar Cards Cloudにアップロード",
   publishOnEbay: "eBayで公開",
-  publishOnEbayTitle: "準備した出品を公開します：eBayに出品されます",
+  publishOnEbayTitle: "準備した出品を公開します：今すぐ、または指定した日時にeBayに出品されます",
   sellMenu: "カードを出品またはエクスポート",
   sellExport: "出品 / エクスポート",
   sessionActions: "セッションの操作",
@@ -92,6 +92,19 @@ const messages: Messages<typeof en> = {
     text: {
       other: "{count}件の出品が、準備時の価格でeBayに出品されます。出品時または販売時にeBayの手数料がかかります。",
     },
+    later: "あとで公開する",
+    date: "日付",
+    time: "時刻",
+    laterHint:
+      "それまでeBayは出品を購入者に表示せず、時刻になると自動で開始します。開始は最大3週間先まで指定できます。それまでに出品を変更するには、ここでもう一度準備してください。アプリで作成した出品はeBayのサイトでは編集できません。",
+    schedule: { other: "{count}件の出品を予約" },
+    tooSoon: "5分以上先の日時を選んでください。",
+    tooLate: "eBayで予約できるのは最大3週間先までです。",
+    move: {
+      title: "公開日時を変更",
+      text: "出品は新しい日時にeBayで公開されます。それまで購入者には表示されません。",
+      confirm: "開始日時を変更",
+    },
   },
   deleteCards: {
     title: { other: "{count}枚のカードを削除しますか？" },
@@ -131,6 +144,7 @@ const messages: Messages<typeof en> = {
     runningProgress: "eBay：{job} {done}/{total}…",
     status: "eBay：{status}",
     drafts: { other: "未公開{count}件" },
+    scheduled: { other: "予約済み{count}件" },
     listed: "出品中{count}件",
     sold: "販売済み{count}件",
     nothingListed: "出品なし",

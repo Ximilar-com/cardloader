@@ -15,7 +15,8 @@ const messages: Messages<typeof en> = {
   upload: "Envoyer",
   uploadTitle: "Envoyer cette session vers Ximilar Cards Cloud",
   publishOnEbay: "Publier sur eBay",
-  publishOnEbayTitle: "Publier les annonces préparées : elles seront en ligne sur eBay",
+  publishOnEbayTitle:
+    "Publier les annonces préparées : elles seront en ligne sur eBay, maintenant ou au moment de votre choix",
   sellMenu: "Mettre en vente ou exporter les cartes",
   sellExport: "Vendre / Exporter",
   sessionActions: "Actions de la session",
@@ -94,6 +95,19 @@ const messages: Messages<typeof en> = {
       other:
         "{count} annonces seront mises en ligne sur eBay aux prix fixés lors de leur préparation. Les frais d’eBay s’appliquent dès la mise en vente ou la vente.",
     },
+    later: "Mettre en ligne plus tard",
+    date: "Date",
+    time: "Heure",
+    laterHint:
+      "eBay ne montre pas l’annonce aux acheteurs d’ici là et la met en ligne de lui-même. Le début peut être dans 3 semaines au plus. Pour modifier l’annonce avant, préparez-la de nouveau ici : eBay ne permet pas de modifier sur son site une annonce créée par une application.",
+    schedule: { one: "Programmer {count} annonce", other: "Programmer {count} annonces" },
+    tooSoon: "Choisissez un moment dans au moins 5 minutes.",
+    tooLate: "eBay programme une annonce au plus 3 semaines à l’avance.",
+    move: {
+      title: "Modifier la mise en ligne",
+      text: "L’annonce sera mise en ligne sur eBay au nouveau moment. D’ici là, les acheteurs ne la voient pas.",
+      confirm: "Modifier le début",
+    },
   },
   deleteCards: {
     title: { one: "Supprimer cette carte ?", other: "Supprimer {count} cartes ?" },
@@ -134,6 +148,7 @@ const messages: Messages<typeof en> = {
     runningProgress: "eBay : {job} {done}/{total}…",
     status: "eBay : {status}",
     drafts: { one: "{count} non publiée", other: "{count} non publiées" },
+    scheduled: { one: "{count} programmée", other: "{count} programmées" },
     listed: "{count} en ligne",
     sold: "{count} vendue(s)",
     nothingListed: "rien en ligne",

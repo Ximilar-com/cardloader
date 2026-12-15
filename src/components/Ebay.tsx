@@ -1,9 +1,10 @@
-// Selling on eBay: the table badge, the detail panel section and the "List on eBay" dialog. Cards become
-// unpublished offers (drafts) first; the session page publishes them.
+// Selling on eBay: the table badge, the detail panel section, the "List on eBay" dialog and the one that
+// publishes. Cards become unpublished offers (drafts) first; the session page publishes them, to go live at once
+// or at a time eBay keeps them from buyers until (scheduled).
 
 import { openLink } from "../lib/open";
 import clsx from "clsx";
-import { ExternalLink, Send, Trash2 } from "lucide-react";
+import { CalendarClock, ExternalLink, Send, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   api,
@@ -16,9 +17,9 @@ import {
   type Session,
   type SettingsView,
 } from "../lib/api";
-import { t, useT } from "../i18n";
+import { locale, t, useT } from "../i18n";
 import { EBAY_SITES, ebaySite } from "../lib/ebaySites";
-import { price } from "../lib/format";
+import { dateTime, price, today } from "../lib/format";
 import Modal, { ErrorNote } from "./Modal";
 import { OpenSettings } from "./NewSessionDialog";
 import PricedCards, { conditions, defaultNote, parsePrice } from "./PricedCards";
@@ -32,6 +33,7 @@ export function ebayReady(e: EbaySettings): boolean {
 export function ebayStatusLabels(): Record<EbayStatus, string> {
   return {
     draft: t("ebay.status.draft"),
+    scheduled: t("ebay.status.scheduled"),
     listed: t("ebay.status.listed"),
     sold: t("ebay.status.sold"),
     ended: t("ebay.status.ended"),
@@ -40,6 +42,7 @@ export function ebayStatusLabels(): Record<EbayStatus, string> {
 
 const BADGE_STYLES: Record<EbayStatus | "error", string> = {
   draft: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+  scheduled: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
   listed: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
   sold: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
   ended: "bg-slate-200 text-faint dark:bg-slate-800",
@@ -51,7 +54,12 @@ export function EbayBadge({ listing }: { listing?: EbayListing | null }) {
   const t = useT();
   if (!listing) return null;
   const key = listing.error && listing.status !== "sold" ? "error" : (listing.status ?? "error");
-  const what = listing.status ? t(`ebay.badge.${listing.status}`) : "eBay";
+  const what =
+    listing.status === "scheduled"
+      ? t("ebay.badge.scheduled", { when: dateTime(listing.startsAt) })
+      : listing.status
+        ? t(`ebay.badge.${listing.status}`)
+        : "eBay";
   const title = [what, listing.price != null && price(listing.price, listing.currency), listing.error]
     .filter(Boolean)
     .join(" · ");
@@ -72,6 +80,7 @@ export function EbaySection({
   listing: EbayListing;
   /** An eBay job runs for the session. */
   busy: boolean;
+  /** Publish an unpublished listing, or give a scheduled one another start. */
   onPublish: () => void;
   onRemove: () => void;
 }) {
@@ -114,6 +123,9 @@ export function EbaySection({
           )}
         </div>
         {listing.status === "draft" && <p className="text-xs text-faint">{t("ebay.section.draftNote")}</p>}
+        {listing.status === "scheduled" && (
+          <p className="text-xs text-faint">{t("ebay.section.scheduledNote", { when: dateTime(listing.startsAt) })}</p>
+        )}
         {listing.error && <p className="selectable text-xs text-red-600 dark:text-red-400">{listing.error}</p>}
         {listing.status !== "sold" && (
           <div className="flex gap-2">
@@ -122,7 +134,12 @@ export function EbaySection({
                 <Send className="h-3 w-3" /> {t("ebay.section.publish")}
               </button>
             )}
-            {(listing.status === "draft" || listing.status === "listed" || listing.status === "ended") && (
+            {listing.status === "scheduled" && (
+              <button className="btn px-2 py-0.5 text-xs" disabled={busy} onClick={onPublish}>
+                <CalendarClock className="h-3 w-3" /> {t("ebay.section.reschedule")}
+              </button>
+            )}
+            {listing.status !== null && (
               <button className="btn px-2 py-0.5 text-xs" disabled={busy} onClick={onRemove}>
                 <Trash2 className="h-3 w-3" />{" "}
                 {listing.status === "listed" ? t("ebay.section.endListing") : t("ebay.section.remove")}
@@ -132,6 +149,152 @@ export function EbaySection({
         )}
       </div>
     </section>
+  );
+}
+
+/** How far ahead a listing's start may be (`ebay::sync::SOONEST`, `LATEST`). */
+const SOONEST_MS = 5 * 60_000;
+const LATEST_MS = 21 * 24 * 3_600_000;
+
+/** A moment as a date field and a time field hold it, here. */
+function fieldsOf(at: Date): { date: string; time: string } {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return { date: today(at), time: `${two(at.getHours())}:${two(at.getMinutes())}` };
+}
+
+/** This computer's time zone as the language abbreviates it ("CET", "GMT+1"). */
+function zoneOf(at: Date): string {
+  const parts = new Intl.DateTimeFormat(locale(), { timeZoneName: "short" }).formatToParts(at);
+  return parts.find((p) => p.type === "timeZoneName")?.value ?? "";
+}
+
+/**
+ * Publishes unpublished listings: live at once, or at a time eBay keeps them from buyers until. For a listing
+ * that is scheduled already (`scheduled`: its start) only the time is asked, and the listing is moved to it.
+ */
+export function EbayPublishDialog({
+  sessionId,
+  ids,
+  count,
+  scheduled,
+  onClose,
+}: {
+  sessionId: string;
+  /** The cards; null: all of the session's unpublished listings. */
+  ids: number[] | null;
+  count: number;
+  scheduled?: string | null;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const moving = scheduled != null;
+  // When the dialog opened: what the times typed are held against (the app checks again when it publishes).
+  const [opened] = useState(() => Date.now());
+  const [later, setLater] = useState(moving);
+  const [fields, setFields] = useState(() => {
+    const was = scheduled ? new Date(scheduled).getTime() : NaN;
+    if (was > opened + SOONEST_MS) return fieldsOf(new Date(was));
+    // Tomorrow, at the hour that comes next.
+    const hour = 3_600_000;
+    return fieldsOf(new Date(Math.ceil((opened + 24 * hour) / hour) * hour));
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const start = later ? new Date(`${fields.date}T${fields.time}`) : null;
+  const at = start?.getTime() ?? NaN;
+  const problem = !later
+    ? null
+    : Number.isNaN(at)
+      ? ""
+      : at < opened + SOONEST_MS
+        ? t("session.publish.tooSoon")
+        : at > opened + LATEST_MS
+          ? t("session.publish.tooLate")
+          : null;
+  const submit = () => {
+    setBusy(true);
+    setError(null);
+    api
+      .ebayPublish(sessionId, ids ?? undefined, start?.toISOString())
+      .then(onClose)
+      .catch((e) => {
+        setError(errorText(e));
+        setBusy(false);
+      });
+  };
+
+  return (
+    <Modal
+      title={moving ? t("session.publish.move.title") : t("session.publish.title")}
+      width="max-w-md"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            {t("common.cancel")}
+          </button>
+          <button className="btn btn-primary" disabled={busy || problem != null} onClick={submit}>
+            {moving
+              ? t("session.publish.move.confirm")
+              : later
+                ? t("session.publish.schedule", { count })
+                : t("session.publish.confirm", { count })}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
+        <p>{moving ? t("session.publish.move.text") : t("session.publish.text", { count })}</p>
+        {!moving && (
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
+              checked={later}
+              onChange={(e) => setLater(e.target.checked)}
+            />
+            <span>{t("session.publish.later")}</span>
+          </label>
+        )}
+        {later && (
+          <>
+            <div className="flex items-end gap-3">
+              <div>
+                <label className="label" htmlFor="ebay-start-date">
+                  {t("session.publish.date")}
+                </label>
+                <input
+                  id="ebay-start-date"
+                  type="date"
+                  className="input"
+                  value={fields.date}
+                  min={today(new Date(opened))}
+                  max={today(new Date(opened + LATEST_MS))}
+                  onChange={(e) => setFields({ ...fields, date: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="ebay-start-time">
+                  {t("session.publish.time")}
+                </label>
+                <input
+                  id="ebay-start-time"
+                  type="time"
+                  className="input"
+                  value={fields.time}
+                  onChange={(e) => setFields({ ...fields, time: e.target.value })}
+                />
+              </div>
+              <span className="pb-2 text-xs text-faint">{zoneOf(new Date(opened))}</span>
+            </div>
+            {problem && <p className="text-xs text-red-600 dark:text-red-400">{problem}</p>}
+            <p className="text-xs text-faint">{t("session.publish.laterHint")}</p>
+          </>
+        )}
+        <ErrorNote>{error}</ErrorNote>
+      </div>
+    </Modal>
   );
 }
 
@@ -287,6 +450,7 @@ function ebayNote(c: EbayPreview, site: string): ReactNode {
   if (c.ebay?.status === "sold") return t("ebay.note.sold");
   if (elsewhere(c, site)) return t("ebay.note.elsewhere", { site: ebaySite(c.ebay!.marketplace) });
   if (c.ebay?.status === "listed") return t("ebay.note.live", { note: String(note) });
+  if (c.ebay?.status === "scheduled") return t("ebay.note.scheduled", { note: String(note) });
   if (c.ebay?.status === "draft") return t("ebay.note.draft", { note: String(note) });
   return note;
 }

@@ -686,6 +686,22 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   grades keep tenths (`comic_grade`: CGC 9.8 isn't 10). These come from eBay's pages and real listings, not its
   documentation; `browse::tests::real_ebay_comics_category` (opt-in) prints what eBay says of 259104. One eBay
   job per session (`Runner::ebay_start`).
+- **Scheduled listings** (`EbayStatus::Scheduled`, `items.ebay_starts_at`, migration 022; a user's idea, when eBay's
+  own drafts turned out to be out of reach): the publish dialog's "Go live later" (`EbayPublishDialog` in `Ebay.tsx`,
+  `Job::Publish { start }`, `AppState::ebay_publish`, MCP `ebay_publish`'s `start`) gives each offer a
+  `listingStartDate` and then publishes it: eBay keeps the listing from buyers until then and starts it itself. A
+  start is 5 minutes to 3 weeks ahead (`sync::start_of`; the 3 weeks are from eBay's help pages, its API documentation
+  names no limit). An update replaces an offer, so the start goes onto the offer as eBay returns it
+  (`Work::set_start`: GET, `listing::starting_at`, PUT), and a scheduled card that is prepared again is given its
+  start again (`update_offer`). `ebay_starts_at` is the start the card's offer carries on eBay: a draft whose
+  scheduled publish eBay refused keeps one, and publishing it for now takes that off first. Cards named in a publish
+  with a start that are scheduled already are moved to it (the panel's "Change start"); publishing a session's
+  listings leaves them. eBay doesn't document what the offer of a listing that waits reads as, so `sync::status_of`
+  keeps a card scheduled until its start whatever eBay says (but sold or ended), and for a day after it
+  (`STARTS_LATE`) unless eBay calls it live: a card read as ended is never read back. A start eBay returns replaces
+  the one kept. Scheduled counts as listed in the stock filters (`db::stock`), and a sale or a delete treats it as on
+  eBay. The dialog says what eBay's Inventory API overview says: a listing made through the API can't be edited on
+  eBay's site.
 - **Selling on other sites** (`ebay/sites.rs`, `settings.ebay.marketplace`, Settings › Selling › "Sell on"; the
   16 sites of price searches). Every site has EBAY_US's categories (183454, 261328, 259104) and condition
   descriptor ids (only "Ace" is missing from sports graders outside the US; it is a TCG grader here anyway); what
@@ -737,6 +753,9 @@ the browser demo), a backup from a real Windows or Linux install (the Windows pa
 the title bar following Settings › Appearance in the real window (`set_theme`; the pages were looked at in the
 browser demo with the computer set light and dark), printing the pick list from the real window (`print_page`; only the print layout was looked at in a browser),
 ending a real eBay listing when a card is marked sold (the job is `Job::Remove`, as for "Remove listing"),
+a scheduled listing on real eBay (no account that can publish was at hand: whether eBay takes `listingStartDate` as
+it is sent, what a waiting listing's offer reads as, whether an update moves a scheduled listing's start or
+removing one ends it, and whether Seller Hub lists it under Scheduled are all unseen),
 the real local model (CI uses a fake `VisionModel`; see the opt-in tests above), how well a local model or an
 agent finds a card's corners (nothing measures the crops they give; the fake never runs the corners grammar), the
 `company`, `team` and `serial_number` keys of Ximilar's sports matches (seen in stored answers, in no documentation;

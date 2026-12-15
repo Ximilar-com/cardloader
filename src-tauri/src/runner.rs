@@ -603,7 +603,10 @@ impl Runner {
                 continue;
             };
             let on_ebay = item.ebay.as_ref().and_then(|e| e.status);
-            if matches!(on_ebay, Some(EbayStatus::Draft | EbayStatus::Listed)) {
+            if matches!(
+                on_ebay,
+                Some(EbayStatus::Draft | EbayStatus::Scheduled | EbayStatus::Listed)
+            ) {
                 return Err(Error::msg(format!(
                     "card {} is on eBay — remove it from eBay first",
                     item.seq
@@ -4145,7 +4148,8 @@ pub(crate) mod tests {
             .and(path("/sell/inventory/v1/offer/offer-1"))
             .respond_with(ok(
                 200,
-                json!({"offerId": "offer-1", "status": "PUBLISHED",
+                json!({"offerId": "offer-1", "sku": "cl-1", "marketplaceId": "EBAY_US", "format": "FIXED_PRICE",
+                    "status": "PUBLISHED", "availableQuantity": 1,
                     "listing": {"listingId": "1100", "listingStatus": "ACTIVE", "soldQuantity": 1}}),
             ))
             .mount(&server)
@@ -4164,7 +4168,8 @@ pub(crate) mod tests {
         }
     }
 
-    /// A finished session's cards become eBay drafts, one is repriced, published, and read back as sold.
+    /// A finished session's cards become eBay drafts, one is repriced, published, and read back as sold; the
+    /// other is published to go live later.
     #[tokio::test(flavor = "multi_thread")]
     async fn ebay_listing_end_to_end() {
         use crate::ebay::listing::CardCondition;
@@ -4393,20 +4398,22 @@ pub(crate) mod tests {
 
         // eBay refuses the only draft of a call with HTTP 400, and says why for the card: its reason is the
         // card's, not the raw answer, and the draft stays one to publish again.
-        Mock::given(method("POST"))
-            .and(path("/sell/inventory/v1/bulk_publish_offer"))
-            .respond_with(ResponseTemplate::new(400).set_body_json(
-                json!({"responses": [{"statusCode": 400, "offerId": "offer-1", "errors": [{
-                    "errorId": 25002, "domain": "API_INVENTORY", "category": "REQUEST",
-                    "message": "A user error has occurred. Herstellungsjahr enthält einen ungültigen Wert.",
-                    "parameters": [{"name": "0", "value": "Herstellungsjahr enthält einen ungültigen Wert."}],
-                }]}]}),
-            ))
-            .up_to_n_times(1)
-            .with_priority(1)
-            .mount(&ebay)
-            .await;
-        runner.ebay_start(&session.id, Job::Publish(None)).unwrap();
+        let refusal = || {
+            Mock::given(method("POST"))
+                .and(path("/sell/inventory/v1/bulk_publish_offer"))
+                .respond_with(ResponseTemplate::new(400).set_body_json(
+                    json!({"responses": [{"statusCode": 400, "offerId": "offer-1", "errors": [{
+                        "errorId": 25002, "domain": "API_INVENTORY", "category": "REQUEST",
+                        "message": "A user error has occurred. Herstellungsjahr enthält einen ungültigen Wert.",
+                        "parameters": [{"name": "0", "value": "Herstellungsjahr enthält einen ungültigen Wert."}],
+                    }]}]}),
+                ))
+                .up_to_n_times(1)
+                .with_priority(1)
+        };
+        let publish = |items: Option<Vec<i64>>, start| Job::Publish { items, start };
+        refusal().mount(&ebay).await;
+        runner.ebay_start(&session.id, publish(None, None)).unwrap();
         wait_ebay(&runner, &session.id).await;
         let refused = db.item_summary(first).unwrap().ebay.unwrap();
         assert_eq!(refused.status, Some(EbayStatus::Draft));
@@ -4416,14 +4423,52 @@ pub(crate) mod tests {
         );
         assert_eq!(db.session(&session.id).unwrap().ebay_error, None);
 
-        runner.ebay_start(&session.id, Job::Publish(None)).unwrap();
+        // Published to go live later and refused again: the offer got its start before eBay looked at it, so
+        // the draft keeps one, and publishing it for now takes that off first.
+        let whole_seconds = |t: chrono::DateTime<chrono::Utc>| {
+            chrono::DateTime::from_timestamp(t.timestamp(), 0).unwrap()
+        };
+        let in_two_days = whole_seconds(chrono::Utc::now() + chrono::TimeDelta::days(2));
+        let theirs = |t: chrono::DateTime<chrono::Utc>| crate::ebay::listing::start_date(t);
+        let ours = |t: chrono::DateTime<chrono::Utc>| {
+            t.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+        };
+        let updates = |requests: &[wiremock::Request]| -> Vec<Value> {
+            bodies(requests, "/sell/inventory/v1/offer/offer-1")
+                .into_iter()
+                .filter(|body| !body.is_null())
+                .collect()
+        };
+        refusal().mount(&ebay).await;
+        runner
+            .ebay_start(&session.id, publish(None, Some(in_two_days)))
+            .unwrap();
+        wait_ebay(&runner, &session.id).await;
+        let refused = db.item_summary(first).unwrap().ebay.unwrap();
+        assert_eq!(refused.status, Some(EbayStatus::Draft));
+        assert_eq!(refused.starts_at, Some(ours(in_two_days)));
+        assert!(refused.error.is_some());
+        let requests = ebay.received_requests().await.unwrap();
+        assert_eq!(
+            updates(&requests).last().unwrap(),
+            &json!({"availableQuantity": 1, "listingStartDate": theirs(in_two_days)}),
+            "the offer as eBay has it, with the start"
+        );
+
+        runner.ebay_start(&session.id, publish(None, None)).unwrap();
         wait_ebay(&runner, &session.id).await;
         let requests = ebay.received_requests().await.unwrap();
         let published = bodies(&requests, "/sell/inventory/v1/bulk_publish_offer");
-        assert_eq!(published.len(), 2);
-        assert_eq!(published[1]["requests"], json!([{"offerId": "offer-1"}]));
+        assert_eq!(published.len(), 3);
+        assert_eq!(published[2]["requests"], json!([{"offerId": "offer-1"}]));
+        assert_eq!(
+            updates(&requests).last().unwrap(),
+            &json!({"availableQuantity": 1}),
+            "the start came off"
+        );
         let listing = db.item_summary(first).unwrap().ebay.unwrap();
         assert_eq!(listing.status, Some(EbayStatus::Listed));
+        assert_eq!(listing.starts_at, None);
         assert_eq!(listing.listing_id.as_deref(), Some("1100"));
         assert_eq!(listing.price, Some(15.0));
 
@@ -4500,6 +4545,117 @@ pub(crate) mod tests {
             listing.error.as_deref(),
             Some("this card is on ebay.de: remove it there first to list it on ebay.com")
         );
+
+        // Its listing on ebay.de is published to go live in two days: the offer gets the start, then is published.
+        let mut on_de = runner.settings.get();
+        on_de.ebay.marketplace = "EBAY_DE".into();
+        on_de.ebay.fulfillment_policy_id = "de-ship".into();
+        on_de.ebay.payment_policy_id = "de-pay".into();
+        on_de.ebay.return_policy_id = "de-return".into();
+        runner.settings.update(on_de).unwrap();
+        let count = |requests: &[wiremock::Request], p: &str| bodies(requests, p).len();
+        let published = "/sell/inventory/v1/bulk_publish_offer";
+        runner
+            .ebay_start(&session.id, publish(Some(vec![second]), Some(in_two_days)))
+            .unwrap();
+        wait_ebay(&runner, &session.id).await;
+        let requests = ebay.received_requests().await.unwrap();
+        assert_eq!(count(&requests, published), 4);
+        assert_eq!(
+            updates(&requests).last().unwrap()["listingStartDate"],
+            theirs(in_two_days)
+        );
+        let listing = db.item_summary(second).unwrap().ebay.unwrap();
+        assert_eq!(
+            (listing.status, listing.starts_at, listing.error),
+            (Some(EbayStatus::Scheduled), Some(ours(in_two_days)), None)
+        );
+        assert_eq!(listing.listing_id.as_deref(), Some("1100"));
+        assert_eq!(db.session(&session.id).unwrap().counts.ebay_scheduled, 1);
+
+        // Read back before its start it stays scheduled, whatever eBay calls a listing that waits. (Twice: by
+        // the refresh, and when it is moved. A scoped mock can't be used: wiremock sorts its mocks by priority
+        // and a guard then switches off another one.)
+        Mock::given(method("GET"))
+            .and(path("/sell/inventory/v1/offer/offer-1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "offerId": "offer-1", "status": "PUBLISHED", "availableQuantity": 1,
+                "listingStartDate": theirs(in_two_days),
+                "listing": {"listingId": "1100", "listingStatus": "NOT_LISTED"},
+            })))
+            .up_to_n_times(2)
+            .with_priority(1)
+            .mount(&ebay)
+            .await;
+        let refresh = || Job::Refresh { force: true };
+        runner.ebay_start(&session.id, refresh()).unwrap();
+        wait_ebay(&runner, &session.id).await;
+        let listing = db.item_summary(second).unwrap().ebay.unwrap();
+        assert_eq!(
+            (listing.status, listing.starts_at),
+            (Some(EbayStatus::Scheduled), Some(ours(in_two_days)))
+        );
+
+        // Prepared again at a new price: the listing is changed, and the offer that replaces it has its start.
+        runner
+            .ebay_start(&session.id, drafts(&[(second, 31.0)]))
+            .unwrap();
+        wait_ebay(&runner, &session.id).await;
+        let requests = ebay.received_requests().await.unwrap();
+        let update = updates(&requests).pop().unwrap();
+        assert_eq!(update["pricingSummary"]["price"]["value"], "31.00");
+        assert_eq!(update["listingStartDate"], theirs(in_two_days));
+        let listing = db.item_summary(second).unwrap().ebay.unwrap();
+        assert_eq!(
+            (listing.status, listing.price, listing.starts_at),
+            (
+                Some(EbayStatus::Scheduled),
+                Some(31.0),
+                Some(ours(in_two_days))
+            )
+        );
+
+        // Moved to another start: only the offer changes, nothing is published again.
+        let in_three_days = in_two_days + chrono::TimeDelta::days(1);
+        runner
+            .ebay_start(
+                &session.id,
+                publish(Some(vec![second]), Some(in_three_days)),
+            )
+            .unwrap();
+        wait_ebay(&runner, &session.id).await;
+        let requests = ebay.received_requests().await.unwrap();
+        assert_eq!(count(&requests, published), 4);
+        assert_eq!(
+            updates(&requests).last().unwrap(),
+            &json!({"availableQuantity": 1, "listingStartDate": theirs(in_three_days)})
+        );
+        let moved = updates(&requests).len();
+        assert_eq!(
+            db.item_summary(second).unwrap().ebay.unwrap().starts_at,
+            Some(ours(in_three_days))
+        );
+        // Publishing the session's listings leaves a scheduled one where it is.
+        runner
+            .ebay_start(&session.id, publish(None, Some(in_two_days)))
+            .unwrap();
+        wait_ebay(&runner, &session.id).await;
+        let requests = ebay.received_requests().await.unwrap();
+        assert_eq!(
+            (updates(&requests).len(), count(&requests, published)),
+            (moved, 4)
+        );
+
+        // It went live and sold: no longer scheduled.
+        runner.ebay_start(&session.id, refresh()).unwrap();
+        wait_ebay(&runner, &session.id).await;
+        let listing = db.item_summary(second).unwrap().ebay.unwrap();
+        assert_eq!(
+            (listing.status, listing.starts_at),
+            (Some(EbayStatus::Sold), None)
+        );
+        let counts = db.session(&session.id).unwrap().counts;
+        assert_eq!((counts.ebay_scheduled, counts.ebay_sold), (0, 2));
     }
 
     /// A finished session as Whatnot's CSV: pictures go to ImgBB once, and the rows follow Whatnot's template.

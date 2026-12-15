@@ -261,6 +261,7 @@ function counts(id: string) {
     totalPrice: list.reduce((a, i) => a + (i.priceCurrency === "USD" ? (i.price ?? 0) : 0), 0),
     values: addMoney(list.map((i) => (i.price ? [{ currency: i.priceCurrency, total: i.price }] : []))),
     ebayDrafts: list.filter((i) => i.ebay?.status === "draft").length,
+    ebayScheduled: list.filter((i) => i.ebay?.status === "scheduled").length,
     ebayListed: list.filter((i) => i.ebay?.status === "listed").length,
     ebaySold: list.filter((i) => i.ebay?.status === "sold").length,
     toReview: list.filter(needsReview).length,
@@ -651,7 +652,7 @@ function turnItem(item: ItemDetail): ItemDetail {
 
 /** Which cards a `CardQuery::stock` asks for (`db::stock`). */
 function inStock(stock: string, i: ItemSummary): boolean {
-  const listed = i.ebay?.status === "listed";
+  const listed = i.ebay?.status === "listed" || i.ebay?.status === "scheduled";
   if (stock === "in_stock") return !i.sold;
   if (stock === "listed") return !i.sold && listed;
   if (stock === "unlisted") return !i.sold && !listed;
@@ -943,6 +944,7 @@ function seed() {
     marketplace: "EBAY_US",
     currency: "USD",
     listingId: status === "listed" || status === "sold" ? `1105530${binder.length}${Math.round(price ?? 0)}` : null,
+    startsAt: null,
     error,
   });
   binder[0].ebay = listing("listed", 27.5);
@@ -1720,13 +1722,16 @@ export function installDemo(snapshot?: Snapshot) {
               i.ebay = { ...i.ebay, error: `this card is on ${on}: remove it there first to list it on ${site.site}` };
               return;
             }
-            const live = i.ebay?.status === "listed";
+            // Published already, live or waiting for its start: it stays so.
+            const was = i.ebay?.status;
+            const published = was === "listed" || was === "scheduled";
             i.ebay = {
-              status: live ? "listed" : "draft",
+              status: published ? was : "draft",
               price: prices.get(i.id)!,
               marketplace: site.id,
               currency: site.currency,
               listingId: i.ebay?.listingId ?? null,
+              startsAt: was === "scheduled" ? (i.ebay?.startsAt ?? null) : null,
               error: null,
             };
             i.ebayOfferId = `offer-${i.id}`;
@@ -1735,20 +1740,38 @@ export function installDemo(snapshot?: Snapshot) {
         }
         case "ebay_publish": {
           const ids = a.itemIds as unknown as number[] | null;
+          // With a start the listings wait for it, and the cards named that wait already are moved to it.
+          const start = a.start ? new Date(a.start).toISOString() : null;
           const cards = (items.get(a.sessionId) ?? []).filter(
-            (i) => i.ebay?.status === "draft" && (!ids || ids.includes(i.id)),
+            (i) =>
+              (!ids || ids.includes(i.id)) &&
+              (i.ebay?.status === "draft" || (!!start && !!ids && i.ebay?.status === "scheduled")),
           );
           ebayDemo(a.sessionId, "publish", cards, (i) => {
-            i.ebay = { ...i.ebay!, status: "listed", listingId: `1105${i.id}`, error: null };
+            i.ebay = {
+              ...i.ebay!,
+              status: start ? "scheduled" : "listed",
+              listingId: `1105${i.id}`,
+              startsAt: start,
+              error: null,
+            };
           });
           return null;
         }
         case "ebay_refresh": {
           const s = sessions.find((x) => x.id === a.sessionId);
           if (s) s.ebayCheckedAt = now();
-          const listed = (items.get(a.sessionId) ?? []).filter((i) => i.ebay?.status === "listed");
-          // A forced check finds the first listing sold.
-          ebayDemo(a.sessionId, "refresh", listed, (i) => {
+          const all = items.get(a.sessionId) ?? [];
+          const listed = all.filter((i) => i.ebay?.status === "listed");
+          const waiting = all.filter((i) => i.ebay?.status === "scheduled");
+          // A forced check finds the first listing sold; a scheduled one whose start has come is live.
+          ebayDemo(a.sessionId, "refresh", [...listed, ...waiting], (i) => {
+            if (i.ebay?.status === "scheduled") {
+              if (new Date(i.ebay.startsAt ?? 0).getTime() <= Date.now()) {
+                i.ebay = { ...i.ebay, status: "listed", startsAt: null };
+              }
+              return;
+            }
             if (a.force && i === listed[0]) {
               i.sold = { at: now(), price: i.ebay!.price, currency: i.ebay!.currency, via: "eBay", picked: false };
               i.ebay = { ...i.ebay!, status: "sold" };

@@ -15,7 +15,7 @@ const messages: Messages<typeof en> = {
   upload: "Subir",
   uploadTitle: "Subir esta sesión a Ximilar Cards Cloud",
   publishOnEbay: "Publicar en eBay",
-  publishOnEbayTitle: "Publicar los anuncios preparados: pasan a estar activos en eBay",
+  publishOnEbayTitle: "Publicar los anuncios preparados: pasan a estar activos en eBay, ahora o cuando elijas",
   sellMenu: "Anunciar o exportar las cartas",
   sellExport: "Vender / Exportar",
   sessionActions: "Acciones de la sesión",
@@ -94,6 +94,19 @@ const messages: Messages<typeof en> = {
       other:
         "{count} anuncios pasan a estar activos en eBay a los precios con los que se prepararon. Las comisiones de eBay se aplican al publicarlos o venderlos.",
     },
+    later: "Activar más tarde",
+    date: "Fecha",
+    time: "Hora",
+    laterHint:
+      "eBay no muestra el anuncio a los compradores hasta entonces y lo inicia por sí solo. El inicio puede ser dentro de 3 semanas como máximo. Para cambiar el anuncio antes, prepáralo de nuevo aquí: eBay no deja editar en su sitio un anuncio creado desde una aplicación.",
+    schedule: { one: "Programar {count} anuncio", other: "Programar {count} anuncios" },
+    tooSoon: "Elige una hora al menos 5 minutos posterior a la actual.",
+    tooLate: "eBay programa un anuncio con 3 semanas de antelación como máximo.",
+    move: {
+      title: "Cambiar cuándo se activa",
+      text: "El anuncio pasa a estar activo en eBay a la nueva hora. Hasta entonces los compradores no lo ven.",
+      confirm: "Cambiar inicio",
+    },
   },
   deleteCards: {
     title: { one: "¿Eliminar esta carta?", other: "¿Eliminar {count} cartas?" },
@@ -134,6 +147,7 @@ const messages: Messages<typeof en> = {
     runningProgress: "eBay: {job} {done}/{total}…",
     status: "eBay: {status}",
     drafts: { one: "{count} sin publicar", other: "{count} sin publicar" },
+    scheduled: { one: "{count} programada", other: "{count} programadas" },
     listed: "{count} publicadas",
     sold: "{count} vendidas",
     nothingListed: "nada publicado",

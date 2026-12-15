@@ -4,12 +4,14 @@ import type en from "../en/ebay";
 const messages: Messages<typeof en> = {
   status: {
     draft: "未公開",
+    scheduled: "予約済み",
     listed: "出品中",
     sold: "販売済み",
     ended: "終了",
   },
   badge: {
     draft: "eBay：未公開",
+    scheduled: "eBay：{when}に公開予約",
     listed: "eBay：出品中",
     sold: "eBay：販売済み",
     ended: "eBay：終了",
@@ -18,7 +20,9 @@ const messages: Messages<typeof en> = {
     notOnEbay: "eBay未出品",
     listing: "出品 {id}",
     draftNote: "まだeBayのサイトには表示されません。公開するとeBayに表示されます。",
+    scheduledNote: "{when}に公開されます。それまで購入者には表示されません。",
     publish: "公開",
+    reschedule: "開始日時を変更",
     endListing: "出品を終了",
     remove: "eBayから削除",
   },
@@ -43,6 +47,7 @@ const messages: Messages<typeof en> = {
     sold: "eBayで販売済み",
     live: "eBayで出品中 — 新しい価格が出品に反映されます · {note}",
     draft: "eBayに未公開の出品があります — もう一度出品すると更新されます · {note}",
+    scheduled: "eBayで公開予約済み — もう一度出品すると更新されます · {note}",
     elsewhere: "{site}に出品中です。ここで出品するには、先にそちらから削除してください",
   },
 };

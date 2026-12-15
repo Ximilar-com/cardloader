@@ -80,8 +80,8 @@ Cardloader is an open-source desktop app for Windows, macOS and Linux, built wit
   skipped.
 - **Sell on eBay.** List a session's cards on eBay with your own eBay developer keys: each card is saved there as an
   unpublished listing with its pictures, title, item specifics and condition (graded slabs with their grader and
-  grade), at Ximilar's price or yours. Publish them when they look right; Cardloader then shows which listings sold. See
-  [Selling on eBay](#selling-on-ebay).
+  grade), at Ximilar's price or yours. Publish them when they look right, at once or to go live at a time you choose;
+  Cardloader then shows which listings sold. See [Selling on eBay](#selling-on-ebay).
 - **Listing titles your way.** Choose which parts of a card make its title and in what order, add words of your
   own (`{name} {year} {set} {series} Auto {printRun} #{number}`), with templates for sports cards, trading cards,
   comics, graded cards, autographs, parallels or regular cards; every title shows its length against eBay's 80
@@ -368,8 +368,12 @@ ship eBay's client secret, and nothing runs on a server in between.
    price. **Prepare listings** uploads the pictures to eBay and saves each card there as an unpublished listing.
    eBay keeps those through its API and shows them nowhere on its site until they are published, also not among
    the drafts of its Seller Hub: check them in Cardloader.
-6. **Publish on eBay** makes them live. The session shows how many are unpublished, listed and sold; listings are
-   checked again when the session is opened (at most every 10 minutes) or with the refresh button.
+6. **Publish on eBay** makes them live: at once, or with **Go live later** at a date and time up to 3 weeks ahead.
+   eBay keeps a scheduled listing from buyers until then and starts it by itself. Until then the card's panel can
+   change its start or remove it, and **Prepare listings** again changes the listing itself: eBay doesn't let a
+   listing made through an app be edited on its site. The session shows how many are unpublished, scheduled,
+   listed and sold; listings are checked again when the session is opened (at most every 10 minutes) or with the
+   refresh button.
 
 Listings are written in the site's language: on ebay.de a card's item specifics are *Spiel*, *Kartenname*,
 *Edition*, *Kartennummer*, and the description is German; titles stay as the card's names are. A card on one site
