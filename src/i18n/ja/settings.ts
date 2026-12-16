@@ -223,6 +223,28 @@ const messages: Messages<typeof en> = {
       confirm: "すべて置き換えて再起動",
       restarting: "Cardloaderを再起動しています…",
     },
+    clear: {
+      title: "すべてのデータを削除",
+      text: "このコンピューターのCardloaderから、すべてのセッションとカードを、Cardloaderが作成した画像ごと削除します。設定、APIトークン、その他のキーは残ります。",
+      choose: "すべてのデータを削除…",
+      confirmTitle: "すべてのデータを削除しますか？",
+      groups: "コレクションと箱",
+      onEbay: "eBayに出品があるカード",
+      alsoGroups: "コレクションと箱も削除する",
+      groupsKept: "カードのない状態で残ります。",
+      warning:
+        "このコンピューターにあるすべてのセッション、カード、販売記録が削除され、元に戻せません。必要になるかもしれない場合は、先にバックアップを保存してください。ご自身の画像フォルダーには手を加えず、Cards Cloudのコピーも残ります。",
+      running: "実行中のセッションは先に停止されます。",
+      ebay: {
+        other:
+          "{count}枚のカードにeBayの出品（未公開、予約済み、出品中）があります。出品はeBayに残りますが、Cardloaderからは変更も終了もできなくなります。終了するには、先に「マーケット」ページでeBayから削除してください。",
+      },
+      leaveListings: "それでも削除し、出品はeBayに残す",
+      nothing: "削除するものはありません。",
+      confirm: "すべて削除",
+      deleting: "削除中…",
+      done: "すべてのデータを削除しました。",
+    },
   },
   shortcuts: {
     text: "どこでも ? を押すと表示されます。macOSではCommandキー（⌘）、WindowsとLinuxではCtrlを使います。",

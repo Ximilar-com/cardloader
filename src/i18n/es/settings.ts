@@ -221,6 +221,29 @@ const messages: Messages<typeof en> = {
       confirm: "Sustituir todo y reiniciar",
       restarting: "Reiniciando Cardloader…",
     },
+    clear: {
+      title: "Borrar todos los datos",
+      text: "Borra todas las sesiones y cartas de Cardloader en este ordenador, con las imágenes que hizo de ellas. Tus ajustes, el token de API y las demás claves se conservan.",
+      choose: "Borrar todos los datos…",
+      confirmTitle: "¿Borrar todos los datos?",
+      groups: "Colecciones y cajas",
+      onEbay: "Con anuncio en eBay",
+      alsoGroups: "Borrar también las colecciones y las cajas",
+      groupsKept: "Se conservan, sin cartas.",
+      warning:
+        "Todas las sesiones, cartas y ventas de este ordenador se borran y no se pueden recuperar. Guarda antes una copia si puedes necesitarlas. Tus propias carpetas de imágenes no se tocan, y las copias en Cards Cloud se conservan.",
+      running: "Las sesiones en curso se detienen primero.",
+      ebay: {
+        one: "{count} carta tiene un anuncio en eBay (sin publicar, programado o activo). El anuncio sigue en eBay, pero Cardloader ya no podrá cambiarlo ni finalizarlo. Para finalizarlo, quítalo antes de eBay en la página Mercados.",
+        other:
+          "{count} cartas tienen un anuncio en eBay (sin publicar, programado o activo). Los anuncios siguen en eBay, pero Cardloader ya no podrá cambiarlos ni finalizarlos. Para finalizarlos, quítalos antes de eBay en la página Mercados.",
+      },
+      leaveListings: "Borrar de todos modos y dejar los anuncios en eBay",
+      nothing: "No hay nada que borrar.",
+      confirm: "Borrar todo",
+      deleting: "Borrando…",
+      done: "Se borraron todos los datos.",
+    },
   },
   shortcuts: {
     text: "Pulsa ? en cualquier parte para verlos. En macOS usan la tecla Comando (⌘); en Windows y Linux, Ctrl.",

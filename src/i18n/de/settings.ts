@@ -224,6 +224,29 @@ const messages: Messages<typeof en> = {
       confirm: "Alles ersetzen und neu starten",
       restarting: "Cardloader wird neu gestartet…",
     },
+    clear: {
+      title: "Alle Daten löschen",
+      text: "Löscht alle Sitzungen und Karten aus Cardloader auf diesem Computer, samt den Bildern, die Cardloader davon gemacht hat. Deine Einstellungen, das API-Token und andere Schlüssel bleiben.",
+      choose: "Alle Daten löschen…",
+      confirmTitle: "Alle Daten löschen?",
+      groups: "Sammlungen und Boxen",
+      onEbay: "Mit Angebot bei eBay",
+      alsoGroups: "Auch Sammlungen und Boxen löschen",
+      groupsKept: "Sie bleiben, ohne Karten.",
+      warning:
+        "Alle Sitzungen, Karten und Verkäufe auf diesem Computer werden gelöscht und lassen sich nicht zurückholen. Speichere vorher ein Backup, falls du sie noch brauchst. Deine eigenen Bildordner bleiben unberührt, und Kopien in Cards Cloud bleiben.",
+      running: "Laufende Sitzungen werden zuerst gestoppt.",
+      ebay: {
+        one: "{count} Karte hat ein Angebot bei eBay (unveröffentlicht, geplant oder laufend). Das Angebot bleibt bei eBay, aber Cardloader kann es nicht mehr ändern oder beenden. Um es zu beenden, entferne es zuerst auf der Seite „Marktplätze“ von eBay.",
+        other:
+          "{count} Karten haben ein Angebot bei eBay (unveröffentlicht, geplant oder laufend). Die Angebote bleiben bei eBay, aber Cardloader kann sie nicht mehr ändern oder beenden. Um sie zu beenden, entferne sie zuerst auf der Seite „Marktplätze“ von eBay.",
+      },
+      leaveListings: "Trotzdem löschen und die Angebote bei eBay lassen",
+      nothing: "Es gibt nichts zu löschen.",
+      confirm: "Alles löschen",
+      deleting: "Wird gelöscht…",
+      done: "Alle Daten wurden gelöscht.",
+    },
   },
   shortcuts: {
     text: "Drücke überall ?, um sie zu sehen. Unter macOS nutzen sie die Befehlstaste (⌘), unter Windows und Linux Strg.",

@@ -558,6 +558,17 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   the user's folders, `sessions.source_ref` and the settings' folders (they name the old computer's and are left).
   There is no MCP tool: replacing everything isn't an agent's to do (the user wasn't asked; add one only if they
   want it). `real_data_round_trip` is the opt-in check on a copy of a real data folder.
+- **Delete all data** (Settings › Backup, the user's wish: no deleting sessions one by one, the keys stay;
+  `DeleteAll` in `Backup.tsx`, command `delete_all_data`, `AppState::delete_all_data`): every session with its
+  cards, jobs and `removed_files` (`Db::delete_everything`: they follow their session by `ON DELETE CASCADE`,
+  then `VACUUM`), the whole `<data>/sessions` folder, and with `groups` the collections and locations (saved
+  views of them then show any, as when one is deleted). The settings, the secrets, `models/`, `twain/` and
+  `mcp.json` stay, and nothing restarts: each session gets its `session-deleted`, which `useInventory` now
+  follows too (the sidebar's count of cards to pull). Sessions are stopped first and it refuses while
+  `Runner::busy` after that. **Cards on eBay**: a deleted card's listing can never be changed or ended from here,
+  so it refuses while a card is a draft, scheduled or listed unless `leave_listings` (the dialog's second tick),
+  as `Runner::delete_items` refuses such a card; deleting one session still doesn't ask, which is older than
+  this. Cards Cloud copies are never deleted here. There is no MCP tool, as for restoring.
 - **Light and dark** (`settings.theme`: "" = as the computer is, "light", "dark"; a plain string so a newer
   version's value parses; Settings › Appearance, applied on Save like the language). Tailwind's `dark:` variants
   follow the `dark` class on the root element (`@custom-variant dark` in `index.css`, never in print, so the pick
@@ -793,6 +804,9 @@ conditions and item specifics (`real_ebay_comics_category` prints what it says),
 restoring a backup in the real app (`restart_app` and `backup::finish` at the real start, Windows' file locks
 while the closing app still holds the database; the tests call `finish` on folders, and the UI was looked at in
 the browser demo), a backup from a real Windows or Linux install (the Windows paths in the tests are made up),
+deleting all data in the real app (the test runs `delete_all_data` on a temporary folder and an in-memory
+database, and the dialog was used in the browser demo; `VACUUM` on a real, large database, and removing the
+`sessions` folder on Windows while the window still shows pictures from it, are unseen),
 the title bar following Settings › Appearance in the real window (`set_theme`; the pages were looked at in the
 browser demo with the computer set light and dark), printing the pick list from the real window (`print_page`; only the print layout was looked at in a browser),
 ending a real eBay listing when a card is marked sold (the job is `Job::Remove`, as for "Remove listing"),

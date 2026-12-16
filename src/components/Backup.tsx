@@ -1,11 +1,12 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { AlertTriangle, CheckCircle2, FolderOpen, Loader2, RotateCcw, Save } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FolderOpen, Loader2, RotateCcw, Save, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
-import { api, errorText, onBackupProgress, type BackupInfo, type BackupProgress } from "../lib/api";
+import { api, errorText, onBackupProgress, type BackupInfo, type BackupProgress, type CardQuery } from "../lib/api";
 import { bytes, dateTime } from "../lib/format";
 import { reveal } from "../lib/open";
 import Modal, { ErrorNote } from "./Modal";
+import { Check } from "./NewSessionDialog";
 
 const ZIP = [{ name: "Cardloader backup", extensions: ["zip"] }];
 
@@ -51,6 +52,8 @@ export default function Backup() {
   const [saved, setSaved] = useState<BackupInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [found, setFound] = useState<BackupInfo | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const [cleared, setCleared] = useState(false);
   const progress = useProgress(saving);
 
   const write = async () => {
@@ -127,7 +130,35 @@ export default function Backup() {
           <RotateCcw className="h-4 w-4" /> {t("settings.backup.restore.choose")}
         </button>
       </Section>
+      <Section title={t("settings.backup.clear.title")} text={t("settings.backup.clear.text")}>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            className="btn text-red-600 dark:text-red-400"
+            onClick={() => {
+              setCleared(false);
+              setClearing(true);
+            }}
+            disabled={saving}
+          >
+            <Trash2 className="h-4 w-4" /> {t("settings.backup.clear.choose")}
+          </button>
+          {cleared && (
+            <span className="flex items-center gap-2 text-sm">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> {t("settings.backup.clear.done")}
+            </span>
+          )}
+        </div>
+      </Section>
       {found && <Restore backup={found} onClose={() => setFound(null)} />}
+      {clearing && (
+        <DeleteAll
+          onClose={() => setClearing(false)}
+          onDone={() => {
+            setClearing(false);
+            setCleared(true);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -206,6 +237,155 @@ function Restore({ backup, onClose }: { backup: BackupInfo; onClose: () => void 
           </p>
         )}
         {state === "restarting" && <p className="text-sm text-faint">{t("settings.backup.restore.restarting")}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
+      </div>
+    </Modal>
+  );
+}
+
+/** Every card that has a listing on eBay, sold or not. */
+const ON_EBAY: CardQuery = {
+  text: "",
+  filter: "all",
+  stock: "all",
+  collectionId: null,
+  locationId: null,
+  ebay: "on_ebay",
+};
+
+/** What Cardloader holds, read when the question is asked. */
+interface Held {
+  sessions: number;
+  cards: number;
+  running: boolean;
+  onEbay: number;
+  groups: number;
+}
+
+async function held(): Promise<Held> {
+  const [sessions, listed, inventory] = await Promise.all([
+    api.listSessions(),
+    api.searchCards(ON_EBAY, 1),
+    api.getInventory(),
+  ]);
+  return {
+    sessions: sessions.length,
+    cards: sessions.reduce((sum, s) => sum + s.counts.total, 0),
+    running: sessions.some((s) => s.status === "running"),
+    onEbay: listed.total,
+    groups: inventory.collections.length + inventory.locations.length,
+  };
+}
+
+/** What deleting everything takes away, and the last question before it does. */
+function DeleteAll({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const t = useT();
+  const [data, setData] = useState<Held | null>(null);
+  const [groups, setGroups] = useState(true);
+  const [leave, setLeave] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    held()
+      .then((h) => live && setData(h))
+      .catch((e) => live && setError(errorText(e)));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const run = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await api.deleteAllData(groups, leave);
+      onDone();
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
+  };
+
+  const nothing = !!data && !data.sessions && !data.groups;
+  const rows: [string, number][] = data
+    ? [
+        [t("settings.backup.restore.sessions"), data.sessions],
+        [t("settings.backup.restore.cards"), data.cards],
+        ...(data.onEbay ? ([[t("settings.backup.clear.onEbay"), data.onEbay]] as [string, number][]) : []),
+        [t("settings.backup.clear.groups"), data.groups],
+      ]
+    : [];
+
+  return (
+    <Modal
+      title={t("settings.backup.clear.confirmTitle")}
+      // Once it deletes, the dialog stays until it is done or says why it couldn't.
+      onClose={() => !busy && onClose()}
+      width="max-w-lg"
+      footer={
+        <>
+          <button className="btn" onClick={onClose} disabled={busy}>
+            {t("common.cancel")}
+          </button>
+          <button
+            className="btn btn-danger"
+            onClick={() => void run()}
+            disabled={busy || !data || nothing || (data.onEbay > 0 && !leave)}
+          >
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}{" "}
+            {busy ? t("settings.backup.clear.deleting") : t("settings.backup.clear.confirm")}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {!data && !error && <Loader2 className="h-4 w-4 animate-spin text-icon" />}
+        {data && (
+          <dl className="grid grid-cols-[200px_1fr] gap-x-4 gap-y-1.5 text-sm">
+            {rows.map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="text-faint">{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {nothing && <p className="text-sm text-faint">{t("settings.backup.clear.nothing")}</p>}
+        {data && !nothing && (
+          <>
+            {data.groups > 0 && (
+              <div>
+                <Check
+                  label={t("settings.backup.clear.alsoGroups")}
+                  checked={groups}
+                  onChange={setGroups}
+                  disabled={busy}
+                />
+                {!groups && <p className="mt-1 pl-6 text-xs text-faint">{t("settings.backup.clear.groupsKept")}</p>}
+              </div>
+            )}
+            <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                {t("settings.backup.clear.warning")}
+                {data.running && <> {t("settings.backup.clear.running")}</>}
+              </span>
+            </div>
+            {data.onEbay > 0 && (
+              <div className="space-y-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+                <p>{t("settings.backup.clear.ebay", { count: data.onEbay })}</p>
+                <Check
+                  label={t("settings.backup.clear.leaveListings")}
+                  checked={leave}
+                  onChange={setLeave}
+                  disabled={busy}
+                />
+              </div>
+            )}
+          </>
+        )}
         {error && <ErrorNote>{error}</ErrorNote>}
       </div>
     </Modal>

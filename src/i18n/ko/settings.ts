@@ -222,6 +222,28 @@ const messages: Messages<typeof en> = {
       confirm: "모두 바꾸고 다시 시작",
       restarting: "Cardloader를 다시 시작하는 중…",
     },
+    clear: {
+      title: "모든 데이터 삭제",
+      text: "이 컴퓨터의 Cardloader에서 모든 세션과 카드를, Cardloader가 만든 이미지와 함께 삭제합니다. 설정, API 토큰과 기타 키는 그대로 남습니다.",
+      choose: "모든 데이터 삭제…",
+      confirmTitle: "모든 데이터를 삭제할까요?",
+      groups: "컬렉션 및 상자",
+      onEbay: "eBay에 리스팅이 있는 카드",
+      alsoGroups: "컬렉션과 상자도 삭제",
+      groupsKept: "카드 없이 그대로 남습니다.",
+      warning:
+        "이 컴퓨터에 있는 모든 세션, 카드, 판매 기록이 삭제되며 되돌릴 수 없습니다. 필요할 수 있다면 먼저 백업을 저장하세요. 내 이미지 폴더는 건드리지 않으며, Cards Cloud의 사본도 그대로 남습니다.",
+      running: "실행 중인 세션은 먼저 중지됩니다.",
+      ebay: {
+        other:
+          "카드 {count}장에 eBay 리스팅(게시되지 않음, 예약됨 또는 등록됨)이 있습니다. 리스팅은 eBay에 남지만 Cardloader에서는 더 이상 변경하거나 종료할 수 없습니다. 종료하려면 먼저 마켓 페이지에서 eBay에서 제거하세요.",
+      },
+      leaveListings: "그래도 삭제하고 리스팅은 eBay에 남기기",
+      nothing: "삭제할 것이 없습니다.",
+      confirm: "모두 삭제",
+      deleting: "삭제 중…",
+      done: "모든 데이터를 삭제했습니다.",
+    },
   },
   shortcuts: {
     text: "어디서나 ?를 누르면 볼 수 있습니다. macOS에서는 Command 키(⌘), Windows와 Linux에서는 Ctrl을 사용합니다.",

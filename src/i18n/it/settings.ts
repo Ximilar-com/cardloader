@@ -222,6 +222,29 @@ const messages: Messages<typeof en> = {
       confirm: "Sostituisci tutto e riavvia",
       restarting: "Riavvio di Cardloader…",
     },
+    clear: {
+      title: "Elimina tutti i dati",
+      text: "Elimina tutte le sessioni e le carte da Cardloader su questo computer, con le immagini che ne ha fatto. Le tue impostazioni, il token API e le altre chiavi restano.",
+      choose: "Elimina tutti i dati…",
+      confirmTitle: "Eliminare tutti i dati?",
+      groups: "Collezioni e scatole",
+      onEbay: "Con un’inserzione su eBay",
+      alsoGroups: "Elimina anche collezioni e scatole",
+      groupsKept: "Restano, senza carte.",
+      warning:
+        "Tutte le sessioni, le carte e le vendite di questo computer vengono eliminate e non si possono recuperare. Salva prima un backup se potrebbero servirti. Le tue cartelle di immagini non vengono toccate, e le copie in Cards Cloud restano.",
+      running: "Le sessioni in corso vengono prima fermate.",
+      ebay: {
+        one: "{count} carta ha un’inserzione su eBay (non pubblicata, programmata o in vendita). L’inserzione resta su eBay, ma Cardloader non potrà più modificarla né terminarla. Per terminarla, rimuovila prima da eBay nella pagina Marketplace.",
+        other:
+          "{count} carte hanno un’inserzione su eBay (non pubblicata, programmata o in vendita). Le inserzioni restano su eBay, ma Cardloader non potrà più modificarle né terminarle. Per terminarle, rimuovile prima da eBay nella pagina Marketplace.",
+      },
+      leaveListings: "Elimina comunque e lascia le inserzioni su eBay",
+      nothing: "Non c’è niente da eliminare.",
+      confirm: "Elimina tutto",
+      deleting: "Eliminazione…",
+      done: "Tutti i dati sono stati eliminati.",
+    },
   },
   shortcuts: {
     text: "Premi ? ovunque per vederle. Su macOS usano il tasto Comando (⌘), su Windows e Linux Ctrl.",

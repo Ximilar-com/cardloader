@@ -691,6 +691,31 @@ impl Db {
         Ok(())
     }
 
+    /// Every session with its cards, their jobs and the files remembered as removed (all follow their session),
+    /// and with `groups` the collections and locations: all or nothing. The file then gives back the room.
+    pub fn delete_everything(&self, groups: bool) -> Result<()> {
+        self.transaction(|c| {
+            c.execute("DELETE FROM sessions", [])?;
+            if groups {
+                c.execute_batch("DELETE FROM collections; DELETE FROM locations;")?;
+            }
+            Ok(())
+        })?;
+        // The cards' stored answers are most of the file, and deleting rows alone leaves it as large as it was.
+        self.with(|c| c.execute_batch("VACUUM"))
+    }
+
+    /// How many cards there are, identified or not.
+    pub fn card_count(&self) -> Result<i64> {
+        self.with(|c| c.query_row("SELECT COUNT(*) FROM items", [], |r| r.get(0)))
+    }
+
+    /// How many cards have a listing on eBay: unpublished, scheduled or live.
+    pub fn cards_on_ebay(&self) -> Result<i64> {
+        let sql = format!("SELECT COUNT(*) FROM items i WHERE {}", on_ebay("on_ebay"));
+        self.with(|c| c.query_row(&sql, [], |r| r.get(0)))
+    }
+
     /// After a restart nothing is running: running sessions become paused, half-done items queued. An item
     /// waiting for grading (or its crop) without a job out (the app quit before it was submitted) has nothing to
     /// poll, so it is half-done too, as is one that still owes a stage of its pass.

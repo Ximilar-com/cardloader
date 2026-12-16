@@ -8,6 +8,7 @@ import {
   api,
   errorText,
   onItemUpdated,
+  onSessionDeleted,
   NO_GROUP,
   type CardGroup,
   type GroupKind,
@@ -38,15 +39,17 @@ export function useInventory(): [Inventory | null, () => void] {
     };
   }, [asked]);
   useEffect(() => {
-    // A running session changes cards many times a second: one read once they pause.
+    // A running session changes cards many times a second: one read once they pause. A deleted session takes
+    // its cards with it without a word about each.
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const un = onItemUpdated(() => {
+    const soon = () => {
       clearTimeout(timer);
       timer = setTimeout(refresh, 500);
-    });
+    };
+    const un = [onItemUpdated(soon), onSessionDeleted(soon)];
     return () => {
       clearTimeout(timer);
-      void un.then((f) => f());
+      for (const off of un) void off.then((f) => f());
     };
   }, [refresh]);
   return [inventory, refresh];

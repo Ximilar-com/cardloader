@@ -720,6 +720,19 @@ still where the card says is used from there; one that isn't comes out of the ba
   that computer and can't be undone, so save a backup there first if you may need them.
 - A backup made by a newer Cardloader is refused: update first.
 
+**Delete all data**, on the same page, starts Cardloader over without deleting the sessions one by one: every
+session and card goes, with their sales and the files Cardloader made for them (thumbnails, previews, scans from a
+scanner, grading overlays, crops kept in a session's folder), and the collections and boxes too unless you untick
+them. It asks first and shows what there is.
+
+- What stays: your settings (title templates, defaults, saved views, the eBay connection), the API token and the
+  other keys, downloaded local models, your own picture folders and the crops saved to them, and the copies of
+  your sessions in Cards Cloud.
+- A card with a listing on eBay (unpublished, scheduled or live) is asked about by itself: its listing stays on
+  eBay, and Cardloader can no longer change or end it. To end the listings, remove them from eBay on the
+  **Marketplaces** page first.
+- Running sessions are stopped first. It can't be undone, so save a backup first if you may need the data.
+
 ## Development
 
 Prerequisites:

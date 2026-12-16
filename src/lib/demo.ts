@@ -1994,6 +1994,24 @@ export function installDemo(snapshot?: Snapshot) {
           // The demo's data is made again on every load, which is what a restore of the demo's backup gives.
           setTimeout(() => window.location.reload(), 600);
           return null;
+        case "delete_all_data": {
+          const cards = [...items.values()].flat();
+          const onEbay = cards.filter((i) => ["draft", "scheduled", "listed"].includes(i.ebay?.status ?? "")).length;
+          if (onEbay && !a.leaveListings)
+            throw `${onEbay} card(s) have a listing on eBay: remove them from eBay first, or say that their listings stay there`;
+          const deleted = { sessions: sessions.length, cards: cards.length };
+          items.clear();
+          for (const s of sessions.splice(0)) void emit("session-deleted", s.id);
+          if (a.groups) {
+            groups.collection = [];
+            groups.location = [];
+            for (const v of settings.cardViews) {
+              if (v.collectionId) v.collectionId = null;
+              if (v.locationId) v.locationId = null;
+            }
+          }
+          return deleted;
+        }
         case "set_imgbb_key":
           settings.imgbbKeySet = !!String(a.key ?? "").trim();
           return structuredClone(settings);

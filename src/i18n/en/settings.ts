@@ -222,6 +222,29 @@ export default {
       confirm: "Replace everything and restart",
       restarting: "Restarting Cardloader…",
     },
+    clear: {
+      title: "Delete all data",
+      text: "Deletes every session and card from Cardloader on this computer, with the pictures it made of them. Your settings, the API token and other keys stay.",
+      choose: "Delete all data…",
+      confirmTitle: "Delete all data?",
+      groups: "Collections and boxes",
+      onEbay: "With a listing on eBay",
+      alsoGroups: "Also delete collections and boxes",
+      groupsKept: "They stay, without cards.",
+      warning:
+        "Every session, card and sale on this computer is deleted and can’t be brought back. Save a backup first if you might need them. Your own picture folders aren’t touched, and copies in Cards Cloud stay.",
+      running: "Running sessions are stopped first.",
+      ebay: {
+        one: "{count} card has a listing on eBay (unpublished, scheduled or live). The listing stays on eBay, but Cardloader can no longer change or end it. To end it, remove it from eBay on the Marketplaces page first.",
+        other:
+          "{count} cards have a listing on eBay (unpublished, scheduled or live). The listings stay on eBay, but Cardloader can no longer change or end them. To end them, remove them from eBay on the Marketplaces page first.",
+      },
+      leaveListings: "Delete anyway and leave the listings on eBay",
+      nothing: "There is nothing to delete.",
+      confirm: "Delete everything",
+      deleting: "Deleting…",
+      done: "All data was deleted.",
+    },
   },
   shortcuts: {
     text: "Press ? anywhere to see them. On macOS they use the Command key (⌘), on Windows and Linux Ctrl.",

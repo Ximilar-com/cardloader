@@ -224,6 +224,29 @@ const messages: Messages<typeof en> = {
       confirm: "Substituir tudo e reiniciar",
       restarting: "Reiniciando o Cardloader…",
     },
+    clear: {
+      title: "Excluir todos os dados",
+      text: "Exclui todas as sessões e cartas do Cardloader neste computador, com as imagens que ele fez delas. Suas configurações, o token de API e as outras chaves permanecem.",
+      choose: "Excluir todos os dados…",
+      confirmTitle: "Excluir todos os dados?",
+      groups: "Coleções e caixas",
+      onEbay: "Com anúncio no eBay",
+      alsoGroups: "Excluir também as coleções e as caixas",
+      groupsKept: "Elas permanecem, sem cartas.",
+      warning:
+        "Todas as sessões, cartas e vendas deste computador são excluídas e não podem ser recuperadas. Salve um backup antes, se puder precisar delas. Suas próprias pastas de imagens não são tocadas, e as cópias no Cards Cloud permanecem.",
+      running: "As sessões em execução são interrompidas primeiro.",
+      ebay: {
+        one: "{count} carta tem um anúncio no eBay (não publicado, agendado ou no ar). O anúncio continua no eBay, mas o Cardloader não poderá mais alterá-lo nem encerrá-lo. Para encerrá-lo, remova-o do eBay antes, na página Marketplaces.",
+        other:
+          "{count} cartas têm um anúncio no eBay (não publicado, agendado ou no ar). Os anúncios continuam no eBay, mas o Cardloader não poderá mais alterá-los nem encerrá-los. Para encerrá-los, remova-os do eBay antes, na página Marketplaces.",
+      },
+      leaveListings: "Excluir mesmo assim e deixar os anúncios no eBay",
+      nothing: "Não há nada para excluir.",
+      confirm: "Excluir tudo",
+      deleting: "Excluindo…",
+      done: "Todos os dados foram excluídos.",
+    },
   },
   shortcuts: {
     text: "Pressione ? em qualquer lugar para vê-los. No macOS eles usam a tecla Command (⌘); no Windows e no Linux, Ctrl.",

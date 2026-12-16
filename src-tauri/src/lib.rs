@@ -129,6 +129,7 @@ pub fn run() {
             commands::export_backup,
             commands::inspect_backup,
             commands::import_backup,
+            commands::delete_all_data,
             commands::restart_app,
             commands::group_items,
             commands::create_group,

@@ -821,6 +821,24 @@ pub async fn import_backup(
     .map_err(|e| Error::msg(e.to_string()))?
 }
 
+/// What `delete_all_data` took away.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeletedData {
+    pub sessions: usize,
+    pub cards: i64,
+}
+
+/// Deletes every session and card, and with `groups` the collections and boxes. The settings and keys stay.
+#[tauri::command]
+pub async fn delete_all_data(
+    state: S<'_>,
+    groups: bool,
+    leave_listings: bool,
+) -> Result<DeletedData> {
+    state.delete_all_data(groups, leave_listings).await
+}
+
 /// Starts the app again: a backup read by `import_backup` is put in place as it starts.
 #[tauri::command]
 pub fn restart_app(app: tauri::AppHandle, state: S) -> Result<()> {
@@ -1020,6 +1038,74 @@ impl AppState {
             return Err(Error::msg(BUSY));
         }
         backup::stage(from, &self.runner.data_dir, &self.settings.get(), progress)
+    }
+
+    /// Everything Cardloader keeps but its settings: every session with its cards, sales and the files made for
+    /// them, and with `groups` the collections and locations. Running sessions are stopped first. Cards with a
+    /// listing on eBay are a reason to refuse, as they are when a card is deleted, unless the listings are to
+    /// stay there (`leave_listings`): nothing here could change or end them afterwards.
+    pub async fn delete_all_data(&self, groups: bool, leave_listings: bool) -> Result<DeletedData> {
+        let on_ebay = self.db.cards_on_ebay()?;
+        if on_ebay > 0 && !leave_listings {
+            return Err(Error::msg(format!(
+                "{on_ebay} card(s) have a listing on eBay: remove them from eBay first, or say that their \
+                 listings stay there"
+            )));
+        }
+        let sessions = self.db.sessions()?;
+        for session in &sessions {
+            self.runner.stop(&session.id)?;
+        }
+        for session in &sessions {
+            self.runner.wait_idle(&session.id).await;
+        }
+        if self.runner.busy() {
+            return Err(Error::msg(BUSY));
+        }
+        let deleted = DeletedData {
+            sessions: sessions.len(),
+            cards: self.db.card_count()?,
+        };
+        // Off the async threads: a large database is rewritten, and a folder of thousands of pictures removed.
+        let blocking = |e: tokio::task::JoinError| Error::msg(e.to_string());
+        let db = self.db.clone();
+        tokio::task::spawn_blocking(move || db.delete_everything(groups))
+            .await
+            .map_err(blocking)??;
+        if groups {
+            // As when one is deleted: a view of a collection that is gone shows every collection.
+            let gone = |group: &mut Option<i64>| {
+                if group.is_some_and(|id| id != NO_GROUP) {
+                    *group = None;
+                }
+            };
+            self.settings.remember(|settings| {
+                for view in &mut settings.card_views {
+                    gone(&mut view.query.collection_id);
+                    gone(&mut view.query.location_id);
+                }
+            })?;
+        }
+        // The whole folder, not each session's: what an earlier delete couldn't remove goes too.
+        let dir = self.runner.data_dir.join("sessions");
+        let folder = dir.clone();
+        let files = tokio::task::spawn_blocking(move || std::fs::remove_dir_all(folder))
+            .await
+            .map_err(blocking)?;
+        let files = match files {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        };
+        for session in &sessions {
+            self.runner.emit_session_deleted(&session.id);
+        }
+        files.map_err(|e| {
+            Error::msg(format!(
+                "everything was deleted from Cardloader, but not every file in {}: {e}",
+                dir.display()
+            ))
+        })?;
+        Ok(deleted)
     }
 
     pub fn group_items(&self, kind: GroupKind, ids: &[i64], group: Option<i64>) -> Result<usize> {
@@ -2419,6 +2505,161 @@ mod tests {
                 options: SessionOptions::default(),
             })
             .unwrap()
+    }
+
+    /// "Delete all data" takes the sessions, the cards and their files, and leaves the settings and the token;
+    /// collections and boxes go only when asked, and a card with a listing on eBay is asked about first.
+    #[tokio::test]
+    async fn deleting_all_data_leaves_the_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = app(dir.path());
+        let card = |session: &Session, name: &str| {
+            let fields = CardFields {
+                name: name.into(),
+                ..Default::default()
+            };
+            let images = ItemImages::default();
+            state
+                .db
+                .insert_imported(
+                    &session.id,
+                    "",
+                    None,
+                    &images,
+                    "tcg",
+                    &fields,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    "",
+                )
+                .unwrap()
+        };
+        // Two sessions with three cards, one of them in a collection and a box, each session with a file.
+        let fill = || {
+            let sessions = [session(&state, dir.path()), session(&state, dir.path())];
+            let ids = [
+                card(&sessions[0], "Pikachu"),
+                card(&sessions[0], "Mew"),
+                card(&sessions[1], "Eevee"),
+            ];
+            let sale = state
+                .create_group(GroupKind::Collection, "For sale", "")
+                .unwrap();
+            let shelf = state
+                .create_group(GroupKind::Location, "Box 1", "")
+                .unwrap();
+            for (kind, group) in [
+                (GroupKind::Collection, sale.id),
+                (GroupKind::Location, shelf.id),
+            ] {
+                state.group_items(kind, &ids[..1], Some(group)).unwrap();
+            }
+            for s in &sessions {
+                let folder = state.runner.session_dir(&s.id);
+                std::fs::create_dir_all(&folder).unwrap();
+                std::fs::write(folder.join("thumb.jpg"), b"a picture").unwrap();
+            }
+            (ids, sale.id, shelf.id)
+        };
+        let (ids, sale, shelf) = fill();
+        let views = vec![
+            SavedView {
+                id: "v1".into(),
+                name: "For sale in box 1".into(),
+                query: CardQuery {
+                    collection_id: Some(sale),
+                    location_id: Some(shelf),
+                    stock: "in_stock".into(),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            SavedView {
+                id: "v2".into(),
+                name: "Nowhere".into(),
+                query: CardQuery {
+                    location_id: Some(NO_GROUP),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ];
+        state
+            .settings
+            .remember(|settings| {
+                settings.language = "de".into();
+                settings.fallback_token = Some("the token".into());
+                settings.card_views = views.clone();
+            })
+            .unwrap();
+        let files = dir.path().join("data").join("sessions");
+        let left = || {
+            let inventory = state.db.inventory().unwrap();
+            (
+                state.db.sessions().unwrap().len(),
+                state.db.card_count().unwrap(),
+                inventory.collections.len() + inventory.locations.len(),
+            )
+        };
+
+        // A listing on eBay that nothing here could end afterwards: nothing is deleted without a word on it.
+        state
+            .db
+            .set_ebay_status(ids[1], EbayStatus::Draft, Some("offer-1"))
+            .unwrap();
+        let refused = state.delete_all_data(true, false).await.unwrap_err();
+        assert!(refused
+            .to_string()
+            .contains("1 card(s) have a listing on eBay"));
+        assert_eq!(left(), (2, 3, 2));
+        assert!(files.join(&state.db.sessions().unwrap()[0].id).is_dir());
+
+        // Without the collections and boxes: they stay, empty, and the views of them stay theirs.
+        let deleted = state.delete_all_data(false, true).await.unwrap();
+        assert_eq!(
+            deleted,
+            DeletedData {
+                sessions: 2,
+                cards: 3
+            }
+        );
+        assert_eq!(left(), (0, 0, 2));
+        assert!(!files.exists());
+        let inventory = state.db.inventory().unwrap();
+        assert_eq!(inventory.collections[0].cards, 0);
+        assert_eq!(state.settings.get().card_views, views);
+
+        // With them: nothing is left but the settings, and a view of a collection that is gone shows them all.
+        fill();
+        assert_eq!(left(), (2, 3, 2));
+        state.delete_all_data(true, false).await.unwrap();
+        assert_eq!(left(), (0, 0, 0));
+        assert!(!files.exists());
+        let settings = state.settings.get();
+        assert_eq!(settings.language, "de");
+        assert_eq!(state.settings.token().as_deref(), Some("the token"));
+        let kept = &settings.card_views;
+        assert_eq!(
+            (kept[0].query.collection_id, kept[0].query.location_id),
+            (None, None)
+        );
+        assert_eq!(kept[0].query.stock, "in_stock");
+        assert_eq!(kept[1].query.location_id, Some(NO_GROUP));
+
+        // Nothing there: nothing to do, and no error for the folder that is gone.
+        let none = state.delete_all_data(true, false).await.unwrap();
+        assert_eq!(
+            none,
+            DeletedData {
+                sessions: 0,
+                cards: 0
+            }
+        );
     }
 
     /// A card deleted while the local model compares doesn't end the comparison: it gets a row with the reason,

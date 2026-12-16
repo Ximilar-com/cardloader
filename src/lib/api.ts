@@ -966,6 +966,12 @@ export interface AppInfo {
   dataBytes: number;
 }
 
+/** What "Delete all data" took away. */
+export interface DeletedData {
+  sessions: number;
+  cards: number;
+}
+
 /** A backup file: everything Cardloader keeps (`backup.rs`). */
 export interface BackupInfo {
   path: string;
@@ -1132,6 +1138,10 @@ export const api = {
   /** Reads a backup; it replaces everything here when the app starts next (`restartApp`). */
   importBackup: (path: string) => invoke<BackupInfo>("import_backup", { path }),
   restartApp: () => invoke<void>("restart_app"),
+  /** Deletes every session and card, and with `groups` the collections and boxes; settings and keys stay. Cards
+   *  with a listing on eBay are refused unless `leaveListings` says the listings stay there. */
+  deleteAllData: (groups: boolean, leaveListings: boolean) =>
+    invoke<DeletedData>("delete_all_data", { groups, leaveListings }),
   getInventory: () => invoke<Inventory>("get_inventory"),
   /** Puts the cards into a collection, or where they are kept; null takes them out of theirs. */
   groupItems: (kind: GroupKind, itemIds: number[], group: number | null) =>

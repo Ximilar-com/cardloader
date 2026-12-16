@@ -223,6 +223,29 @@ const messages: Messages<typeof en> = {
       confirm: "Tout remplacer et redémarrer",
       restarting: "Redémarrage de Cardloader…",
     },
+    clear: {
+      title: "Supprimer toutes les données",
+      text: "Supprime toutes les sessions et cartes de Cardloader sur cet ordinateur, avec les images qu’il en a faites. Vos réglages, le jeton API et les autres clés restent.",
+      choose: "Supprimer toutes les données…",
+      confirmTitle: "Supprimer toutes les données ?",
+      groups: "Collections et boîtes",
+      onEbay: "Avec une annonce sur eBay",
+      alsoGroups: "Supprimer aussi les collections et les boîtes",
+      groupsKept: "Elles restent, sans cartes.",
+      warning:
+        "Toutes les sessions, cartes et ventes de cet ordinateur sont supprimées et ne peuvent pas être récupérées. Enregistrez d’abord une sauvegarde si vous pourriez en avoir besoin. Vos propres dossiers d’images ne sont pas modifiés, et les copies dans Cards Cloud restent.",
+      running: "Les sessions en cours sont d’abord arrêtées.",
+      ebay: {
+        one: "{count} carte a une annonce sur eBay (non publiée, programmée ou en ligne). L’annonce reste sur eBay, mais Cardloader ne pourra plus la modifier ni y mettre fin. Pour y mettre fin, retirez-la d’abord d’eBay sur la page Places de marché.",
+        other:
+          "{count} cartes ont une annonce sur eBay (non publiée, programmée ou en ligne). Les annonces restent sur eBay, mais Cardloader ne pourra plus les modifier ni y mettre fin. Pour y mettre fin, retirez-les d’abord d’eBay sur la page Places de marché.",
+      },
+      leaveListings: "Supprimer quand même et laisser les annonces sur eBay",
+      nothing: "Il n’y a rien à supprimer.",
+      confirm: "Tout supprimer",
+      deleting: "Suppression…",
+      done: "Toutes les données ont été supprimées.",
+    },
   },
   shortcuts: {
     text: "Appuyez sur ? n’importe où pour les voir. Sur macOS, ils utilisent la touche Commande (⌘), sur Windows et Linux Ctrl.",
