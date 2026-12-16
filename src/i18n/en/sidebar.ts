@@ -6,6 +6,7 @@ export default {
     sessions: "Sessions",
     cards: "Cards",
     settings: "Settings",
+    marketplaces: "Marketplaces",
   },
   unsavedSettings: "Unsaved settings",
   poweredBy: "Powered by Ximilar",

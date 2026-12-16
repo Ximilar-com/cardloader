@@ -454,8 +454,12 @@ pub fn preview(item: &ItemSummary, grading: Option<&Value>, titles: &[TitleTempl
             .usd_price()
             .filter(|p| p.is_finite() && *p > 0.0)
             .map(|p| (p * 100.0).round() / 100.0),
+        specifics: Vec::new(),
+        site: US.id.into(),
         currency: "USD".into(),
         ebay: None,
+        changed: false,
+        ungraded: None,
         problem: plan.err().map(|e| e.replace("on eBay ", "on Shopify ")),
     }
 }

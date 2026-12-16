@@ -106,8 +106,14 @@ const messages: Messages<typeof en> = {
     tooSoon: "Escolha um horário pelo menos 5 minutos à frente.",
     tooLate: "O eBay agenda um anúncio com no máximo 3 semanas de antecedência.",
     move: {
-      title: "Mudar quando entra no ar",
-      text: "O anúncio entra no ar no eBay no novo horário. Até lá, os compradores não o veem.",
+      title: {
+        one: "Mudar quando entra no ar",
+        other: "Mudar quando entram no ar",
+      },
+      text: {
+        one: "O anúncio entra no ar no eBay no novo horário. Até lá, os compradores não o veem.",
+        other: "{count} anúncios entram no ar no eBay no novo horário. Até lá, os compradores não os veem.",
+      },
       confirm: "Mudar início",
     },
   },
@@ -145,6 +151,7 @@ const messages: Messages<typeof en> = {
       refresh: "verificando anúncios",
       remove: "removendo",
       working: "trabalhando",
+      update: "atualizando anúncios",
     },
     running: "eBay: {job}…",
     runningProgress: "eBay: {job} {done}/{total}…",

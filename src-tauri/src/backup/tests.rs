@@ -96,6 +96,7 @@ fn settings() -> Settings {
                 location_id: Some(1),
                 ..Default::default()
             },
+            layout: "listings".into(),
         }],
         fallback_token: Some(TOKEN.into()),
         fallback_secrets: BTreeMap::from([("ebay-cert-id".to_string(), "ebay-secret".to_string())]),

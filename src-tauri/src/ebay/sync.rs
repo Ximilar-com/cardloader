@@ -22,7 +22,7 @@ use tokio_util::sync::CancellationToken;
 use super::client::EbayClient;
 use super::listing::{self, CardCondition, Listing, MAX_BATCH};
 use super::sites::{site_of, Site};
-use crate::model::{EbayStatus, ItemDetail, ItemSummary};
+use crate::model::{EbayStatus, ItemDetail, ItemSummary, ListingPlan};
 use crate::runner::Runner;
 use crate::ximilar::http::{errors_text, ApiError, Failure};
 
@@ -120,9 +120,10 @@ pub struct DraftItem {
 }
 
 pub enum Job {
+    /// `condition`: the one ungraded cards are listed in; `None` = the one chosen for each card.
     Drafts {
         items: Vec<DraftItem>,
-        condition: CardCondition,
+        condition: Option<CardCondition>,
     },
     /// The given cards' drafts, or all of the session's: live at once, or at `start`. With a start, cards that
     /// are named and scheduled already are moved to it.
@@ -130,6 +131,9 @@ pub enum Job {
         items: Option<Vec<i64>>,
         start: Option<DateTime<Utc>>,
     },
+    /// The cards' listings as they read now, onto the offers they have: each at the price asked for it and in
+    /// the condition chosen for it.
+    Update(Vec<i64>),
     Refresh {
         force: bool,
     },
@@ -141,6 +145,7 @@ impl Job {
         match self {
             Job::Drafts { .. } => "drafts",
             Job::Publish { .. } => "publish",
+            Job::Update(_) => "update",
             Job::Refresh { .. } => "refresh",
             Job::Remove(_) => "remove",
         }
@@ -177,8 +182,9 @@ pub async fn run(runner: Arc<Runner>, session_id: String, job: Job, cancel: Canc
                 },
             };
             match job {
-                Job::Drafts { items, condition } => work.drafts(items, condition).await,
+                Job::Drafts { items, condition } => work.send(items, condition, true).await,
                 Job::Publish { items, start } => work.publish(items, start).await,
+                Job::Update(items) => work.update(items).await,
                 Job::Refresh { force } => work.refresh(force).await,
                 Job::Remove(items) => work.remove(items).await,
             }
@@ -247,6 +253,10 @@ struct Ready {
     listing: Listing,
     sku: String,
     price: f64,
+    /// The condition it is listed in, if it is ungraded.
+    condition: CardCondition,
+    /// The listing's fingerprint (`listing::fingerprint`), kept once eBay has taken it.
+    sent: String,
     images: Vec<String>,
 }
 
@@ -293,24 +303,31 @@ impl Work {
         self.client.call(method, path, body, &self.cancel).await
     }
 
-    async fn drafts(
+    /// Sends eBay the cards' listings at the given prices: an inventory item each, and an offer made or
+    /// updated. `condition`: the one ungraded cards are listed in; `None` = each card's own. `counted`: the
+    /// cards are the job's progress (not when they are only brought up to date before something else).
+    async fn send(
         &mut self,
         items: Vec<DraftItem>,
-        condition: CardCondition,
+        condition: Option<CardCondition>,
+        counted: bool,
     ) -> Result<(), ApiError> {
         let cfg = self.runner.settings.get().ebay;
         let site = site_of(&cfg.marketplace);
         let prices: HashMap<i64, f64> = items.iter().map(|d| (d.item_id, d.price)).collect();
         let ids: Vec<i64> = items.iter().map(|d| d.item_id).collect();
         let cards = self.items(Some(&ids));
-        self.start(cards.len());
+        if counted {
+            self.start(cards.len());
+        }
         for chunk in cards.chunks(MAX_BATCH) {
             let mut ready = Vec::new();
             for item in chunk {
                 if self.cancel.is_cancelled() {
                     return Err(ApiError::Cancelled);
                 }
-                if let Some(r) = self.prepare(item, prices[&item.summary.id], site).await? {
+                let price = prices[&item.summary.id];
+                if let Some(r) = self.prepare(item, price, &cfg, condition).await? {
                     ready.push(r);
                 }
             }
@@ -322,7 +339,7 @@ impl Work {
                         &r.listing,
                         &r.sku,
                         site,
-                        condition,
+                        r.condition,
                         &r.images,
                     )
                 })
@@ -347,19 +364,40 @@ impl Work {
                 })
                 .collect();
             self.offers(ready, &cfg).await?;
-            self.advance(chunk.len());
+            if counted {
+                self.advance(chunk.len());
+            }
             self.runner.emit_session(&self.session_id);
         }
         Ok(())
     }
 
-    /// The card's SKU and pictures, or `None` when it can't be listed on `site` (the reason is kept on the card).
+    /// Brings the listings the cards have on eBay up to date: each as it reads now, at the price asked for it.
+    async fn update(&mut self, ids: Vec<i64>) -> Result<(), ApiError> {
+        let site = site_of(&self.runner.settings.get().ebay.marketplace);
+        let items = self
+            .items(Some(&ids))
+            .iter()
+            .filter(|i| on_ebay(&i.summary) && i.ebay_offer_id.is_some())
+            .map(|i| DraftItem {
+                item_id: i.summary.id,
+                // None is refused as a card without a price, as in the dialog.
+                price: listing::asking(&i.summary, site).unwrap_or(0.0),
+            })
+            .collect();
+        self.send(items, None, true).await
+    }
+
+    /// The card's SKU and pictures, or `None` when it can't be listed on the site sold on (the reason is kept
+    /// on the card). `condition`: see `send`.
     async fn prepare(
         &self,
         item: &ItemDetail,
         price: f64,
-        site: &'static Site,
+        cfg: &crate::settings::EbaySettings,
+        condition: Option<CardCondition>,
     ) -> Result<Option<Ready>, ApiError> {
+        let site = site_of(&cfg.marketplace);
         let id = item.summary.id;
         let status = item.summary.ebay.as_ref().and_then(|e| e.status);
         // An offer belongs to its site: eBay neither moves one nor offers a SKU on two.
@@ -418,11 +456,16 @@ impl Work {
         } else {
             item.ebay_images.clone()
         };
+        let price = (price * 100.0).round() / 100.0;
+        let condition = condition.unwrap_or_else(|| listing::condition_of(&item.summary));
+        let sent = listing::fingerprint(&item.summary, &listing, cfg, site, condition, price);
         Ok(Some(Ready {
             item: item.clone(),
             listing,
             sku,
-            price: (price * 100.0).round() / 100.0,
+            price,
+            condition,
+            sent,
             images,
         }))
     }
@@ -487,7 +530,7 @@ impl Work {
         }
         let offers: Vec<Value> = new
             .iter()
-            .map(|r| listing::offer(&r.item.summary, &r.listing, &r.sku, cfg, r.price))
+            .map(|r| listing::offer(&r.item.summary, &r.listing, &r.sku, cfg, site, r.price))
             .collect();
         let resp = match self
             .client
@@ -516,10 +559,7 @@ impl Work {
                 continue;
             };
             match (entry_error(entry), entry["offerId"].as_str()) {
-                (None, Some(offer_id)) => {
-                    let _ = self.runner.db.set_ebay_offer(id, offer_id, r.price, site);
-                    self.runner.emit_item(id);
-                }
+                (None, Some(offer_id)) => self.offered(r, offer_id, site),
                 (error, _) => match existing_offer(entry) {
                     Some(offer_id) => {
                         self.update_offer(r, &offer_id, cfg).await?;
@@ -533,6 +573,22 @@ impl Work {
         Ok(())
     }
 
+    /// eBay has the card's listing as `r` says, under this offer: what it was sent is kept, the price asked
+    /// is the offer's now, and an ungraded card keeps the condition it was listed in.
+    fn offered(&self, r: &Ready, offer_id: &str, site: &Site) {
+        let id = r.item.summary.id;
+        let db = &self.runner.db;
+        let _ = db.set_ebay_offer(id, offer_id, r.price, site);
+        let mut plan = r.item.summary.listing_plan.clone();
+        plan.price = None;
+        plan.currency.clear();
+        if r.listing.graded.is_none() {
+            plan.condition = r.condition.as_str().into();
+        }
+        let _ = db.set_ebay_plan(id, &plan, Some(&r.sent));
+        self.runner.emit_item(id);
+    }
+
     /// Replaces an offer with the card's current one. `false`: eBay no longer has it.
     async fn update_offer(
         &self,
@@ -541,7 +597,8 @@ impl Work {
         cfg: &crate::settings::EbaySettings,
     ) -> Result<bool, ApiError> {
         let id = r.item.summary.id;
-        let mut body = listing::offer(&r.item.summary, &r.listing, &r.sku, cfg, r.price);
+        let site = site_of(&cfg.marketplace);
+        let mut body = listing::offer(&r.item.summary, &r.listing, &r.sku, cfg, site, r.price);
         // The update replaces the offer: a scheduled listing is given its start again.
         if let Some(start) = start_ahead(&r.item.summary) {
             body["listingStartDate"] = json!(listing::start_date(start));
@@ -555,11 +612,7 @@ impl Work {
             .await
         {
             Ok(_) => {
-                let _ =
-                    self.runner
-                        .db
-                        .set_ebay_offer(id, offer_id, r.price, site_of(&cfg.marketplace));
-                self.runner.emit_item(id);
+                self.offered(r, offer_id, site);
                 Ok(true)
             }
             Err(e) if e.status() == Some(404) => Ok(false),
@@ -611,7 +664,32 @@ impl Work {
         ids: Option<Vec<i64>>,
         start: Option<DateTime<Utc>>,
     ) -> Result<(), ApiError> {
-        let cards = self.items(ids.as_deref());
+        // A listing changed here since it was prepared goes to eBay as it reads now before it goes live; one
+        // eBay doesn't take so stays unpublished, with why.
+        let cfg = self.runner.settings.get().ebay;
+        let titles = self.runner.titles(&self.session_id);
+        let stale: Vec<DraftItem> = self
+            .items(ids.as_deref())
+            .iter()
+            .filter(|i| i.summary.ebay.as_ref().and_then(|e| e.status) == Some(EbayStatus::Draft))
+            .filter(|i| listing::changed(&i.summary, &titles, &cfg))
+            .map(|i| DraftItem {
+                item_id: i.summary.id,
+                price: listing::asking(&i.summary, site_of(&cfg.marketplace)).unwrap_or(0.0),
+            })
+            .collect();
+        let updated: Vec<i64> = stale.iter().map(|d| d.item_id).collect();
+        if !stale.is_empty() {
+            self.send(stale, None, false).await?;
+        }
+        let cards: Vec<ItemDetail> = self
+            .items(ids.as_deref())
+            .into_iter()
+            .filter(|i| {
+                let refused = i.summary.ebay.as_ref().is_some_and(|e| e.error.is_some());
+                !(refused && updated.contains(&i.summary.id))
+            })
+            .collect();
         // A card's offer, and whether it carries a start (of an earlier try at scheduling it).
         let offers = |status: EbayStatus| -> Vec<(i64, String, bool)> {
             cards
@@ -812,7 +890,7 @@ impl Work {
             match error {
                 Some(e) => self.item_error(id, &e),
                 None => {
-                    let _ = self.runner.db.clear_ebay(id);
+                    self.forget(&item.summary);
                     self.runner.emit_item(id);
                 }
             }
@@ -821,6 +899,33 @@ impl Work {
         self.runner.emit_session(&self.session_id);
         Ok(())
     }
+
+    /// The card is no longer on eBay. The price it was offered at stays the one asked for it, so preparing it
+    /// again starts where it was.
+    fn forget(&self, item: &ItemSummary) {
+        let db = &self.runner.db;
+        let offered = item
+            .ebay
+            .as_ref()
+            .and_then(|e| Some((e.price?, &e.currency)));
+        if let (None, Some((price, currency))) = (item.listing_plan.price, offered) {
+            let plan = ListingPlan {
+                price: Some(price),
+                currency: currency.clone(),
+                ..item.listing_plan.clone()
+            };
+            let _ = db.set_ebay_plan(item.id, &plan, None);
+        }
+        let _ = db.clear_ebay(item.id);
+    }
+}
+
+/// The card has a listing on eBay: unpublished, waiting for its start, or live.
+fn on_ebay(item: &ItemSummary) -> bool {
+    matches!(
+        item.ebay.as_ref().and_then(|e| e.status),
+        Some(EbayStatus::Draft | EbayStatus::Scheduled | EbayStatus::Listed)
+    )
 }
 
 #[cfg(test)]

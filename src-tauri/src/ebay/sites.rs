@@ -7,6 +7,8 @@
 //! there on every site that uses it. A game or sport a site doesn't list is sent as the US name (free text).
 //! `real_ebay_item_specifics` asks eBay again.
 
+use super::lists;
+
 /// One eBay site (marketplace).
 #[derive(Debug, PartialEq)]
 pub struct Site {
@@ -31,7 +33,7 @@ pub const SITES: &[Site] = &[
     site("EBAY_IT", "ebay.it", "EUR", "it-IT", &IT),
     site("EBAY_ES", "ebay.es", "EUR", "es-ES", &ES),
     site("EBAY_NL", "ebay.nl", "EUR", "nl-NL", &NL),
-    site("EBAY_BE", "ebay.be", "EUR", "nl-BE", &NL),
+    site("EBAY_BE", "ebay.be", "EUR", "nl-BE", &NL_BE),
     site("EBAY_AT", "ebay.at", "EUR", "de-AT", &DE),
     site("EBAY_IE", "ebay.ie", "EUR", "en-IE", &EN_GB),
     site("EBAY_CH", "ebay.ch", "CHF", "de-CH", &DE),
@@ -121,6 +123,18 @@ pub struct Words {
     pub grader: &'static str,
     pub grade: &'static str,
     pub certificate: &'static str,
+    /// Who made a card. ebay.nl says "Merk", ebay.be "Fabrikant" (`NL_BE`).
+    pub manufacturer: &'static str,
+    pub autographed: &'static str,
+    pub vintage: &'static str,
+    /// The language a card is printed in, and where it was made: the site's word for a code is in `lists`.
+    pub language: &'static str,
+    pub country: &'static str,
+    /// What "Autographed" and "Vintage" take.
+    pub yes: &'static str,
+    pub no: &'static str,
+    /// The column of `lists` in this language.
+    pub list: usize,
     /// eBay's eras of comics as the site writes them; each names the year it starts.
     pub eras: &'static [&'static str],
     /// eBay's comic grades as the site writes them, each starting with its number ("9,8 bijna mint/mint").
@@ -186,6 +200,25 @@ impl Words {
         find(self.sports, sport).unwrap_or(sport).to_string()
     }
 
+    /// The site's word for a language cards are printed in, by its code ("ja"); none for a code eBay's list
+    /// doesn't have.
+    pub fn language_of(&self, code: &str) -> Option<&'static str> {
+        lists::value(lists::LANGUAGES, code, self.list)
+    }
+
+    /// The site's name of a country cards are made in, by its code ("JP").
+    pub fn country_of(&self, code: &str) -> Option<&'static str> {
+        lists::value(lists::COUNTRIES, code, self.list)
+    }
+
+    /// What the site's yes-or-no item specifics take.
+    pub fn yes_no(&self, yes: bool) -> &'static str {
+        match yes {
+            true => self.yes,
+            false => self.no,
+        }
+    }
+
     /// The era of a comic from `year`; none before the first.
     pub fn era_of(&self, year: u32) -> Option<&'static str> {
         self.eras
@@ -240,6 +273,14 @@ const EN_US: Words = Words {
     grader: "Professional Grader",
     grade: "Grade",
     certificate: "Certification Number",
+    manufacturer: "Manufacturer",
+    autographed: "Autographed",
+    vintage: "Vintage",
+    language: "Language",
+    country: "Country of Origin",
+    yes: "Yes",
+    no: "No",
+    list: lists::EN,
     eras: &[
         "Bronze Age (1970-83)",
         "Copper Age (1984-1991)",
@@ -311,6 +352,14 @@ const EN_GB: Words = Words {
     grader: "Professional Grader",
     grade: "Grade",
     certificate: "Certification Number",
+    manufacturer: "Manufacturer",
+    autographed: "Autographed",
+    vintage: "Vintage",
+    language: "Language",
+    country: "Country of Origin",
+    yes: "Yes",
+    no: "No",
+    list: lists::EN,
     eras: &[
         "Bronze Age (1970-83)",
         "Copper Age (1984-1991)",
@@ -384,6 +433,14 @@ const EN_AU: Words = Words {
     grader: "Professional Grader",
     grade: "Grade",
     certificate: "Certification Number",
+    manufacturer: "Manufacturer",
+    autographed: "Autographed",
+    vintage: "Vintage",
+    language: "Language",
+    country: "Country of Origin",
+    yes: "Yes",
+    no: "No",
+    list: lists::EN,
     eras: &[
         "Bronze Age (1970-83)",
         "Copper Age (1984-1991)",
@@ -456,6 +513,14 @@ const DE: Words = Words {
     grader: "Bewertungsexperte",
     grade: "Bewertung",
     certificate: "Zertifikationsnummer",
+    manufacturer: "Hersteller",
+    autographed: "Mit Autogramm",
+    vintage: "Vintage",
+    language: "Sprache",
+    country: "Ursprungsland",
+    yes: "Ja",
+    no: "Nein",
+    list: lists::DE,
     eras: &[
         "Bronze Age (1970-83)",
         "Copper Age (1984-1991)",
@@ -535,6 +600,14 @@ const FR: Words = Words {
     grader: "Société de notation",
     grade: "Note",
     certificate: "Numéro de certification",
+    manufacturer: "Fabricant",
+    autographed: "Signé",
+    vintage: "Vintage",
+    language: "Langue",
+    country: "Pays d'origine",
+    yes: "Oui",
+    no: "Non",
+    list: lists::FR,
     eras: &[
         "Âge d'argent (1956-69)",
         "Âge d'or (1938-55)",
@@ -623,6 +696,14 @@ const IT: Words = Words {
     grader: "Valutatore professionista",
     grade: "Classificazione",
     certificate: "Numero di certificazione",
+    manufacturer: "Produttore",
+    autographed: "Autografato",
+    vintage: "Vintage",
+    language: "Lingua",
+    country: "Paese di origine",
+    yes: "Sì",
+    no: "No",
+    list: lists::IT,
     eras: &[
         "Età del bronzo (1970-1983)",
         "Età dell'argento (1956-1969)",
@@ -703,6 +784,14 @@ const ES: Words = Words {
     grader: "Tasador profesional",
     grade: "Clasificación",
     certificate: "Número de certificación",
+    manufacturer: "Fabricante",
+    autographed: "Firmado",
+    vintage: "Vintage",
+    language: "Idioma",
+    country: "País de origen",
+    yes: "Sí",
+    no: "No",
+    list: lists::ES,
     eras: &[
         "Edad de bronce (1970-83)",
         "Edad de cobre (1984-1991)",
@@ -782,6 +871,14 @@ const NL: Words = Words {
     grader: "Professionele taxateur",
     grade: "Kwaliteit",
     certificate: "Verificatienummer",
+    manufacturer: "Merk",
+    autographed: "Gesigneerd",
+    vintage: "Vintage",
+    language: "Taal",
+    country: "Land van herkomst",
+    yes: "Ja",
+    no: "Nee",
+    list: lists::NL,
     eras: &[
         "Bronzen periode (1970-1983)",
         "Gouden periode (1938-1955)",
@@ -840,6 +937,12 @@ const NL: Words = Words {
     },
 };
 
+/// ebay.be: ebay.nl's words, except for who made a card.
+const NL_BE: Words = Words {
+    manufacturer: "Fabrikant",
+    ..NL
+};
+
 const PL: Words = Words {
     game: "Gra",
     card_name: "Nazwa karty",
@@ -857,6 +960,14 @@ const PL: Words = Words {
     grader: "Profesjonalny rzeczoznawca",
     grade: "Ocena",
     certificate: "Nr certyfikatu autentyczności",
+    manufacturer: "Marka",
+    autographed: "Sygnowanie",
+    vintage: "Vintage",
+    language: "Język",
+    country: "Kraj pochodzenia",
+    yes: "Tak",
+    no: "Nie",
+    list: lists::PL,
     eras: &[
         "Epoka brązu (1970 – 1983)",
         "Epoka miedzi (1984 – 1991)",

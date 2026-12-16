@@ -18,10 +18,13 @@ export interface MenuItem {
 export default function Menu({
   items,
   label: givenLabel,
+  small,
   children,
 }: {
   items: (MenuItem | null | false)[];
   label?: string;
+  /** With `children`: a button as small as those of a selection bar. */
+  small?: boolean;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -64,7 +67,11 @@ export default function Menu({
     <>
       <button
         ref={button}
-        className={clsx(children ? "btn" : "btn btn-ghost px-1.5", at && "bg-slate-100 dark:bg-slate-800")}
+        className={clsx(
+          children ? "btn" : "btn btn-ghost px-1.5",
+          small && "px-2 py-1 text-xs",
+          at && "bg-slate-100 dark:bg-slate-800",
+        )}
         onClick={toggle}
         onMouseDown={(e) => e.stopPropagation()}
         aria-label={children ? undefined : label}

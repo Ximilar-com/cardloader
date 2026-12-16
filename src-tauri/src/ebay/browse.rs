@@ -698,14 +698,29 @@ mod tests {
             .await;
             let tree = tree["categoryTreeId"].as_str().unwrap().to_string();
             let w = site.words;
+            let about_the_card = [
+                w.manufacturer,
+                w.autographed,
+                w.vintage,
+                w.language,
+                w.country,
+            ];
             for (kind, names) in [
                 (
                     Kind::Tcg,
-                    vec![w.game, w.card_name, w.set, w.card_number, w.year],
+                    [
+                        vec![w.game, w.card_name, w.set, w.card_number, w.year],
+                        about_the_card.to_vec(),
+                    ]
+                    .concat(),
                 ),
                 (
                     Kind::Sport,
-                    vec![w.sport, w.player, w.set, w.card_number, w.year, w.season],
+                    [
+                        vec![w.sport, w.player, w.set, w.card_number, w.year, w.season],
+                        about_the_card.to_vec(),
+                    ]
+                    .concat(),
                 ),
                 (
                     Kind::Comic,
@@ -770,6 +785,31 @@ mod tests {
                         ));
                     }
                 }
+                // The values a card's own specifics take: yes and no, and the site's word for every language
+                // and country of `lists` (eBay's own values come with spaces at an end now and then).
+                if kind != Kind::Comic {
+                    use crate::ebay::lists::{COUNTRIES, LANGUAGES};
+                    let ours = |list: &[crate::ebay::lists::Row]| -> Vec<&'static str> {
+                        list.iter().map(|(_, values)| values[w.list]).collect()
+                    };
+                    for (name, ours) in [
+                        (w.autographed, vec![w.yes, w.no]),
+                        (w.vintage, vec![w.yes, w.no]),
+                        (w.language, ours(LANGUAGES)),
+                        (w.country, ours(COUNTRIES)),
+                    ] {
+                        let theirs = listed(name).unwrap_or_default();
+                        for value in ours {
+                            if !theirs.iter().any(|t| t.trim() == value) {
+                                wrong.push(format!(
+                                    "{}: {name} {value:?} isn't listed in {}",
+                                    site.id,
+                                    kind.category()
+                                ));
+                            }
+                        }
+                    }
+                }
                 if kind == Kind::Comic {
                     for (name, ours) in [(w.era, w.eras), (w.grade, w.grades)] {
                         let theirs = listed(name).unwrap_or_default();
@@ -783,5 +823,89 @@ mod tests {
             }
         }
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    /// Prints every item specific eBay has for trading and sports cards on each site (or on
+    /// `CARDLOADER_EBAY_SITE`), in eBay's order, which is the same on every site: so the place of a specific on
+    /// ebay.com finds its name in another language. One line each, tab-separated: site, category, place, name,
+    /// what it takes, how many values eBay lists and the first of them. `CARDLOADER_REAL_EBAY=1 EBAY_APP_ID=…
+    /// cargo test -p cardloader real_ebay_prints_item_specifics -- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore]
+    async fn real_ebay_prints_item_specifics() {
+        use crate::ebay::listing::Kind;
+        use crate::ebay::sites::SITES;
+        let dir = tempfile::tempdir().unwrap();
+        let settings = SettingsStore::for_test(
+            dir.path().join("settings.json"),
+            crate::settings::Settings::default(),
+            "token",
+        );
+        let client = AppToken::default().client(&settings).await.unwrap();
+        let only = std::env::var("CARDLOADER_EBAY_SITE").ok();
+        let shown: usize = std::env::var("CARDLOADER_VALUES")
+            .ok()
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(8);
+        for site in SITES
+            .iter()
+            .filter(|s| only.as_deref().is_none_or(|o| o == s.id))
+        {
+            let tree = client
+                .request(
+                    reqwest::Method::GET,
+                    "commerce/taxonomy/v1/get_default_category_tree_id",
+                    &[("marketplace_id", site.id.to_string())],
+                    None,
+                )
+                .await
+                .unwrap();
+            let tree = tree["categoryTreeId"].as_str().unwrap().to_string();
+            for kind in [Kind::Tcg, Kind::Sport] {
+                let aspects = client
+                    .request(
+                        reqwest::Method::GET,
+                        &format!(
+                            "commerce/taxonomy/v1/category_tree/{tree}/get_item_aspects_for_category"
+                        ),
+                        &[("category_id", kind.category().to_string())],
+                        None,
+                    )
+                    .await
+                    .unwrap();
+                for (place, aspect) in aspects["aspects"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .enumerate()
+                {
+                    let rule = &aspect["aspectConstraint"];
+                    let word = |key: &str| rule[key].as_str().unwrap_or_default().to_string();
+                    let values: Vec<&str> = aspect["aspectValues"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|v| v["localizedValue"].as_str())
+                        .collect();
+                    println!(
+                        "{}\t{}\t{place}\t{}\t{} {} {} {}\t{}\t{}",
+                        site.id,
+                        kind.category(),
+                        aspect["localizedAspectName"].as_str().unwrap_or_default(),
+                        word("aspectDataType"),
+                        word("aspectMode"),
+                        word("itemToAspectCardinality"),
+                        word("aspectUsage"),
+                        values.len(),
+                        values
+                            .iter()
+                            .take(shown)
+                            .copied()
+                            .collect::<Vec<_>>()
+                            .join(" | "),
+                    );
+                }
+            }
+        }
     }
 }

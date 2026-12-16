@@ -81,6 +81,10 @@ pub fn run() {
                 settings,
                 runner,
             };
+            // Listings prepared by an older version: from now on a change made here shows on them.
+            if let Err(e) = state.baseline_listings() {
+                tracing::warn!("eBay listings without a fingerprint stay so: {e}");
+            }
             let mcp = mcp::McpServer::new(state.clone(), config_dir);
             app.manage(state);
             app.manage(mcp.clone());
@@ -170,10 +174,14 @@ pub fn run() {
             commands::ebay_opt_in,
             commands::ebay_create_location,
             commands::ebay_preview,
+            commands::ebay_preview_cards,
             commands::ebay_create_drafts,
             commands::ebay_publish,
             commands::ebay_refresh,
             commands::ebay_remove,
+            commands::ebay_jobs,
+            commands::plan_listings,
+            commands::ebay_update,
             commands::ebay_cancel,
             commands::ebay_job,
             commands::ebay_listing_url,

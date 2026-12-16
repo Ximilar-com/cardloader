@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ClipboardList, Download, Folders, LayoutDashboard, Layers, Settings, WalletCards } from "lucide-react";
+import { ClipboardList, Download, Folders, LayoutDashboard, Layers, Settings, Store, WalletCards } from "lucide-react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { openLink, ximilarWebsite } from "../lib/open";
 import ximilarLogo from "../assets/ximilar.svg";
@@ -14,6 +14,7 @@ const NAV = [
   { to: "/", label: "sidebar.nav.home" as Key, icon: LayoutDashboard, match: [] as string[] },
   { to: "/sessions", label: "sidebar.nav.sessions" as Key, icon: Layers, match: ["/sessions", "/remote"] },
   { to: "/cards", label: "sidebar.nav.cards" as Key, icon: WalletCards, match: ["/cards"] },
+  { to: "/marketplaces", label: "sidebar.nav.marketplaces" as Key, icon: Store, match: ["/marketplaces"] },
   { to: "/collections", label: "inventory.places.nav" as Key, icon: Folders, match: ["/collections"] },
   { to: "/picklist", label: "inventory.nav" as Key, icon: ClipboardList, match: ["/picklist"] },
   { to: "/settings", label: "sidebar.nav.settings" as Key, icon: Settings, match: ["/settings"] },
@@ -28,7 +29,7 @@ export default function Sidebar() {
   // Sold cards still in their boxes: the pick list says how many.
   const toPull = useInventory()[0]?.toPick ?? 0;
   return (
-    <nav className="flex w-[84px] shrink-0 flex-col items-center bg-rail py-3 text-white print:hidden">
+    <nav className="flex w-[92px] shrink-0 flex-col items-center bg-rail py-3 text-white print:hidden">
       <div className="mb-5 flex flex-col items-center" title="Cardloader">
         <Logo className="h-10 w-10" />
         <span className="mt-1 text-2xs font-semibold tracking-wide text-white/80">cardloader</span>
@@ -42,7 +43,7 @@ export default function Sidebar() {
             className={({ isActive }) => {
               const active = isActive || match.some((m) => pathname.startsWith(m));
               return clsx(
-                "flex w-[72px] flex-col items-center gap-1 rounded-lg py-2 text-2xs font-medium transition-colors",
+                "flex w-[84px] flex-col items-center gap-1 rounded-lg py-2 text-2xs font-medium transition-colors",
                 active ? "bg-rail-active text-white" : "text-white/70 hover:bg-rail-hover hover:text-white",
               );
             }}

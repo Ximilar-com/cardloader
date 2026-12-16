@@ -101,8 +101,12 @@ const messages: Messages<typeof en> = {
     tooSoon: "5分以上先の日時を選んでください。",
     tooLate: "eBayで予約できるのは最大3週間先までです。",
     move: {
-      title: "公開日時を変更",
-      text: "出品は新しい日時にeBayで公開されます。それまで購入者には表示されません。",
+      title: {
+        other: "公開日時を変更",
+      },
+      text: {
+        other: "{count}件の出品が新しい日時にeBayで公開されます。それまで購入者には表示されません。",
+      },
       confirm: "開始日時を変更",
     },
   },
@@ -139,6 +143,7 @@ const messages: Messages<typeof en> = {
       refresh: "出品を確認中",
       remove: "削除中",
       working: "処理中",
+      update: "出品を更新中",
     },
     running: "eBay：{job}…",
     runningProgress: "eBay：{job} {done}/{total}…",

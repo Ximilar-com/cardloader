@@ -102,8 +102,14 @@ export default {
     tooSoon: "Choose a time at least 5 minutes from now.",
     tooLate: "eBay schedules a listing at most 3 weeks ahead.",
     move: {
-      title: "Change when it goes live",
-      text: "The listing goes live on eBay at the new time. Buyers don’t see it until then.",
+      title: {
+        one: "Change when it goes live",
+        other: "Change when they go live",
+      },
+      text: {
+        one: "The listing goes live on eBay at the new time. Buyers don’t see it until then.",
+        other: "{count} listings go live on eBay at the new time. Buyers don’t see them until then.",
+      },
       confirm: "Change start",
     },
   },
@@ -141,6 +147,7 @@ export default {
       refresh: "checking listings",
       remove: "removing",
       working: "working",
+      update: "updating listings",
     },
     running: "eBay: {job}…",
     runningProgress: "eBay: {job} {done}/{total}…",

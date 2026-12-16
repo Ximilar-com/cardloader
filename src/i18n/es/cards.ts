@@ -38,5 +38,28 @@ const messages: Messages<typeof en> = {
     confirm: "Guardar ubicación",
     done: { one: "{count} carta ahora en {location}", other: "{count} cartas ahora en {location}" },
   },
+  ebay: {
+    menu: "Preparar, publicar o quitar los anuncios de eBay de las cartas marcadas",
+    prepare: "Preparar anuncios… ({count})",
+    publish: "Publicar… ({count})",
+    nothingToPublish: "Ninguna de las cartas marcadas tiene un anuncio sin publicar",
+    reschedule: "Cambiar inicio… ({count})",
+    remove: "Quitar de eBay… ({count})",
+    removeTitle: {
+      one: "¿Quitar este anuncio de eBay?",
+      other: "¿Quitar {count} anuncios de eBay?",
+    },
+    removeText:
+      "Los anuncios sin publicar se eliminan; los programados y los activos finalizan. Las cartas siguen en Cardloader.",
+    removeConfirm: "Quitar",
+  },
+  market: {
+    title: "Mercados",
+    intro:
+      "Cada carta como su anuncio de eBay. Haz clic en un título, un precio o en el nombre, set, número o año de una carta para cambiarlo; marca cartas para preparar, actualizar, publicar o quitar sus anuncios, sean de la sesión que sean.",
+    options: "Opciones del anuncio…",
+    update: "Actualizar en eBay ({count})",
+    updateTitle: "Envía a eBay los anuncios marcados que han cambiado aquí desde entonces",
+  },
 };
 export default messages;

@@ -37,7 +37,7 @@ import AddToCardsDialog from "../components/AddToCards";
 import BulkEditDialog from "../components/BulkEditDialog";
 import DetailPanel from "../components/DetailPanel";
 import { knownGame } from "../components/NewSessionDialog";
-import { EbayPublishDialog, EbaySection } from "../components/Ebay";
+import { ebayJobLabels, EbayPublishDialog, EbaySection } from "../components/Ebay";
 import {
   CardStock,
   CollectionDialog,
@@ -94,7 +94,7 @@ import {
   sourceLabels,
   taskLabels,
 } from "../lib/format";
-import { rich, t, useT } from "../i18n";
+import { rich, useT } from "../i18n";
 import { ebaySite as siteName } from "../lib/ebaySites";
 import { SEARCH_FIELD, useShortcuts } from "../lib/shortcuts";
 
@@ -1075,16 +1075,6 @@ function AgentBanner({ prompt, children }: { prompt: string; children: ReactNode
   );
 }
 
-function jobLabels(): Record<EbayProgress["action"], string> {
-  return {
-    drafts: t("session.ebay.job.drafts"),
-    publish: t("session.ebay.job.publish"),
-    refresh: t("session.ebay.job.refresh"),
-    remove: t("session.ebay.job.remove"),
-    "": t("session.ebay.job.working"),
-  };
-}
-
 /** The session's cards on eBay, or the job running for them. */
 function EbayStatus({ session, job }: { session: Session; job: EbayProgress | null }) {
   const t = useT();
@@ -1105,8 +1095,8 @@ function EbayStatus({ session, job }: { session: Session; job: EbayProgress | nu
       {job ? (
         <>
           {job.total > 0
-            ? t("session.ebay.runningProgress", { job: jobLabels()[job.action], done: job.done, total: job.total })
-            : t("session.ebay.running", { job: jobLabels()[job.action] })}
+            ? t("session.ebay.runningProgress", { job: ebayJobLabels()[job.action], done: job.done, total: job.total })
+            : t("session.ebay.running", { job: ebayJobLabels()[job.action] })}
           {job.action !== "refresh" && (
             <button
               className="ml-1 text-icon hover:text-slate-700"

@@ -360,6 +360,8 @@ mod tests {
             title: "Say hi RC".into(),
             stage: None,
             ebay: None,
+            listing_plan: Default::default(),
+            ebay_sent: None,
             market_range: None,
         };
         let text = csv(std::slice::from_ref(&item), &[], &Headers::new());

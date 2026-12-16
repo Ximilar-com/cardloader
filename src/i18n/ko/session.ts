@@ -101,8 +101,12 @@ const messages: Messages<typeof en> = {
     tooSoon: "지금부터 5분 이후의 시간을 선택하세요.",
     tooLate: "eBay는 최대 3주 후까지만 예약할 수 있습니다.",
     move: {
-      title: "공개 시간 변경",
-      text: "리스팅이 새 시간에 eBay에 공개됩니다. 그때까지 구매자에게 표시되지 않습니다.",
+      title: {
+        other: "공개 시간 변경",
+      },
+      text: {
+        other: "리스팅 {count}개가 새 시간에 eBay에 공개됩니다. 그때까지 구매자에게 표시되지 않습니다.",
+      },
       confirm: "시작 시간 변경",
     },
   },
@@ -139,6 +143,7 @@ const messages: Messages<typeof en> = {
       refresh: "리스팅 확인 중",
       remove: "제거 중",
       working: "작업 중",
+      update: "리스팅 업데이트 중",
     },
     running: "eBay: {job}…",
     runningProgress: "eBay: {job} {done}/{total}…",

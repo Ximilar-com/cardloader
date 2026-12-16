@@ -36,6 +36,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/020_groups_by_id.sql"),
     include_str!("../migrations/021_ebay_marketplace.sql"),
     include_str!("../migrations/022_ebay_start.sql"),
+    include_str!("../migrations/023_ebay_plan.sql"),
 ];
 
 #[derive(Clone)]
@@ -82,6 +83,8 @@ const ITEM_SUMMARY: &[&str] = &[
     "ebay_listing_id",
     "ebay_starts_at",
     "ebay_error",
+    "ebay_plan",
+    "ebay_sent",
     "reviewed",
     "edited",
     "notes",
@@ -184,9 +187,11 @@ const TO_REVIEW: &str =
     "(i.status IN ('done', 'grading') AND i.reviewed = 0 AND i.id_type IS NOT NULL)";
 
 /// The card is another one now (a new recognition, another candidate picked, its fields typed): the eBay listings
-/// found for what it was, and the agent's reasons for its price, say nothing about it. Nor does the listing title
-/// written for it, which a typed field keeps: correcting a name isn't a reason to lose a title someone wrote.
-const OTHER_CARD: &str = "market = NULL, market_range = NULL, price_note = NULL, title = NULL";
+/// found for what it was, and the agent's reasons for its price, say nothing about it. Nor do the listing title
+/// written for it and the price asked for it on eBay, which a typed field keeps: correcting a name isn't a
+/// reason to lose a title someone wrote.
+const OTHER_CARD: &str = "market = NULL, market_range = NULL, price_note = NULL, title = NULL,
+    ebay_plan = json_remove(ebay_plan, '$.price', '$.currency')";
 
 /// What a card takes from its session (`?1`) as it comes in: where the session's cards are kept and the
 /// collection they go into (`SessionOptions::location_id`, `collection_id`; one deleted since is none). A card's
@@ -259,6 +264,20 @@ fn stock(name: &str) -> &'static str {
         }
         "sold" => "i.sold_at IS NOT NULL",
         "to_pick" => "(i.sold_at IS NOT NULL AND i.picked_at IS NULL)",
+        _ => "1",
+    }
+}
+
+/// Which cards a `CardQuery::ebay` asks for (`items` as `i`). A sold listing is no longer on eBay.
+fn on_ebay(name: &str) -> &'static str {
+    match name {
+        "on_ebay" => "i.ebay_status IN ('draft', 'scheduled', 'listed')",
+        "prepared" => "i.ebay_status = 'draft'",
+        "scheduled" => "i.ebay_status = 'scheduled'",
+        "live" => "i.ebay_status = 'listed'",
+        "ended" => "i.ebay_status = 'ended'",
+        "off_ebay" => "COALESCE(i.ebay_status, '') NOT IN ('draft', 'scheduled', 'listed')",
+        "refused" => "i.ebay_error IS NOT NULL",
         _ => "1",
     }
 }
@@ -837,6 +856,7 @@ impl Db {
             _ => "1".into(),
         };
         let stock = stock(&query.stock);
+        let ebay = on_ebay(&query.ebay);
         let columns = item_columns("i.");
         // Copies are counted over all identified cards, before the search narrows them.
         let sql = format!(
@@ -846,7 +866,7 @@ impl Db {
                 FROM items i WHERE {IDENTIFIED}
              ), found AS (
                 SELECT i.*, s.name AS session_name FROM i JOIN sessions s ON s.id = i.session_id
-                WHERE {condition} AND {stock}
+                WHERE {condition} AND {stock} AND {ebay}
                     AND (?1 = '' OR i.name LIKE ?1 OR i.full_name LIKE ?1 OR i.set_name LIKE ?1
                         OR i.card_number LIKE ?1 OR i.notes LIKE ?1
                         OR i.location_id IN (SELECT id FROM locations WHERE name LIKE ?1)
@@ -1989,6 +2009,21 @@ impl Db {
         Ok(())
     }
 
+    /// What the user set for the card's eBay listing; an empty plan is none. With `sent`, eBay was just sent the
+    /// listing: its fingerprint is kept beside the plan it was made from.
+    pub fn set_ebay_plan(&self, id: i64, plan: &ListingPlan, sent: Option<&str>) -> Result<()> {
+        let json = (*plan != ListingPlan::default())
+            .then(|| serde_json::to_string(plan).unwrap_or_default());
+        self.with(|c| {
+            c.execute(
+                "UPDATE items SET ebay_plan = ?2, ebay_sent = COALESCE(?3, ebay_sent), updated_at = ?4
+                 WHERE id = ?1",
+                params![id, json, sent, now()],
+            )
+        })?;
+        Ok(())
+    }
+
     /// The start the card's offer carries on eBay (RFC 3339, UTC): when a scheduled listing goes live. `None`:
     /// its listing starts when it is published.
     pub fn set_ebay_start(&self, id: i64, starts_at: Option<&str>) -> Result<()> {
@@ -2011,13 +2046,36 @@ impl Db {
         Ok(())
     }
 
+    /// The cards with a listing on eBay that no fingerprint is kept of: prepared before fingerprints were.
+    pub fn listings_without_fingerprint(&self) -> Result<Vec<i64>> {
+        self.with(|c| {
+            c.prepare(
+                "SELECT id FROM items WHERE ebay_sent IS NULL AND ebay_offer_id IS NOT NULL
+                    AND ebay_status IN ('draft', 'scheduled', 'listed')",
+            )?
+            .query_map([], |r| r.get(0))?
+            .collect()
+        })
+    }
+
+    /// The listing as eBay has it, by its fingerprint.
+    pub fn set_ebay_sent(&self, id: i64, sent: &str) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "UPDATE items SET ebay_sent = ?2 WHERE id = ?1",
+                params![id, sent],
+            )
+        })?;
+        Ok(())
+    }
+
     /// The card is no longer on eBay (its pictures there expire with it; the SKU stays the card's).
     pub fn clear_ebay(&self, id: i64) -> Result<()> {
         self.with(|c| {
             c.execute(
                 "UPDATE items SET ebay_offer_id = NULL, ebay_listing_id = NULL, ebay_status = NULL,
                     ebay_price = NULL, ebay_images = NULL, ebay_error = NULL, ebay_marketplace = NULL,
-                    ebay_currency = NULL, ebay_starts_at = NULL
+                    ebay_currency = NULL, ebay_starts_at = NULL, ebay_sent = NULL
                  WHERE id = ?1",
                 params![id],
             )
@@ -2130,6 +2188,11 @@ fn item_summary(r: &Row) -> rusqlite::Result<ItemSummary> {
             .as_deref()
             .and_then(Stage::find),
         ebay: ebay_listing(r)?,
+        // One that doesn't read (a newer version's, in a shape this one can't take) is no plan.
+        listing_plan: json_col(r.get(col!("ebay_plan"))?)
+            .and_then(|v| serde_json::from_value(v).ok())
+            .unwrap_or_default(),
+        ebay_sent: r.get(col!("ebay_sent"))?,
         market_range: json_col(r.get(col!("market_range"))?)
             .and_then(|v| serde_json::from_value(v).ok()),
     })
@@ -3052,6 +3115,46 @@ mod tests {
     }
 
     #[test]
+    fn cards_are_found_by_where_they_are_on_ebay() {
+        let db = Db::memory().unwrap();
+        let s = session(&db);
+        let [prepared, scheduled, live, ended, refused, never] =
+            ["Pikachu", "Charizard", "Mew", "Eevee", "Snorlax", "Ditto"]
+                .map(|name| identified(&db, &s, name, 5.0));
+        for (id, status) in [
+            (prepared, EbayStatus::Draft),
+            (scheduled, EbayStatus::Scheduled),
+            (live, EbayStatus::Listed),
+            (ended, EbayStatus::Ended),
+        ] {
+            db.set_ebay_offer(id, &format!("offer-{id}"), 5.0, site_of("EBAY_DE"))
+                .unwrap();
+            db.set_ebay_status(id, status, None).unwrap();
+        }
+        db.set_ebay_item_error(refused, Some("the card needs a price"))
+            .unwrap();
+        let found = |ebay: &str| {
+            let q = CardQuery {
+                ebay: ebay.into(),
+                ..Default::default()
+            };
+            let cards = db.search_cards(&q, 100, 0).unwrap().cards;
+            let mut ids: Vec<i64> = cards.iter().map(|c| c.item.id).collect();
+            ids.sort();
+            ids
+        };
+        assert_eq!(found("on_ebay"), [prepared, scheduled, live]);
+        assert_eq!(found("prepared"), [prepared]);
+        assert_eq!(found("scheduled"), [scheduled]);
+        assert_eq!(found("live"), [live]);
+        assert_eq!(found("ended"), [ended]);
+        assert_eq!(found("off_ebay"), [ended, refused, never]);
+        assert_eq!(found("refused"), [refused]);
+        assert_eq!(found("").len(), 6);
+        assert_eq!(found("a newer version's").len(), 6);
+    }
+
+    #[test]
     fn recover_requeues_interrupted_work() {
         let db = Db::memory().unwrap();
         let s = session(&db);
@@ -3342,8 +3445,18 @@ mod tests {
             };
             db.save_edit(id, &edit, &Reviewer::User, false).unwrap()
         };
+        // What was set for its listing on eBay: the price asked was the old card's, the rest is this copy's.
+        let asked = ListingPlan {
+            price: Some(9.0),
+            currency: "USD".into(),
+            condition: "excellent".into(),
+            best_offer: true,
+            ..Default::default()
+        };
+        let plan = || db.item_summary(id).unwrap().listing_plan;
         recognise();
         search();
+        db.set_ebay_plan(id, &asked, None).unwrap();
         edit("Pikachu", Some(4.0), "sleeved");
         assert!(searched(), "a price and notes leave the listings");
         assert!(db.item_summary(id).unwrap().market_range.is_some());
@@ -3351,6 +3464,21 @@ mod tests {
         edit("Raichu", Some(4.0), "sleeved");
         assert!(!searched(), "typed card fields");
         assert!(db.item_summary(id).unwrap().market_range.is_none());
+        assert_eq!(
+            plan(),
+            asked,
+            "a typed field keeps the price asked, like the title"
+        );
+        recognise();
+        let kept = ListingPlan {
+            price: None,
+            currency: String::new(),
+            ..asked.clone()
+        };
+        assert_eq!(plan(), kept, "a new recognition drops the price asked");
+        db.set_ebay_plan(id, &ListingPlan::default(), None).unwrap();
+        recognise();
+        assert_eq!(plan(), ListingPlan::default());
 
         search();
         db.save_pick(

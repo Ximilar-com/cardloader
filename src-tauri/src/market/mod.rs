@@ -180,6 +180,8 @@ pub fn test_item(id_type: &str, game: &str) -> ItemDetail {
             title: String::new(),
             stage: None,
             ebay: None,
+            listing_plan: Default::default(),
+            ebay_sent: None,
             market_range: None,
         },
         event_id: "e1".into(),

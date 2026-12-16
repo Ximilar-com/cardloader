@@ -63,7 +63,8 @@ src-tauri/src/
                   client.rs (REST calls, errors[]), listing.rs (card → category, condition descriptors, title,
                   item specifics, inventory item + offer), title.rs (listing titles: the user's templates, fitting
                   into 80 characters, one text for many cards), sync.rs (jobs: drafts, publish, refresh, remove),
-                  sites.rs (the 16 sites: currency, language, item specifics in that language)
+                  sites.rs (the 16 sites: currency, language, item specifics in that language), lists.rs (eBay's
+                  card languages and countries of origin by ISO code, in each site's words)
   market/         files for other marketplaces: tcgplayer.rs (list of ungraded cards), whatnot.rs (bulk listing
                   CSV), shopify.rs (product CSV with condition variants, inventory CSV), imgbb.rs (public picture
                   hosting, `Hosting`); shares eBay's card typing and titles
@@ -87,7 +88,8 @@ src/
                   native names, flags), en/<area>.ts (the English source) and one folder per language mirroring it
   pages/          DashboardPage (home: totals, needs attention, 7-day bars, activity heatmap, last sessions,
                   defaults), SessionsPage (local + Cards Cloud tabs), SessionPage, RemoteSessionPage, CardsPage
-                  (identified cards of all sessions: `search_cards`), CollectionsPage ("Collections & Boxes":
+                  (identified cards of all sessions: `search_cards`; its `CardsView` is also MarketplacesPage,
+                  each card as its eBay listing), CollectionsPage ("Collections & Boxes":
                   two tables to make, name and delete collections, coloured, and locations), PickListPage (sold cards to pull, by location), SettingsPage
   components/     SetupWizard (shown while `setupDone` is false; rerun from Home or Settings), SessionTable
                   (virtualized), DetailPanel, NewSessionDialog, SessionActions, Menu, …
@@ -702,6 +704,47 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   the one kept. Scheduled counts as listed in the stock filters (`db::stock`), and a sale or a delete treats it as on
   eBay. The dialog says what eBay's Inventory API overview says: a listing made through the API can't be edited on
   eBay's site.
+- **Marketplaces page** (`MarketplacesPage` = `CardsView layout="listings"` in `CardsPage.tsx`, `/marketplaces`;
+  a user's customer asked for one table of all prepared listings, edited like a spreadsheet, and the user for its
+  own page in the menu). The Cards page's search with `CardQuery.ebay` (`db::on_ebay`: `prepared`, `scheduled`,
+  `live`, `ended`, `off_ebay`, `refused`, `on_ebay`, anything else = any; a plain string, as views are stored)
+  as filter chips, its own columns (`COLUMNS_OF` / `USUAL_COLUMNS` in `cardColumns.ts`, kept in
+  `settings.listing_columns`) and its own saved views (`SavedView.layout` = "listings"). Each row's listing is
+  read with `ebay_preview_cards` (`AppState::listing_previews`: the session's templates, the site its offer is on
+  else the one sold on) and again when `item-updated` names it. **eBay jobs are a session's**, so what ticked
+  cards of several sessions ask (`ebay_create_drafts`, `ebay_publish`, `ebay_update`, `ebay_remove` with
+  `session_id: None`) goes through `AppState::ebay_start_each`: one job per session, none started unless every
+  session is free (`Runner::ebay_free`); `ebay_jobs` lists what runs. **Typed in the row** (`TableEdit`,
+  `EditText` in `SessionTable.tsx`): title, name, set, number and year are `update_item` (so a typed card field
+  accepts the card and is PATCHed as ever; a title is the card's own); the price is the listing's.
+  **A listing's own settings** are `items.ebay_plan` (migration 023, JSON `model::ListingPlan`, every part
+  optional so a newer version's still reads; `plan_listings` / MCP `edit_listings`, all or none, nothing sent to
+  eBay): the price asked (`listing::asking`: the plan's, else the offer's, else the card's, each only in the
+  site's currency; cleared when eBay takes it, kept when the listing is removed, dropped with `OTHER_CARD`), an
+  ungraded card's condition (`condition_of`; the prepare dialog's condition is `None` = each card's own, and what
+  a card was prepared in is kept) and a note on it (`conditionDescription`, ungraded only), Best Offer
+  (`offers_at`: shares of the price, so they follow it; `listingPolicies.bestOfferTerms`, left out when off, since
+  an update replaces the offer) and a shipping policy of `shipping_site`. Quantity stays 1 and the category is
+  the card's kind (the user's decisions). **What a listing says of the card itself**
+  (`listing::about_the_card`, trading and sports cards only: a comic's category wasn't read): Manufacturer is
+  the card's `brand`; Language and Country of Origin are the plan's `language` and `country`, ISO codes that
+  each site is sent its own word for (`ebay/lists.rs`: all of eBay's 38 languages, 235 of its 244 places;
+  `Words::language_of` / `country_of`; mirrored with ebay.com's names by `src/lib/ebayLists.ts`, where the
+  dialog names them in the app's language through `Intl.DisplayNames`); Autographed is the plan's
+  `autographed`, else yes when the card's features name an autograph (`title::autographed`), and Vintage the
+  plan's `vintage`. One nobody gave is left out, never guessed, and a code this version's lists don't have says
+  nothing. Country, Autographed and Vintage take only a value of the site's list. ebay.be writes Dutch as
+  ebay.nl does, except "Fabrikant" for ebay.nl's "Merk" (`NL_BE`). Names and values are what eBay's Taxonomy
+  API answered for 183454 and 261328 on every site; `real_ebay_item_specifics` asks again and
+  `real_ebay_prints_item_specifics` prints every specific a site has, to find the next ones. **Changed listings**: `items.ebay_sent` is `listing::fingerprint`, a
+  hash of the inventory item and offer as sent (without SKU and pictures), kept when eBay takes a listing
+  (`Work::offered`); `listing::changed` compares it with the listing as it reads now, for listings on the site
+  sold on. `Job::Update` (`ebay_update`) sends changed listings onto their offers, and `Job::Publish` does that
+  for its unpublished ones first (one eBay refuses stays unpublished). **A change to what `inventory_item` or
+  `offer` send changes every fingerprint**, so every listing then reads as changed once: say so in the release
+  notes. Listings of before 023 have none: `AppState::baseline_listings` (at every start, `lib.rs`) gives them
+  the one they read as then, so eBay is taken to have them as they were at the first start of this version; the
+  condition they were prepared in isn't known, and an update sends Near Mint unless one is chosen.
 - **Selling on other sites** (`ebay/sites.rs`, `settings.ebay.marketplace`, Settings › Selling › "Sell on"; the
   16 sites of price searches). Every site has EBAY_US's categories (183454, 261328, 259104) and condition
   descriptor ids (only "Ace" is missing from sports graders outside the US; it is a TCG grader here anyway); what
@@ -753,6 +796,13 @@ the browser demo), a backup from a real Windows or Linux install (the Windows pa
 the title bar following Settings › Appearance in the real window (`set_theme`; the pages were looked at in the
 browser demo with the computer set light and dark), printing the pick list from the real window (`print_page`; only the print layout was looked at in a browser),
 ending a real eBay listing when a card is marked sold (the job is `Job::Remove`, as for "Remove listing"),
+Best Offer (`bestOfferTerms`), a condition description on an ungraded card and a listing's own shipping policy on
+real eBay (sent as eBay's documentation describes them; the tests check the requests against a mock), a
+listing with Manufacturer, Language, Country of Origin, Autographed or Vintage (their names and every value were
+checked against eBay's taxonomy on all 16 sites, but no listing with them was sent), whether an
+update of a live or scheduled listing's offer takes them, jobs of several sessions running against real eBay at
+once, the Marketplaces page in the real window (looked at in the browser demo, English, light and dark; the
+other seven languages' new texts weren't looked at),
 a scheduled listing on real eBay (no account that can publish was at hand: whether eBay takes `listingStartDate` as
 it is sent, what a waiting listing's offer reads as, whether an update moves a scheduled listing's start or
 removing one ends it, and whether Seller Hub lists it under Scheduled are all unseen),

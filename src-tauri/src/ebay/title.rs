@@ -170,7 +170,7 @@ pub fn normalized(titles: Vec<TitleTemplate>) -> Vec<TitleTemplate> {
 }
 
 /// Whether the features name an autograph: "Auto", "Autograph", "On-Card Auto".
-fn autographed(card: &CardFields) -> bool {
+pub(crate) fn autographed(card: &CardFields) -> bool {
     words(&card.features).iter().any(|w| w.starts_with("auto"))
 }
 
@@ -599,6 +599,8 @@ pub fn samples() -> Vec<ItemSummary> {
             title: String::new(),
             stage: None,
             ebay: None,
+            listing_plan: Default::default(),
+            ebay_sent: None,
             market_range: None,
         };
     let card = |fields: [&str; 10]| {

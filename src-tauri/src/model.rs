@@ -979,8 +979,98 @@ pub struct ItemSummary {
     pub stage: Option<Stage>,
     /// The card's eBay listing, once one was attempted.
     pub ebay: Option<EbayListing>,
+    /// What the user set for its eBay listing apart from the card itself.
+    #[serde(default)]
+    pub listing_plan: ListingPlan,
+    /// Its listing as eBay was last sent it (`ebay::listing::fingerprint`). The UI is told only whether it has
+    /// changed since, with the listing's preview.
+    #[serde(skip)]
+    pub ebay_sent: Option<String>,
     /// What its active eBay listings ask, once they were searched.
     pub market_range: Option<PriceRange>,
+}
+
+/// What the user set for a card's eBay listing apart from the card itself (`items.ebay_plan`, JSON). Every part
+/// is plain and may be missing, so a plan a newer version wrote still reads.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ListingPlan {
+    /// The price asked, in `currency`: the one of the site the card is listed on, or would be. `None`: its
+    /// offer's price, else the card's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub price: Option<f64>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub currency: String,
+    /// The condition an ungraded card is listed in (a `CardCondition`); empty: not chosen, which lists it as
+    /// the first of them.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub condition: String,
+    /// A few words of the seller's on an ungraded card's condition (eBay's condition description).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub condition_note: String,
+    /// Buyers may make an offer (eBay's Best Offer).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub best_offer: bool,
+    /// An offer of this share of the price or more is accepted at once, and one under `decline_percent` is
+    /// declined at once; without them the seller answers each. Shares, not amounts: they follow the price.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accept_percent: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decline_percent: Option<f64>,
+    /// The shipping (fulfillment) policy this listing is sold under, one of `shipping_site`'s; empty: the one
+    /// in Settings.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub shipping_policy: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub shipping_site: String,
+    /// The language the card is printed in: an ISO code of `ebay::lists::LANGUAGES` ("ja"), sent in the site's
+    /// word for it. Empty: not said.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub language: String,
+    /// Where the card was made: an ISO code of `ebay::lists::COUNTRIES` ("JP"). Empty: not said.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub country: String,
+    /// Whether the card is signed. `None`: as its features say (yes for an autograph, nothing otherwise).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub autographed: Option<bool>,
+    /// eBay's "Vintage". `None`: not said.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vintage: Option<bool>,
+}
+
+impl ListingPlan {
+    /// The price asked, when it is one in `currency`.
+    pub fn price_in(&self, currency: &str) -> Option<f64> {
+        self.price.filter(|_| self.currency == currency)
+    }
+
+    /// The condition chosen for the card, if one was.
+    pub fn condition(&self) -> Option<CardCondition> {
+        (!self.condition.is_empty()).then(|| CardCondition::parse(&self.condition))
+    }
+
+    /// The listing's own shipping policy on `site`, if it has one there.
+    pub fn shipping_on(&self, site: &str) -> Option<&str> {
+        (!self.shipping_policy.is_empty() && self.shipping_site == site)
+            .then_some(self.shipping_policy.as_str())
+    }
+
+    /// What Best Offer accepts and declines at once for a listing at `price`: amounts under the price, the
+    /// declined one under the accepted one. `None`: buyers can't make offers.
+    pub fn offers_at(&self, price: f64) -> Option<(Option<f64>, Option<f64>)> {
+        if !self.best_offer {
+            return None;
+        }
+        let share = |percent: Option<f64>| {
+            percent
+                .filter(|p| p.is_finite() && *p > 0.0 && *p < 100.0)
+                .map(|p| (price * p).round() / 100.0)
+                .filter(|amount| *amount > 0.0 && *amount < price)
+        };
+        let accept = share(self.accept_percent);
+        let decline = share(self.decline_percent).filter(|d| accept.is_none_or(|a| *d < a));
+        Some((accept, decline))
+    }
 }
 
 impl ItemSummary {
@@ -1165,6 +1255,10 @@ pub struct CardQuery {
     pub collection_id: Option<i64>,
     /// Only cards kept at this location; `Some(NO_GROUP)` = without one.
     pub location_id: Option<i64>,
+    /// Where the card is on eBay: `on_ebay` (prepared, scheduled or live), `prepared` (an unpublished
+    /// listing), `scheduled`, `live`, `ended`, `off_ebay` (none of the first three), `refused` (eBay's last
+    /// answer for it was an error); anything else = any (`db::on_ebay`).
+    pub ebay: String,
 }
 
 /// In a `CardQuery`: the cards in no collection, or kept nowhere. No row has this id.
@@ -1222,6 +1316,9 @@ pub struct SavedView {
     pub name: String,
     #[serde(flatten)]
     pub query: CardQuery,
+    /// Which of the page's tables shows the cards: `listings` (each card as its eBay listing), anything else =
+    /// the cards' own. Plain text, as a query's parts are.
+    pub layout: String,
 }
 
 /// A collection or a location with how many identified cards in stock it has.

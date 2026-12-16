@@ -103,8 +103,15 @@ const messages: Messages<typeof en> = {
     tooSoon: "Elige una hora al menos 5 minutos posterior a la actual.",
     tooLate: "eBay programa un anuncio con 3 semanas de antelación como máximo.",
     move: {
-      title: "Cambiar cuándo se activa",
-      text: "El anuncio pasa a estar activo en eBay a la nueva hora. Hasta entonces los compradores no lo ven.",
+      title: {
+        one: "Cambiar cuándo se activa",
+        other: "Cambiar cuándo se activan",
+      },
+      text: {
+        one: "El anuncio pasa a estar activo en eBay a la nueva hora. Hasta entonces los compradores no lo ven.",
+        other:
+          "{count} anuncios pasan a estar activos en eBay a la nueva hora. Hasta entonces los compradores no los ven.",
+      },
       confirm: "Cambiar inicio",
     },
   },
@@ -142,6 +149,7 @@ const messages: Messages<typeof en> = {
       refresh: "comprobando anuncios",
       remove: "quitando",
       working: "trabajando",
+      update: "actualizando anuncios",
     },
     running: "eBay: {job}…",
     runningProgress: "eBay: {job} {done}/{total}…",

@@ -36,9 +36,9 @@ const messages: Messages<typeof en> = {
     starting: "Démarrage…",
     createDrafts: { one: "Préparer {count} annonce", other: "Préparer {count} annonces" },
     intro:
-      "Chaque carte est enregistrée sur {site} comme une annonce non publiée, avec ses images, à prix fixe en {currency}. eBay ne l’affiche nulle part tant qu’elle n’est pas publiée, pas même parmi vos brouillons : vérifiez les annonces ici, puis publiez-les depuis la session. Le prix de la carte est repris quand il est en {currency}.",
+      "Chaque carte est enregistrée sur {site} comme une annonce non publiée, avec ses images, à prix fixe en {currency}. eBay ne l’affiche nulle part tant qu’elle n’est pas publiée, pas même parmi vos brouillons : vérifiez les annonces ici, puis publiez-les depuis la session ou depuis la page Places de marché. Le prix de la carte est repris quand il est en {currency}.",
     introSandbox:
-      "Chaque carte est enregistrée dans la sandbox d’eBay ({site}) comme une annonce non publiée, avec ses images, à prix fixe en {currency}. eBay ne l’affiche nulle part tant qu’elle n’est pas publiée, pas même parmi vos brouillons : vérifiez les annonces ici, puis publiez-les depuis la session. Le prix de la carte est repris quand il est en {currency}.",
+      "Chaque carte est enregistrée dans la sandbox d’eBay ({site}) comme une annonce non publiée, avec ses images, à prix fixe en {currency}. eBay ne l’affiche nulle part tant qu’elle n’est pas publiée, pas même parmi vos brouillons : vérifiez les annonces ici, puis publiez-les depuis la session ou depuis la page Places de marché. Le prix de la carte est repris quand il est en {currency}.",
     condition: "État des cartes non gradées",
     gradedNote: "Les cartes dans un slab gradé sont mises en vente avec leur gradeur et leur note.",
     loadingCards: "Chargement des cartes…",
@@ -50,6 +50,74 @@ const messages: Messages<typeof en> = {
     draft: "Déjà sur eBay, non publiée — la remettre en vente met l’annonce à jour · {note}",
     scheduled: "Déjà programmée sur eBay — la remettre en vente met l’annonce à jour · {note}",
     elsewhere: "Sur {site} : retirez-la de là-bas pour la mettre en vente ici",
+  },
+  state: {
+    error: "Erreur",
+    changed: "Modifiée",
+    changedHint:
+      "Modifiée ici depuis qu’eBay a reçu cette annonce. « Mettre à jour sur eBay » envoie les modifications ; la publication d’une annonce non publiée les envoie d’abord.",
+  },
+  options: {
+    open: "Options de l’annonce",
+    title: {
+      one: "Options de {count} annonce",
+      other: "Options de {count} annonces",
+    },
+    titleOne: "Options de l’annonce de #{seq}",
+    hint: "Conservé dans Cardloader. Une annonce déjà sur eBay est marquée « modifiée » jusqu’à sa mise à jour là-bas ; une annonce non publiée est d’abord mise à jour quand vous la publiez.",
+    keep: "Laisser tel quel",
+    done: {
+      one: "{count} annonce modifiée",
+      other: "{count} annonces modifiées",
+    },
+    none: "Rien n’a changé",
+    price: {
+      label: "Prix ({currency})",
+      set: "Un prix",
+      percent: "À partir du prix de la carte",
+      percentOf: "<field></field> % du prix de la carte",
+      change: "Augmenter ou baisser",
+      changeBy: "de <field></field> % (−10 le baisse)",
+      skipped: {
+        one: "{count} carte n’a pas de prix en {currency} comme point de départ et reste telle quelle",
+        other: "{count} cartes n’ont pas de prix en {currency} comme point de départ et restent telles quelles",
+      },
+    },
+    condition: {
+      label: "État (non gradée)",
+      note: "Description",
+      notePlaceholder: "Quelques mots sur l’état, p. ex. léger blanchiment au dos",
+    },
+    offers: {
+      label: "Offre directe",
+      off: "Non",
+      on: "Oui",
+      none: "Pas d’offres",
+      allowed: "Les acheteurs peuvent faire une offre",
+      accept: "Accepter aussitôt à partir de <field></field> % du prix",
+      acceptLabel: "Pourcentage du prix accepté aussitôt",
+      decline: "Refuser aussitôt en dessous de <field></field> % du prix",
+      declineLabel: "Pourcentage du prix en dessous duquel l’offre est refusée",
+      hint: "De 1 à 99, le second inférieur au premier. Un champ vide vous laisse répondre à ces offres.",
+      accepts: "Les offres de {amount} ({percent} %) ou plus sont acceptées aussitôt.",
+      declines: "Les offres inférieures à {amount} ({percent} %) sont refusées aussitôt.",
+      asks: "Vous répondez vous-même aux autres offres.",
+    },
+    shipping: {
+      label: "Conditions de livraison",
+      usual: "Comme dans les Réglages",
+      failed: "Vos conditions de livraison n’ont pas pu être lues sur eBay : {error}",
+    },
+    specifics: {
+      label: "Caractéristiques de l’objet",
+      language: "Langue",
+      country: "Pays d’origine",
+      autographed: "Signée",
+      vintage: "Vintage",
+      notSaid: "Non précisé",
+      byFeatures: "Selon les caractéristiques de la carte",
+      hint: "Pour les cartes à collectionner et les cartes de sport ; eBay les reçoit dans la langue de son site. Le fabricant est la Marque de la carte, et une carte dont les Caractéristiques indiquent « Auto » est annoncée comme signée : Modifier… change les deux.",
+    },
   },
 };
 export default messages;

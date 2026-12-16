@@ -12,7 +12,7 @@ use serde_json::{json, Map, Value};
 use crate::ebay::sites::{site_of, Site, Words};
 use crate::ebay::title;
 pub use crate::model::CardCondition;
-use crate::model::{EbayListing, ItemSummary, SlabLabel, TitleField, TitleTemplate};
+use crate::model::{EbayListing, EbayStatus, ItemSummary, SlabLabel, TitleField, TitleTemplate};
 use crate::settings::EbaySettings;
 use crate::ximilar::recognition::{SPORTS, TCG_GAMES};
 
@@ -20,6 +20,8 @@ use crate::ximilar::recognition::{SPORTS, TCG_GAMES};
 pub const MAX_BATCH: usize = 25;
 pub const MAX_TITLE: usize = 80;
 const MAX_ASPECT: usize = 65;
+/// eBay's limit for a condition description.
+pub const MAX_CONDITION_NOTE: usize = 1000;
 const MAX_SKU: usize = 50;
 const MAX_CERT: usize = 30;
 
@@ -352,6 +354,15 @@ fn clip(text: &str, limit: usize) -> String {
 /// (eBay retired those); a comic's stay here, as comics have no descriptors. The year is the only one of them eBay
 /// reads as a number (`year_made`); a sports card's season has a specific of its own.
 pub fn aspects(item: &ItemSummary, listing: &Listing, words: &Words) -> Map<String, Value> {
+    specifics(item, listing, words)
+        .into_iter()
+        .map(|(name, value)| (name, json!([value])))
+        .collect()
+}
+
+/// The item specifics a listing gets, by name, in the order a seller reads them: those with a value, each cut
+/// to what eBay takes.
+pub fn specifics(item: &ItemSummary, listing: &Listing, words: &Words) -> Vec<(String, String)> {
     let card = &item.card;
     let w = words;
     let pairs: Vec<(&str, String)> = match listing.kind {
@@ -361,7 +372,10 @@ pub fn aspects(item: &ItemSummary, listing: &Listing, words: &Words) -> Map<Stri
             (w.set, card.set_name.clone()),
             (w.card_number, card.card_number.clone()),
             (w.year, year_made(&card.year)),
-        ],
+        ]
+        .into_iter()
+        .chain(about_the_card(item, w))
+        .collect(),
         Kind::Sport => vec![
             (w.sport, w.sport_value(&card.subcategory)),
             (w.player, card.name.clone()),
@@ -369,7 +383,10 @@ pub fn aspects(item: &ItemSummary, listing: &Listing, words: &Words) -> Map<Stri
             (w.card_number, card.card_number.clone()),
             (w.year, year_made(&card.year)),
             (w.season, season_of(&card.year).unwrap_or_default()),
-        ],
+        ]
+        .into_iter()
+        .chain(about_the_card(item, w))
+        .collect(),
         Kind::Comic => {
             let year = year_of(&card.year);
             let era = year
@@ -398,8 +415,33 @@ pub fn aspects(item: &ItemSummary, listing: &Listing, words: &Words) -> Map<Stri
     pairs
         .into_iter()
         .filter(|(_, v)| !v.trim().is_empty())
-        .map(|(k, v)| (k.to_string(), json!([clip(&v, MAX_ASPECT)])))
+        .map(|(k, v)| (k.to_string(), clip(&v, MAX_ASPECT)))
         .collect()
+}
+
+/// What trading and sports cards say of the card itself, beyond which card it is: who made it (its `brand`), and
+/// what the seller chose for the listing (`ListingPlan`): its language and country of origin in the site's
+/// words for their codes, whether it is signed (its features say so too) and whether it is vintage. A part
+/// nobody gave is left out, never guessed. Comics get none: their category's names weren't read from eBay.
+fn about_the_card(item: &ItemSummary, w: &Words) -> Vec<(&'static str, String)> {
+    let plan = &item.listing_plan;
+    let said = |yes: bool| w.yes_no(yes).to_string();
+    let signed = plan
+        .autographed
+        .or_else(|| title::autographed(&item.card).then_some(true));
+    vec![
+        (w.manufacturer, item.card.brand.clone()),
+        (
+            w.language,
+            w.language_of(&plan.language).unwrap_or_default().into(),
+        ),
+        (
+            w.country,
+            w.country_of(&plan.country).unwrap_or_default().into(),
+        ),
+        (w.autographed, signed.map(said).unwrap_or_default()),
+        (w.vintage, plan.vintage.map(said).unwrap_or_default()),
+    ]
 }
 
 /// A card's year as eBay's "Year Manufactured" takes it. That is a whole number on every site, and a listing
@@ -561,7 +603,7 @@ pub fn inventory_item(
     images: &[String],
 ) -> Value {
     let (condition, descriptors) = condition(listing, ungraded);
-    json!({
+    let mut body = json!({
         "sku": sku,
         "locale": site.locale,
         "product": {
@@ -573,18 +615,43 @@ pub fn inventory_item(
         "condition": condition,
         "conditionDescriptors": descriptors,
         "availability": {"shipToLocationAvailability": {"quantity": 1}},
-    })
+    });
+    // eBay takes a description of the condition only for used items, which an ungraded card is listed as; a
+    // slab's condition is its grade.
+    let note = clip(&item.listing_plan.condition_note, MAX_CONDITION_NOTE);
+    if listing.graded.is_none() && !note.is_empty() {
+        body["conditionDescription"] = json!(note);
+    }
+    body
 }
 
-/// An offer for one card at `price`, fixed price until it sells.
+/// An offer for one card on `site` at `price`, fixed price until it sells.
 pub fn offer(
     item: &ItemSummary,
     listing: &Listing,
     sku: &str,
     cfg: &EbaySettings,
+    site: &Site,
     price: f64,
 ) -> Value {
-    let site = site_of(&cfg.marketplace);
+    let plan = &item.listing_plan;
+    let money = |amount: f64| json!({"value": format!("{amount:.2}"), "currency": site.currency});
+    let mut policies = json!({
+        "fulfillmentPolicyId": plan.shipping_on(site.id).unwrap_or(&cfg.fulfillment_policy_id),
+        "paymentPolicyId": cfg.payment_policy_id,
+        "returnPolicyId": cfg.return_policy_id,
+    });
+    // Only where offers are taken: an update replaces the offer, so leaving the terms out ends them.
+    if let Some((accept, decline)) = plan.offers_at(price) {
+        let mut terms = json!({"bestOfferEnabled": true});
+        if let Some(amount) = accept {
+            terms["autoAcceptPrice"] = money(amount);
+        }
+        if let Some(amount) = decline {
+            terms["autoDeclinePrice"] = money(amount);
+        }
+        policies["bestOfferTerms"] = terms;
+    }
     json!({
         "sku": sku,
         "marketplaceId": site.id,
@@ -593,14 +660,71 @@ pub fn offer(
         "categoryId": listing.kind.category(),
         "listingDescription": description(item, listing, site.words),
         "listingDuration": "GTC",
-        "listingPolicies": {
-            "fulfillmentPolicyId": cfg.fulfillment_policy_id,
-            "paymentPolicyId": cfg.payment_policy_id,
-            "returnPolicyId": cfg.return_policy_id,
-        },
+        "listingPolicies": policies,
         "merchantLocationKey": cfg.location_key,
-        "pricingSummary": {"price": {"value": format!("{price:.2}"), "currency": site.currency}},
+        "pricingSummary": {"price": money(price)},
     })
+}
+
+/// The price the card's listing is to have on `site`: the one asked for it, else its offer's, else the card's
+/// own; each only when it is in the site's currency (the user sets a price there otherwise).
+pub fn asking(item: &ItemSummary, site: &Site) -> Option<f64> {
+    let offered = item.ebay.as_ref().filter(|e| e.currency == site.currency);
+    item.listing_plan
+        .price_in(site.currency)
+        .or(offered.and_then(|e| e.price))
+        .or(item.price_in(site.currency))
+        .filter(|p| p.is_finite() && *p > 0.0)
+        .map(|p| (p * 100.0).round() / 100.0)
+}
+
+/// The condition an ungraded card is listed in: the one chosen for it, else the first.
+pub fn condition_of(item: &ItemSummary) -> CardCondition {
+    item.listing_plan.condition().unwrap_or_default()
+}
+
+/// What a listing says, in a few characters: the inventory item and the offer eBay is sent for it, without what
+/// is the card's and not the listing's wording (its SKU, its pictures). Kept when eBay takes the listing
+/// (`items.ebay_sent`); a listing whose fingerprint is another now has changed since.
+pub fn fingerprint(
+    item: &ItemSummary,
+    listing: &Listing,
+    cfg: &EbaySettings,
+    site: &Site,
+    ungraded: CardCondition,
+    price: f64,
+) -> String {
+    use sha2::{Digest, Sha256};
+    let said = json!([
+        inventory_item(item, listing, "", site, ungraded, &[]),
+        offer(item, listing, "", cfg, site, price),
+    ]);
+    let digest = Sha256::digest(said.to_string().as_bytes());
+    digest.iter().take(8).map(|b| format!("{b:02x}")).collect()
+}
+
+/// Whether the card's listing on eBay says something else than it would now: its title, item specifics,
+/// condition, price or the policies it is sold under changed since eBay was sent it. Never for a listing
+/// prepared before fingerprints were kept, one on another site than the one sold on (its policies aren't
+/// `cfg`'s), a card that is no longer on eBay, or one that can't be listed.
+pub fn changed(item: &ItemSummary, titles: &[TitleTemplate], cfg: &EbaySettings) -> bool {
+    let (Some(sent), Some(on)) = (item.ebay_sent.as_deref(), item.ebay.as_ref()) else {
+        return false;
+    };
+    let site = site_of(&cfg.marketplace);
+    let listed = matches!(
+        on.status,
+        Some(EbayStatus::Draft | EbayStatus::Scheduled | EbayStatus::Listed)
+    );
+    if !listed || on.marketplace != site.id {
+        return false;
+    }
+    match (plan(item, titles), asking(item, site)) {
+        (Ok(listing), Some(price)) => {
+            fingerprint(item, &listing, cfg, site, condition_of(item), price) != sent
+        }
+        _ => false,
+    }
 }
 
 /// A listing's start as eBay's `listingStartDate` takes it: UTC, to the second.
@@ -631,7 +755,7 @@ pub fn starting_at(mut offer: Value, start: Option<chrono::DateTime<chrono::Utc>
     offer
 }
 
-/// One card in the "List on eBay" dialog.
+/// A card as its eBay listing: a row of the "List on eBay" dialog, and of the Cards page's listings.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Preview {
@@ -645,13 +769,38 @@ pub struct Preview {
     pub left_out: Vec<TitleField>,
     pub category: Option<String>,
     pub condition: Option<String>,
+    /// The item specifics it gets, in `site`'s language.
+    pub specifics: Vec<Specific>,
     /// The price it is offered at, else the card's own, in `currency`.
     pub price: Option<f64>,
-    /// The selling site's currency: the price's, and the one the dialog asks for.
+    /// The site the listing is on, or would go to (`Site::id`).
+    pub site: String,
+    /// That site's currency: the price's.
     pub currency: String,
     pub ebay: Option<EbayListing>,
+    /// Its listing on eBay says something else than it would now (`changed`): publishing it, or preparing it
+    /// again, updates eBay.
+    pub changed: bool,
+    /// An ungraded card (or comic): the condition chosen for it (a `CardCondition`), empty when none was, and
+    /// it is listed in the first. `None`: graded, its condition is the slab's.
+    pub ungraded: Option<String>,
     /// Why it can't be listed.
     pub problem: Option<String>,
+}
+
+/// One item specific of a listing.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Specific {
+    pub name: String,
+    pub value: String,
+}
+
+/// The site a card's listing is on: the one its offer was made on (an offer stays on its site), else `selling`.
+pub fn site_for(item: &ItemSummary, selling: &'static Site) -> &'static Site {
+    item.ebay
+        .as_ref()
+        .filter(|e| e.status.is_some())
+        .map_or(selling, |e| site_of(&e.marketplace))
 }
 
 impl Preview {
@@ -665,18 +814,17 @@ impl Preview {
     }
 }
 
-/// How the card would be listed on `site`. A price in another currency isn't one there: the user sets it.
-pub fn preview(item: &ItemSummary, titles: &[TitleTemplate], site: &Site) -> Preview {
+/// How the card would be listed on `site`, under `cfg`'s policies. A price in another currency isn't one
+/// there: the user sets it.
+pub fn preview(
+    item: &ItemSummary,
+    titles: &[TitleTemplate],
+    site: &Site,
+    cfg: &EbaySettings,
+) -> Preview {
     let planned = plan(item, titles);
     let (custom_title, left_out) = Preview::titled(&planned);
-    let price = item
-        .ebay
-        .as_ref()
-        .filter(|e| e.currency == site.currency)
-        .and_then(|e| e.price)
-        .or(item.price_in(site.currency))
-        .filter(|p| p.is_finite() && *p > 0.0)
-        .map(|p| (p * 100.0).round() / 100.0);
+    let price = asking(item, site);
     Preview {
         item_id: item.id,
         seq: item.seq,
@@ -692,9 +840,24 @@ pub fn preview(item: &ItemSummary, titles: &[TitleTemplate], site: &Site) -> Pre
             .ok()
             .map(|l| l.kind.category_name().to_string()),
         condition: planned.as_ref().ok().map(Listing::condition_label),
+        specifics: planned.as_ref().map_or_else(
+            |_| Vec::new(),
+            |l| {
+                specifics(item, l, site.words)
+                    .into_iter()
+                    .map(|(name, value)| Specific { name, value })
+                    .collect()
+            },
+        ),
         price,
+        site: site.id.to_string(),
         currency: site.currency.to_string(),
         ebay: item.ebay.clone(),
+        changed: changed(item, titles, cfg),
+        ungraded: match &planned {
+            Ok(listing) if listing.graded.is_none() => Some(item.listing_plan.condition.clone()),
+            _ => None,
+        },
         problem: planned.err(),
     }
 }
@@ -711,7 +874,7 @@ mod tests {
     }
 
     fn preview(item: &ItemSummary) -> Preview {
-        super::preview(item, &[], US)
+        super::preview(item, &[], US, &EbaySettings::default())
     }
 
     /// Item specifics on ebay.com.
@@ -767,6 +930,8 @@ mod tests {
             title: String::new(),
             stage: None,
             ebay: None,
+            listing_plan: Default::default(),
+            ebay_sent: None,
             market_range: None,
         }
     }
@@ -956,7 +1121,7 @@ mod tests {
         let low = plan(&comic(Some(("CBCS", "1.8", "")))).unwrap();
         assert_eq!(low.graded.unwrap().grade, "1.8");
         assert_eq!(
-            offer(&slab, &graded, "cl-1", &EbaySettings::default(), 300.0)["categoryId"],
+            offer(&slab, &graded, "cl-1", &EbaySettings::default(), US, 300.0)["categoryId"],
             "259104"
         );
     }
@@ -992,6 +1157,93 @@ mod tests {
             "cl-1b4e28ba-de-a1b2c3"
         );
         assert_eq!(sku("s", &"f".repeat(80), US).len(), MAX_SKU);
+    }
+
+    /// Who made a card, its language, where it was made, whether it is signed and vintage: said only when
+    /// someone gave them, and in each site's own words.
+    #[test]
+    fn what_is_said_of_the_card_itself_is_in_the_sites_words() {
+        let mut card = card("sport", "Soccer", None);
+        let listing = plan(&card).unwrap();
+        let said = |card: &ItemSummary, site: &str| {
+            let all = super::aspects(card, &listing, site_of(site).words);
+            let of = |name: &str| all.get(name).map(|v| v[0].as_str().unwrap().to_string());
+            let w = site_of(site).words;
+            [
+                w.manufacturer,
+                w.language,
+                w.country,
+                w.autographed,
+                w.vintage,
+            ]
+            .map(of)
+        };
+        assert_eq!(said(&card, "EBAY_US"), [None, None, None, None, None]);
+        assert!(!on_us(&card, &listing).contains_key("Autographed"));
+
+        card.card.brand = "Panini".into();
+        card.card.features = "Prizm Auto".into();
+        card.listing_plan = crate::model::ListingPlan {
+            language: "ja".into(),
+            country: "US".into(),
+            vintage: Some(false),
+            ..Default::default()
+        };
+        let all = |values: [&str; 5]| values.map(|v| Some(v.to_string()));
+        assert_eq!(
+            said(&card, "EBAY_US"),
+            all(["Panini", "Japanese", "United States", "Yes", "No"])
+        );
+        let us = on_us(&card, &listing);
+        assert!(us.contains_key("Country of Origin") && !us.contains_key("Ursprungsland"));
+        let german = super::aspects(&card, &listing, site_of("EBAY_DE").words);
+        assert_eq!(german["Hersteller"], json!(["Panini"]));
+        assert_eq!(german["Sprache"], json!(["Japanisch"]));
+        assert_eq!(german["Ursprungsland"], json!(["USA"]));
+        assert_eq!(german["Mit Autogramm"], json!(["Ja"]));
+        assert_eq!(german["Vintage"], json!(["Nein"]));
+        assert_eq!(
+            said(&card, "EBAY_FR"),
+            all(["Panini", "Japonais", "États-Unis", "Oui", "Non"])
+        );
+        // ebay.be writes Dutch as ebay.nl does, but for who made the card.
+        assert_eq!(said(&card, "EBAY_NL")[0], Some("Panini".into()));
+        let belgian = super::aspects(&card, &listing, site_of("EBAY_BE").words);
+        assert_eq!(belgian["Fabrikant"], json!(["Panini"]));
+        assert!(!belgian.contains_key("Merk"));
+        assert_eq!(belgian["Gesigneerd"], json!(["Ja"]));
+        assert_eq!(
+            site_of("EBAY_BE").words.set,
+            site_of("EBAY_NL").words.set,
+            "the rest is ebay.nl's"
+        );
+
+        // What the seller says of the autograph goes before the card's features; a code a newer version kept
+        // says nothing here.
+        card.listing_plan.autographed = Some(false);
+        card.listing_plan.country = "QQ".into();
+        assert_eq!(
+            said(&card, "EBAY_PL"),
+            [
+                Some("Panini"),
+                Some("Japoński"),
+                None,
+                Some("Nie"),
+                Some("Nie")
+            ]
+            .map(|v| v.map(String::from))
+        );
+
+        // A trading card gets them too, a comic none.
+        let mut pokemon = self::card("tcg", "Pokemon", None);
+        pokemon.listing_plan.language = "ko".into();
+        let tcg = on_us(&pokemon, &plan(&pokemon).unwrap());
+        assert_eq!(tcg["Language"], json!(["Korean"]));
+        let mut book = comic(None);
+        book.listing_plan.language = "en".into();
+        book.card.brand = "Marvel".into();
+        let comic = on_us(&book, &plan(&book).unwrap());
+        assert!(!comic.contains_key("Language") && !comic.contains_key("Manufacturer"));
     }
 
     #[test]
@@ -1032,7 +1284,7 @@ mod tests {
             marketplace: "EBAY_DE".into(),
             ..Default::default()
         };
-        let offer = offer(&item, &listing, "cl-1-de-a", &cfg, 19.9);
+        let offer = offer(&item, &listing, "cl-1-de-a", &cfg, de, 19.9);
         assert_eq!(offer["marketplaceId"], "EBAY_DE");
         assert_eq!(offer["categoryId"], "183454");
         assert_eq!(
@@ -1040,7 +1292,7 @@ mod tests {
             json!({"value": "19.90", "currency": "EUR"})
         );
         // The card's euro price is its price there; on ebay.com it has none.
-        let on_de = super::preview(&item, &[], de);
+        let on_de = super::preview(&item, &[], de, &cfg);
         assert_eq!((on_de.price, &*on_de.currency), (Some(20.0), "EUR"));
         assert_eq!(preview(&item).price, None);
 
@@ -1075,7 +1327,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(setup_missing(&cfg), None);
-        let offer = offer(&item, &listing, "cl-1", &cfg, 12.5);
+        let offer = offer(&item, &listing, "cl-1", &cfg, US, 12.5);
         assert_eq!(
             offer["pricingSummary"]["price"],
             json!({"value": "12.50", "currency": "USD"})

@@ -35,9 +35,9 @@ const messages: Messages<typeof en> = {
     starting: "Iniciando…",
     createDrafts: { one: "Preparar {count} anuncio", other: "Preparar {count} anuncios" },
     intro:
-      "Cada carta se guarda en {site} como un anuncio sin publicar, con sus fotos y a precio fijo en {currency}. eBay no lo muestra en ningún sitio hasta que se publica, tampoco entre tus borradores: revisa los anuncios aquí y luego publícalos desde la sesión. Se usa el precio de la carta cuando está en {currency}.",
+      "Cada carta se guarda en {site} como un anuncio sin publicar, con sus fotos y a precio fijo en {currency}. eBay no lo muestra en ningún sitio hasta que se publica, tampoco entre tus borradores: revisa los anuncios aquí y luego publícalos desde la sesión o desde la página Mercados. Se usa el precio de la carta cuando está en {currency}.",
     introSandbox:
-      "Cada carta se guarda en el sandbox de eBay ({site}) como un anuncio sin publicar, con sus fotos y a precio fijo en {currency}. eBay no lo muestra en ningún sitio hasta que se publica, tampoco entre tus borradores: revisa los anuncios aquí y luego publícalos desde la sesión. Se usa el precio de la carta cuando está en {currency}.",
+      "Cada carta se guarda en el sandbox de eBay ({site}) como un anuncio sin publicar, con sus fotos y a precio fijo en {currency}. eBay no lo muestra en ningún sitio hasta que se publica, tampoco entre tus borradores: revisa los anuncios aquí y luego publícalos desde la sesión o desde la página Mercados. Se usa el precio de la carta cuando está en {currency}.",
     condition: "Estado de las cartas sin gradar",
     gradedNote: "Las cartas en un slab gradado se anuncian con su empresa de gradación y su nota.",
     loadingCards: "Cargando cartas…",
@@ -49,6 +49,74 @@ const messages: Messages<typeof en> = {
     draft: "Ya está en eBay sin publicar: anunciarla de nuevo actualiza el anuncio · {note}",
     scheduled: "Ya está programada en eBay: anunciarla de nuevo actualiza el anuncio · {note}",
     elsewhere: "En {site}: quítala de allí para anunciarla aquí",
+  },
+  state: {
+    error: "Error",
+    changed: "Cambiado",
+    changedHint:
+      "Ha cambiado aquí desde que eBay recibió este anuncio. «Actualizar en eBay» envía los cambios; al publicar un anuncio sin publicar se envían primero.",
+  },
+  options: {
+    open: "Opciones del anuncio",
+    title: {
+      one: "Opciones de {count} anuncio",
+      other: "Opciones de {count} anuncios",
+    },
+    titleOne: "Opciones del anuncio de #{seq}",
+    hint: "Se guarda en Cardloader. Un anuncio que ya está en eBay queda marcado como «cambiado» hasta que lo actualices allí; uno sin publicar se actualiza primero al publicarlo.",
+    keep: "Dejar como está",
+    done: {
+      one: "{count} anuncio cambiado",
+      other: "{count} anuncios cambiados",
+    },
+    none: "No ha cambiado nada",
+    price: {
+      label: "Precio ({currency})",
+      set: "Un precio",
+      percent: "A partir del precio de la carta",
+      percentOf: "<field></field> % del precio de la carta",
+      change: "Subir o bajar",
+      changeBy: "en un <field></field> % (−10 lo baja)",
+      skipped: {
+        one: "{count} carta no tiene precio en {currency} del que partir y se deja como está",
+        other: "{count} cartas no tienen precio en {currency} del que partir y se dejan como están",
+      },
+    },
+    condition: {
+      label: "Estado (sin gradear)",
+      note: "Descripción",
+      notePlaceholder: "Unas palabras sobre el estado, p. ej. ligero blanqueo en el reverso",
+    },
+    offers: {
+      label: "Mejor oferta",
+      off: "No",
+      on: "Sí",
+      none: "Sin ofertas",
+      allowed: "Los compradores pueden hacer ofertas",
+      accept: "Aceptar al instante desde el <field></field> % del precio",
+      acceptLabel: "Porcentaje del precio que se acepta al instante",
+      decline: "Rechazar al instante por debajo del <field></field> % del precio",
+      declineLabel: "Porcentaje del precio por debajo del cual se rechaza",
+      hint: "De 1 a 99, el segundo menor que el primero. Un campo vacío te deja responder a esas ofertas.",
+      accepts: "Las ofertas de {amount} ({percent} %) o más se aceptan al instante.",
+      declines: "Las ofertas por debajo de {amount} ({percent} %) se rechazan al instante.",
+      asks: "Al resto de ofertas respondes tú.",
+    },
+    shipping: {
+      label: "Política de envío",
+      usual: "Como en Ajustes",
+      failed: "No se pudieron leer tus políticas de envío de eBay: {error}",
+    },
+    specifics: {
+      label: "Características del artículo",
+      language: "Idioma",
+      country: "País de origen",
+      autographed: "Firmada",
+      vintage: "Vintage",
+      notSaid: "Sin indicar",
+      byFeatures: "Según las características de la carta",
+      hint: "Para cartas coleccionables y cartas deportivas; eBay las recibe en el idioma de su sitio. El fabricante es la Marca de la carta, y una carta cuyas Características dicen «Auto» se anuncia como firmada: Editar… cambia ambas.",
+    },
   },
 };
 export default messages;

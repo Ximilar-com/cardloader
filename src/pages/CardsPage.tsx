@@ -1,20 +1,29 @@
-// Every identified card of every local session: search, filter, totals, where cards are kept, the collection
-// they are in, whether they sold, and how many of each there are.
+// Every identified card of every local session, as two pages. Cards: search, filter, totals, where cards are
+// kept, the collection they are in, whether they sold, and how many of each there are. Marketplaces
+// (`MarketplacesPage`, the "listings" layout): each card as its eBay listing (title, category, price, options,
+// where it is on eBay), typed over in the row, and ticked cards are prepared, updated, published and taken off
+// eBay, whatever sessions they are of.
 
 import clsx from "clsx";
 import {
   Bookmark,
   BookmarkPlus,
   Bot,
+  CalendarClock,
   CircleQuestionMark,
   Check,
   Columns3,
   ExternalLink,
   Folder,
+  LoaderCircle,
   MapPin,
   Pencil,
+  RefreshCw,
   RotateCw,
   Search,
+  Send,
+  SlidersHorizontal,
+  Store,
   Tag,
   Trash2,
   Undo2,
@@ -24,6 +33,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import BulkEditDialog from "../components/BulkEditDialog";
 import DetailPanel from "../components/DetailPanel";
+import { ebayJobLabels, EbayListDialog, EbayPublishDialog, EbaySection } from "../components/Ebay";
 import {
   CardStock,
   CollectionDialog,
@@ -34,46 +44,73 @@ import {
   SoldDialog,
   useInventory,
 } from "../components/Inventory";
+import ListingOptionsDialog from "../components/ListingOptions";
 import Menu from "../components/Menu";
 import Modal, { ErrorNote } from "../components/Modal";
 import Select, { type SelectOption } from "../components/Select";
-import SessionTable from "../components/SessionTable";
+import { ConfirmDialog } from "../components/SessionActions";
+import SessionTable, { type TableEdit } from "../components/SessionTable";
 import { toast, toastError, turnUpright } from "../components/Toast";
 import {
   api,
   errorText,
   NO_GROUP,
+  onEbayProgress,
   onItemUpdated,
   type CardFilter,
   type CardGroup,
+  type CardLayout,
   type CardQuery,
   type CardSearch,
+  type EbayPreview,
+  type EbayProgress,
   type ItemDetail,
   type ItemSummary,
+  type OnEbay,
   type SavedView,
   type Stock,
 } from "../lib/api";
-import { CARD_COLUMNS, cardColumnLabel, cardColumns, USUAL_CARD_COLUMNS, type CardColumn } from "../lib/cardColumns";
-import { rowFromItem, sortRows, viewFromItem, type Sort, type SortKey } from "../lib/cardview";
+import {
+  cardColumnLabel,
+  cardColumns,
+  COLUMNS_OF,
+  NEED_LISTING,
+  USUAL_COLUMNS,
+  type CardColumn,
+} from "../lib/cardColumns";
+import { editOf, rowFromItem, sortRows, viewFromItem, type Sort, type SortKey } from "../lib/cardview";
 import { rich, useT } from "../i18n";
 import { amounts } from "../lib/format";
 import { SEARCH_FIELD } from "../lib/shortcuts";
 
 const FILTERS: CardFilter[] = ["all", "review", "graded", "duplicates", "agent"];
-const STOCKS: Stock[] = ["in_stock", "listed", "unlisted", "sold", "to_pick", "all"];
+// The Marketplaces page says where a card is on eBay with its own filter, so its stock has no "on eBay".
+const STOCKS: Record<CardLayout, Stock[]> = {
+  cards: ["in_stock", "listed", "unlisted", "sold", "to_pick", "all"],
+  listings: ["in_stock", "sold", "to_pick", "all"],
+};
+const ON_EBAY: OnEbay[] = ["", "off_ebay", "prepared", "scheduled", "live", "ended", "refused"];
 /** How many cards one search brings; "Show more" brings the next ones. */
 const PAGE = 1000;
 /** The Select value for "any collection" or "any location": no name is it. */
 const ANY = "\u0000";
 /** The page as it opens: the cards in stock. */
-const START: CardQuery = { text: "", filter: "all", stock: "in_stock", collectionId: null, locationId: null };
+const START: CardQuery = {
+  text: "",
+  filter: "all",
+  stock: "in_stock",
+  collectionId: null,
+  locationId: null,
+  ebay: "",
+};
 
 const sameQuery = (a: CardQuery, b: CardQuery) =>
   a.text.trim() === b.text.trim() &&
   a.filter === b.filter &&
   a.stock === b.stock &&
   a.collectionId === b.collectionId &&
-  a.locationId === b.locationId;
+  a.locationId === b.locationId &&
+  a.ebay === b.ebay;
 
 /** A saved view's search, whatever wrote it. */
 const queryOf = (v: SavedView): CardQuery => ({
@@ -82,10 +119,19 @@ const queryOf = (v: SavedView): CardQuery => ({
   stock: v.stock || "all",
   collectionId: v.collectionId ?? null,
   locationId: v.locationId ?? null,
+  ebay: v.ebay ?? "",
 });
+/** The table a saved view was looked at in. */
+const layoutOf = (v: SavedView): CardLayout => (v.layout === "listings" ? "listings" : "cards");
 
 export default function CardsPage() {
+  return <CardsView layout="cards" />;
+}
+
+/** The cards as one of the two pages: `cards`, or `listings` (Marketplaces). */
+export function CardsView({ layout }: { layout: CardLayout }) {
   const t = useT();
+  const listed = layout === "listings";
   // The Collections & Boxes page opens this one on a collection's or a box's cards.
   const from = useLocation().state as { collectionId?: number; locationId?: number } | null;
   const [query, setQuery] = useState<CardQuery>({
@@ -110,10 +156,22 @@ export default function CardsPage() {
   const [editing, setEditing] = useState<number[] | null>(null);
   const [collecting, setCollecting] = useState<number[] | null>(null);
   const [selling, setSelling] = useState<ItemSummary[] | null>(null);
-  /** The table's columns, as the settings keep them, and whether they are being chosen. */
-  const [columns, setColumns] = useState<CardColumn[]>(USUAL_CARD_COLUMNS);
+  /** The table's columns as the settings keep them, and whether they are being chosen. */
+  const [columns, setColumns] = useState<CardColumn[]>(USUAL_COLUMNS[layout]);
   const [choosing, setChoosing] = useState(false);
   const [savingView, setSavingView] = useState(false);
+  /** The cards as their eBay listings, read while a column shows one. */
+  const [listings, setListings] = useState<Map<number, EbayPreview>>(new Map());
+  const needListing = columns.some((c) => NEED_LISTING.includes(c));
+  /** The eBay jobs that run, of any sessions. */
+  const [jobs, setJobs] = useState<EbayProgress[]>([]);
+  /** Ticked cards whose listings are being prepared, published (or given another start) or taken off eBay. */
+  const [preparing, setPreparing] = useState<number[] | null>(null);
+  const [publishing, setPublishing] = useState<{ ids: number[]; scheduled?: string | null } | null>(null);
+  const [removing, setRemoving] = useState<number[] | null>(null);
+  /** The rows whose listing options are open, and the seller's shipping policies by id once eBay was asked. */
+  const [optioning, setOptioning] = useState<string[] | null>(null);
+  const [policies, setPolicies] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
     const timer = setTimeout(
@@ -135,9 +193,28 @@ export default function CardsPage() {
       .getSettings()
       .then((s) => {
         setViews(s.cardViews ?? []);
-        setColumns(cardColumns(s.cardColumns));
+        setColumns(cardColumns(listed ? s.listingColumns : s.cardColumns, layout));
       })
       .catch(() => {});
+  }, [layout, listed]);
+
+  // eBay's jobs: followed while they run, and a job that ends has changed which cards a search finds. What
+  // stopped one is its session's to say.
+  useEffect(() => {
+    api
+      .ebayJobs()
+      .then(setJobs)
+      .catch(() => {});
+    const un = onEbayProgress((p) => {
+      setJobs((list) => [...list.filter((j) => j.sessionId !== p.sessionId), ...(p.running ? [p] : [])]);
+      if (p.running) return;
+      setAsked((n) => n + 1);
+      api
+        .getSession(p.sessionId)
+        .then((s) => s.ebayError && toastError(`eBay: ${s.ebayError}`))
+        .catch(() => {});
+    });
+    return () => void un.then((f) => f());
   }, []);
 
   /** The next cards of the same search, after those shown. */
@@ -155,15 +232,22 @@ export default function CardsPage() {
   };
 
   const selectedRef = useRef<string | null>(null);
+  const needListingRef = useRef(false);
   useEffect(() => {
     selectedRef.current = selected;
-  }, [selected]);
+    needListingRef.current = needListing;
+  }, [selected, needListing]);
 
   // Edits, picks and accepts from here or elsewhere: patch the card, keep its session and copies; read the open
   // card again, so the panel (and what its buttons do) follows.
   useEffect(() => {
     const un = onItemUpdated((item) => {
       setResult((r) => r && { ...r, cards: r.cards.map((c) => (c.id === item.id ? { ...c, ...item } : c)) });
+      if (needListingRef.current)
+        api
+          .ebayPreviewCards([item.id])
+          .then(([now]) => now && setListings((all) => new Map(all).set(now.itemId, now)))
+          .catch(() => {});
       if (String(item.id) !== selectedRef.current) return;
       api
         .getItem(item.id)
@@ -175,13 +259,31 @@ export default function CardsPage() {
   }, []);
 
   const cards = useMemo(() => result?.cards ?? [], [result]);
+  // Which cards are shown, as one text: a card patched in place isn't a reason to read every listing again.
+  const shownIds = useMemo(() => cards.map((c) => c.id).join(","), [cards]);
+  useEffect(() => {
+    if (!needListing || !shownIds) return;
+    let alive = true;
+    api
+      .ebayPreviewCards(shownIds.split(",").map(Number))
+      .then((list) => alive && setListings(new Map(list.map((l) => [l.itemId, l]))))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [shownIds, needListing]);
   const rows = useMemo(
     () =>
       sortRows(
-        cards.map((c) => ({ ...rowFromItem(c), sessionName: c.sessionName, copies: c.copies })),
+        cards.map((c) => ({
+          ...rowFromItem(c),
+          sessionName: c.sessionName,
+          copies: c.copies,
+          listing: listings.get(c.id),
+        })),
         sort,
       ),
-    [cards, sort],
+    [cards, sort, listings],
   );
   const byId = useMemo(() => new Map(cards.map((c) => [String(c.id), c])), [cards]);
 
@@ -234,21 +336,55 @@ export default function CardsPage() {
       badge: <span className="text-xs text-faint tabular-nums">{g.cards}</span>,
     })),
   ];
-  // The view shown, when the search is one that was saved.
-  const view = views.find((v) => sameQuery(queryOf(v), query));
+  // This page's views, and the one shown when the search is one that was saved.
+  const pageViews = views.filter((v) => layoutOf(v) === layout);
+  const view = pageViews.find((v) => sameQuery(queryOf(v), query));
   const storeViews = (next: SavedView[]) => api.saveCardViews(next).then(setViews);
 
   const onSort = (key: SortKey) =>
     setSort((s) =>
-      s?.key !== key ? { key, desc: key === "price" || key === "grade" } : s.desc ? null : { key, desc: true },
+      s?.key !== key
+        ? { key, desc: key === "price" || key === "grade" || key === "listPrice" }
+        : s.desc
+          ? null
+          : { key, desc: true },
     );
+
+  // What eBay can be asked for the ticked cards.
+  const unsold = checkedCards.filter((c) => !c.sold);
+  const unpublished = checkedCards.filter((c) => c.ebay?.status === "draft");
+  const scheduled = checkedCards.filter((c) => c.ebay?.status === "scheduled");
+  const onEbay = checkedCards.filter((c) => c.ebay?.status && c.ebay.status !== "sold");
+  const changedOnEbay = checkedRows.filter((r) => r.listing?.changed).map((r) => Number(r.key));
+  const idsOf = (list: ItemSummary[]) => list.map((c) => c.id);
+  /** The Marketplaces table is typed in: a card's fields are the card's, the rest is its listing's. */
+  const tableEdit: TableEdit | undefined = listed
+    ? {
+        card: (row, field, value) => {
+          const card = byId.get(row.key);
+          return card ? api.updateItem(card.id, { ...editOf(card), [field]: value }) : Promise.resolve();
+        },
+        listing: (row, edit) => api.planListings([{ itemId: Number(row.key), ...edit }]),
+        options: (row) => setOptioning([row.key]),
+        policies,
+      }
+    : undefined;
+  const working = jobs.filter((j) => j.action !== "refresh");
+  const total = working.reduce((sum, j) => sum + j.total, 0);
+  const job = ebayJobLabels()[working.every((j) => j.action === working[0]?.action) ? (working[0]?.action ?? "") : ""];
 
   return (
     <div className="flex h-full">
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="border-b border-slate-200 px-6 pt-4 pb-3 dark:border-slate-800">
-          <div className="flex items-center gap-3">
-            <h1 className="flex-1 text-lg font-semibold">{t("cards.title")}</h1>
+          <div className="flex items-center gap-4">
+            <h1 className="text-lg font-semibold">{listed ? t("cards.market.title") : t("cards.title")}</h1>
+            {listed && (
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                eBay
+              </span>
+            )}
+            <span className="flex-1" />
             {result && (
               <span className="text-sm text-faint">
                 {rich(t("cards.total", { count: result.total }), {
@@ -263,79 +399,160 @@ export default function CardsPage() {
               </span>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-faint">{t("cards.intro")}</p>
+          <p className="mt-0.5 text-xs text-faint">{listed ? t("cards.market.intro") : t("cards.intro")}</p>
         </header>
+
+        {working.length > 0 && (
+          <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-1.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            <LoaderCircle className="h-3.5 w-3.5 animate-spin text-icon" />
+            <span className="flex-1 tabular-nums">
+              {total > 0
+                ? t("session.ebay.runningProgress", {
+                    job,
+                    done: working.reduce((sum, j) => sum + j.done, 0),
+                    total,
+                  })
+                : t("session.ebay.running", { job })}
+            </span>
+            <button
+              className="btn px-2 py-0.5 text-xs"
+              onClick={() => working.forEach((j) => void api.ebayCancel(j.sessionId))}
+              aria-label={t("session.ebay.stopLabel")}
+            >
+              {t("session.ebay.stop")}
+            </button>
+          </div>
+        )}
 
         {checkedRows.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-accent/5 px-4 py-2 text-sm dark:border-slate-800 dark:bg-accent/10">
             <span className="font-medium">{t("cards.selected", { count: checkedRows.length })}</span>
             <span className="flex-1" />
-            {checkedRows.some((r) => !r.reviewed || r.byAgent) && (
-              <button
-                className="btn px-2 py-1 text-xs"
-                onClick={() =>
-                  perSession(checkedCards, (s, ids) => api.reviewItems(s, ids))
-                    .then((n) => toast(t("cards.accepted", { count: n })))
-                    .catch(toastError)
-                }
-              >
-                <Check className="h-3.5 w-3.5" /> {t("cards.accept")}
-              </button>
+            {listed ? (
+              <>
+                <button className="btn px-2 py-1 text-xs" onClick={() => setOptioning(checkedRows.map((r) => r.key))}>
+                  <SlidersHorizontal className="h-3.5 w-3.5" /> {t("cards.market.options")}
+                </button>
+                <button
+                  className="btn px-2 py-1 text-xs"
+                  onClick={() => setEditing(checkedCards.map((c) => c.id))}
+                  title={t("titles.bulk.buttonTitle")}
+                >
+                  <Pencil className="h-3.5 w-3.5" /> {t("titles.bulk.button")}
+                </button>
+                <button
+                  className="btn px-2 py-1 text-xs"
+                  disabled={unsold.length === 0}
+                  onClick={() => setPreparing(idsOf(unsold))}
+                >
+                  <Store className="h-3.5 w-3.5" /> {t("cards.ebay.prepare", { count: unsold.length })}
+                </button>
+                {changedOnEbay.length > 0 && (
+                  <button
+                    className="btn px-2 py-1 text-xs"
+                    onClick={() => api.ebayUpdate(null, changedOnEbay).catch(toastError)}
+                    title={t("cards.market.updateTitle")}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" /> {t("cards.market.update", { count: changedOnEbay.length })}
+                  </button>
+                )}
+                <button
+                  className="btn px-2 py-1 text-xs"
+                  disabled={unpublished.length === 0}
+                  title={unpublished.length === 0 ? t("cards.ebay.nothingToPublish") : undefined}
+                  onClick={() => setPublishing({ ids: idsOf(unpublished) })}
+                >
+                  <Send className="h-3.5 w-3.5" /> {t("cards.ebay.publish", { count: unpublished.length })}
+                </button>
+                {scheduled.length > 0 && (
+                  <button
+                    className="btn px-2 py-1 text-xs"
+                    onClick={() =>
+                      setPublishing({ ids: idsOf(scheduled), scheduled: scheduled[0].ebay?.startsAt ?? "" })
+                    }
+                  >
+                    <CalendarClock className="h-3.5 w-3.5" /> {t("cards.ebay.reschedule", { count: scheduled.length })}
+                  </button>
+                )}
+                {onEbay.length > 0 && (
+                  <button className="btn btn-danger px-2 py-1 text-xs" onClick={() => setRemoving(idsOf(onEbay))}>
+                    <Trash2 className="h-3.5 w-3.5" /> {t("cards.ebay.remove", { count: onEbay.length })}
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                {checkedRows.some((r) => !r.reviewed || r.byAgent) && (
+                  <button
+                    className="btn px-2 py-1 text-xs"
+                    onClick={() =>
+                      perSession(checkedCards, (s, ids) => api.reviewItems(s, ids))
+                        .then((n) => toast(t("cards.accepted", { count: n })))
+                        .catch(toastError)
+                    }
+                  >
+                    <Check className="h-3.5 w-3.5" /> {t("cards.accept")}
+                  </button>
+                )}
+                {checkedRows.some((r) => r.accepted) && (
+                  <button
+                    className="btn px-2 py-1 text-xs"
+                    onClick={() =>
+                      perSession(checkedCards, (s, ids) => api.reviewItems(s, ids, false))
+                        .then((n) => toast(t("cards.unaccepted", { count: n })))
+                        .catch(toastError)
+                    }
+                    title={t("cards.unacceptTitle")}
+                  >
+                    <Undo2 className="h-3.5 w-3.5" /> {t("cards.unaccept")}
+                  </button>
+                )}
+                <button
+                  className="btn px-2 py-1 text-xs"
+                  onClick={() => setEditing(checkedCards.map((c) => c.id))}
+                  title={t("titles.bulk.buttonTitle")}
+                >
+                  <Pencil className="h-3.5 w-3.5" /> {t("titles.bulk.button")}
+                </button>
+                <button className="btn px-2 py-1 text-xs" onClick={() => setLocating(checkedCards)}>
+                  <MapPin className="h-3.5 w-3.5" /> {t("cards.setLocation")}
+                </button>
+                <button className="btn px-2 py-1 text-xs" onClick={() => setCollecting(checkedCards.map((c) => c.id))}>
+                  <Folder className="h-3.5 w-3.5" /> {t("inventory.collection.set")}
+                </button>
+                {checkedCards.some((c) => !c.sold) && (
+                  <button
+                    className="btn px-2 py-1 text-xs"
+                    onClick={() => setSelling(checkedCards.filter((c) => !c.sold))}
+                  >
+                    <Tag className="h-3.5 w-3.5" /> {t("inventory.sold.mark")}
+                  </button>
+                )}
+                {checkedCards.some((c) => c.sold) && (
+                  <button
+                    className="btn px-2 py-1 text-xs"
+                    onClick={() =>
+                      api
+                        .restockItems(checkedCards.filter((c) => c.sold).map((c) => c.id))
+                        .then((n) => {
+                          changed();
+                          toast(t("inventory.sold.restocked", { count: n }));
+                        })
+                        .catch(toastError)
+                    }
+                  >
+                    <Undo2 className="h-3.5 w-3.5" /> {t("inventory.sold.restock")}
+                  </button>
+                )}
+                <button
+                  className="btn px-2 py-1 text-xs"
+                  onClick={() => turnUpright(checkedCards.map((c) => c.id))}
+                  title={t("cards.turnUprightTitle")}
+                >
+                  <RotateCw className="h-3.5 w-3.5" /> {t("cards.turnUpright")}
+                </button>
+              </>
             )}
-            {checkedRows.some((r) => r.accepted) && (
-              <button
-                className="btn px-2 py-1 text-xs"
-                onClick={() =>
-                  perSession(checkedCards, (s, ids) => api.reviewItems(s, ids, false))
-                    .then((n) => toast(t("cards.unaccepted", { count: n })))
-                    .catch(toastError)
-                }
-                title={t("cards.unacceptTitle")}
-              >
-                <Undo2 className="h-3.5 w-3.5" /> {t("cards.unaccept")}
-              </button>
-            )}
-            <button
-              className="btn px-2 py-1 text-xs"
-              onClick={() => setEditing(checkedCards.map((c) => c.id))}
-              title={t("titles.bulk.buttonTitle")}
-            >
-              <Pencil className="h-3.5 w-3.5" /> {t("titles.bulk.button")}
-            </button>
-            <button className="btn px-2 py-1 text-xs" onClick={() => setLocating(checkedCards)}>
-              <MapPin className="h-3.5 w-3.5" /> {t("cards.setLocation")}
-            </button>
-            <button className="btn px-2 py-1 text-xs" onClick={() => setCollecting(checkedCards.map((c) => c.id))}>
-              <Folder className="h-3.5 w-3.5" /> {t("inventory.collection.set")}
-            </button>
-            {checkedCards.some((c) => !c.sold) && (
-              <button className="btn px-2 py-1 text-xs" onClick={() => setSelling(checkedCards.filter((c) => !c.sold))}>
-                <Tag className="h-3.5 w-3.5" /> {t("inventory.sold.mark")}
-              </button>
-            )}
-            {checkedCards.some((c) => c.sold) && (
-              <button
-                className="btn px-2 py-1 text-xs"
-                onClick={() =>
-                  api
-                    .restockItems(checkedCards.filter((c) => c.sold).map((c) => c.id))
-                    .then((n) => {
-                      changed();
-                      toast(t("inventory.sold.restocked", { count: n }));
-                    })
-                    .catch(toastError)
-                }
-              >
-                <Undo2 className="h-3.5 w-3.5" /> {t("inventory.sold.restock")}
-              </button>
-            )}
-            <button
-              className="btn px-2 py-1 text-xs"
-              onClick={() => turnUpright(checkedCards.map((c) => c.id))}
-              title={t("cards.turnUprightTitle")}
-            >
-              <RotateCw className="h-3.5 w-3.5" /> {t("cards.turnUpright")}
-            </button>
             <button
               className="btn btn-ghost px-1.5"
               onClick={() => setChecked(new Set())}
@@ -347,13 +564,19 @@ export default function CardsPage() {
         ) : (
           <div className="border-b border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-1.5 px-4 pt-2">
-              {FILTERS.map((key) => (
-                <Chip key={key} on={query.filter === key} onClick={() => search({ filter: key })}>
-                  {key === "review" && <CircleQuestionMark className="h-3.5 w-3.5" />}
-                  {key === "agent" && <Bot className="h-3.5 w-3.5" />}
-                  {t(`cards.filter.${key}`)}
-                </Chip>
-              ))}
+              {listed
+                ? ON_EBAY.map((key) => (
+                    <Chip key={key} on={query.ebay === key} onClick={() => search({ ebay: key })}>
+                      {t(`inventory.onEbay.${key || "any"}`)}
+                    </Chip>
+                  ))
+                : FILTERS.map((key) => (
+                    <Chip key={key} on={query.filter === key} onClick={() => search({ filter: key })}>
+                      {key === "review" && <CircleQuestionMark className="h-3.5 w-3.5" />}
+                      {key === "agent" && <Bot className="h-3.5 w-3.5" />}
+                      {t(`cards.filter.${key}`)}
+                    </Chip>
+                  ))}
               <span className="flex-1" />
               <label className="relative">
                 <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-icon" />
@@ -375,7 +598,7 @@ export default function CardsPage() {
                 aria-label={t("inventory.stock.label")}
                 value={query.stock}
                 onChange={(stock) => search({ stock })}
-                options={STOCKS.map((value) => ({ value, label: t(`inventory.stock.${value}`) }))}
+                options={STOCKS[layout].map((value) => ({ value, label: t(`inventory.stock.${value}`) }))}
               />
               <Select
                 className="w-48 py-1 text-sm"
@@ -406,7 +629,7 @@ export default function CardsPage() {
               <Menu
                 label={t("inventory.views.label")}
                 items={[
-                  ...views.map((v) => ({
+                  ...pageViews.map((v) => ({
                     label: v.name,
                     icon: v.id === view?.id ? Check : Bookmark,
                     onClick: () => search(queryOf(v)),
@@ -467,6 +690,7 @@ export default function CardsPage() {
               }
               sort={sort}
               onSort={onSort}
+              edit={tableEdit}
             />
           ) : (
             result && (
@@ -525,6 +749,21 @@ export default function CardsPage() {
                     .catch((e) => setError(errorText(e)))
               : undefined
           }
+          ebay={
+            detail.ebay && (
+              <EbaySection
+                listing={detail.ebay}
+                busy={jobs.some((j) => j.sessionId === detail.sessionId)}
+                onPublish={() =>
+                  setPublishing({
+                    ids: [detail.id],
+                    scheduled: detail.ebay?.status === "scheduled" ? (detail.ebay.startsAt ?? "") : null,
+                  })
+                }
+                onRemove={() => api.ebayRemove(null, [detail.id]).catch(toastError)}
+              />
+            )
+          }
           extra={
             <>
               <CardStock card={detail} collections={inventory?.collections ?? []} />
@@ -542,6 +781,33 @@ export default function CardsPage() {
 
       {editing && (
         <BulkEditDialog itemIds={editing} onClose={() => setEditing(null)} onDone={() => setChecked(new Set())} />
+      )}
+      {preparing && <EbayListDialog sessionId={null} itemIds={preparing} onClose={() => setPreparing(null)} />}
+      {publishing && (
+        <EbayPublishDialog
+          sessionId={null}
+          ids={publishing.ids}
+          count={publishing.ids.length}
+          scheduled={publishing.scheduled}
+          onClose={() => setPublishing(null)}
+        />
+      )}
+      {optioning && (
+        <ListingOptionsDialog
+          rows={rows.filter((r) => optioning.includes(r.key))}
+          onClose={() => setOptioning(null)}
+          onPolicies={(list) => setPolicies(new Map(list.map((p) => [p.id, p.name])))}
+        />
+      )}
+      {removing && (
+        <ConfirmDialog
+          title={t("cards.ebay.removeTitle", { count: removing.length })}
+          confirm={t("cards.ebay.removeConfirm")}
+          onClose={() => setRemoving(null)}
+          onConfirm={() => api.ebayRemove(null, removing).then(() => setRemoving(null))}
+        >
+          {t("cards.ebay.removeText")}
+        </ConfirmDialog>
       )}
       {locating && (
         <LabelDialog
@@ -574,8 +840,10 @@ export default function CardsPage() {
       {choosing && (
         <ColumnsDialog
           shown={columns}
+          all={COLUMNS_OF[layout]}
+          usual={USUAL_COLUMNS[layout]}
           onClose={() => setChoosing(false)}
-          onSave={(next) => api.saveCardColumns(next).then((kept) => setColumns(cardColumns(kept)))}
+          onSave={(next) => api.saveCardColumns(next, listed).then((kept) => setColumns(cardColumns(kept, layout)))}
         />
       )}
       {savingView && (
@@ -585,7 +853,9 @@ export default function CardsPage() {
           confirm={t("common.save")}
           onClose={() => setSavingView(false)}
           onSave={(name) =>
-            storeViews([...views, { ...query, id: "", name }]).then(() => toast(t("inventory.views.saved", { name })))
+            storeViews([...views, { ...query, layout, id: "", name }]).then(() =>
+              toast(t("inventory.views.saved", { name })),
+            )
           }
         />
       )}
@@ -612,10 +882,16 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 /** Chooses the columns of the table. The card itself (picture, number, name) is always shown. */
 function ColumnsDialog({
   shown,
+  all,
+  usual: usualColumns,
   onClose,
   onSave,
 }: {
   shown: CardColumn[];
+  /** The columns this table has. */
+  all: CardColumn[];
+  /** What this table shows until the user chooses. */
+  usual: CardColumn[];
   onClose: () => void;
   /** The chosen columns; null = the usual ones again. */
   onSave: (columns: CardColumn[] | null) => Promise<unknown>;
@@ -627,7 +903,7 @@ function ColumnsDialog({
     void onSave(columns)
       .then(onClose)
       .catch((e) => setError(errorText(e)));
-  const usual = CARD_COLUMNS.every((c) => chosen.has(c) === USUAL_CARD_COLUMNS.includes(c));
+  const usual = all.every((c) => chosen.has(c) === usualColumns.includes(c));
   return (
     <Modal
       title={t("inventory.columns.title")}
@@ -635,7 +911,7 @@ function ColumnsDialog({
       onClose={onClose}
       footer={
         <>
-          <button className="btn mr-auto" onClick={() => setChosen(new Set(USUAL_CARD_COLUMNS))} disabled={usual}>
+          <button className="btn mr-auto" onClick={() => setChosen(new Set(usualColumns))} disabled={usual}>
             {t("inventory.columns.reset")}
           </button>
           <button className="btn" onClick={onClose}>
@@ -644,7 +920,7 @@ function ColumnsDialog({
           <button
             className="btn btn-primary"
             // The usual ones are stored as no choice, so a later version's usual columns reach this user too.
-            onClick={() => save(usual ? null : CARD_COLUMNS.filter((c) => chosen.has(c)))}
+            onClick={() => save(usual ? null : all.filter((c) => chosen.has(c)))}
           >
             {t("common.save")}
           </button>
@@ -653,7 +929,7 @@ function ColumnsDialog({
     >
       <p className="mb-3 text-xs text-faint">{t("inventory.columns.hint")}</p>
       <ul className="space-y-1">
-        {CARD_COLUMNS.map((column) => (
+        {all.map((column) => (
           <li key={column}>
             <label className="flex items-center gap-2.5 rounded-md px-1 py-1 text-sm hover:bg-slate-50 dark:hover:bg-slate-900">
               <input

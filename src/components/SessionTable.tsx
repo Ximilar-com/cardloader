@@ -1,30 +1,58 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, Cloud, ImageOff } from "lucide-react";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
-import { NO_GROUP, type PriceRange, type SlabLabel } from "../lib/api";
+import { NO_GROUP, type EbayPreview, type ListingEdit, type PriceRange, type SlabLabel } from "../lib/api";
 import type { CardColumn } from "../lib/cardColumns";
-import type { Row, Sort, SortKey } from "../lib/cardview";
+import { listPrice, type Row, type Sort, type SortKey } from "../lib/cardview";
 import { day, grade, price, shortPrice } from "../lib/format";
-import { EbayBadge } from "./Ebay";
+import { EbayBadge, EbayState } from "./Ebay";
 import { CollectionBadge, SoldChip } from "./Inventory";
+import { conditions, parsePrice } from "./PricedCards";
 import StatusChip, { AcceptedMark, AgentMark, ConfidenceChip, EditedChip, PickedChip, ReviewMark } from "./StatusChip";
 import Tip from "./Tip";
+import { CustomTitleMark, leftOutText, TitleCount } from "./TitleParts";
+import { toastError } from "./Toast";
+
+/** A card's fields that are typed over in its row. */
+export type RowField = "name" | "setName" | "cardNumber" | "year" | "title";
+
+/** A table whose cells are typed over in place (the Marketplaces page's). */
+export interface TableEdit {
+  /** Saves a card's field; an empty title is the automatic one again. */
+  card: (row: Row, field: RowField, value: string) => Promise<unknown>;
+  /** Saves what its eBay listing asks. */
+  listing: (row: Row, edit: Omit<ListingEdit, "itemId">) => Promise<unknown>;
+  /** Opens the row's listing options (condition, Best Offer, shipping). */
+  options: (row: Row) => void;
+  /** The shipping policies' names by id, once they were read. */
+  policies?: Map<string, string>;
+}
 
 /** Card and set take the spare width, unless conditions or slabs need it: they are words, not a number. */
 function gridColumns(shown: CardColumn[], wordy: boolean, checks: boolean): string {
   const width: Record<CardColumn, string> = {
+    // A listing's title is read whole: 80 characters on two lines.
+    title: "minmax(260px,2.4fr)",
     set: wordy ? "minmax(100px,1fr)" : "minmax(110px,1.2fr)",
+    year: "72px",
     collection: "minmax(84px,0.7fr)",
     location: "minmax(84px,0.7fr)",
     session: "minmax(96px,0.9fr)",
+    category: "minmax(150px,1fr)",
+    specifics: "minmax(180px,1.6fr)",
+    condition: "minmax(140px,0.9fr)",
     match: "76px",
     price: "84px",
     ebay: "124px",
+    listPrice: "104px",
+    offers: "148px",
+    shipping: "minmax(104px,0.8fr)",
     grade: wordy ? "minmax(68px,0.6fr)" : "52px",
     slab: "minmax(72px,0.7fr)",
     sold: "104px",
+    listing: "132px",
     status: "136px",
   };
   return [
@@ -54,6 +82,7 @@ export default function SessionTable({
   onCheckAll,
   sort,
   onSort,
+  edit,
 }: {
   rows: Row[];
   selected: string | null;
@@ -81,6 +110,8 @@ export default function SessionTable({
   /** With `onSort`, the headers sort the rows (the caller orders them). */
   sort?: Sort | null;
   onSort?: (key: SortKey) => void;
+  /** With it, a card's name, set, number, year, listing title and price are typed over in the row. */
+  edit?: TableEdit;
 }) {
   const t = useT();
   const checks = !!onCheck;
@@ -159,12 +190,50 @@ export default function SessionTable({
         </Header>
         {shown.map((column) => {
           switch (column) {
+            case "title":
+              return (
+                <Header key={column} k="title" sort={sort} onSort={onSort}>
+                  {t("inventory.columns.listingTitle")}
+                </Header>
+              );
+            case "category":
+              return (
+                <Header key={column} k="category" sort={sort} onSort={onSort}>
+                  {t("inventory.columns.category")}
+                </Header>
+              );
+            case "specifics":
+              return <span key={column}>{t("inventory.columns.specifics")}</span>;
+            case "condition":
+              return (
+                <Header key={column} k="condition" sort={sort} onSort={onSort}>
+                  {t("inventory.columns.condition")}
+                </Header>
+              );
+            case "listPrice":
+              return (
+                <Header key={column} k="listPrice" sort={sort} onSort={onSort} right>
+                  {t("inventory.columns.listPrice")}
+                </Header>
+              );
+            case "listing":
+              return (
+                <Header key={column} k="listing" sort={sort} onSort={onSort}>
+                  {t("inventory.columns.listing")}
+                </Header>
+              );
             case "set":
               return (
                 <Header key={column} k="set" sort={sort} onSort={onSort}>
                   {t("sessions.table.setNo")}
                 </Header>
               );
+            case "year":
+              return <span key={column}>{t("inventory.columns.year")}</span>;
+            case "offers":
+              return <span key={column}>{t("inventory.columns.offers")}</span>;
+            case "shipping":
+              return <span key={column}>{t("inventory.columns.shipping")}</span>;
             case "collection":
               return (
                 <Header key={column} k="collection" sort={sort} onSort={onSort}>
@@ -264,14 +333,23 @@ export default function SessionTable({
                 <span className="text-xs text-faint tabular-nums">{r.seq}</span>
                 <span className="min-w-0">
                   <span className="flex min-w-0 items-center gap-1.5 font-medium" title={r.fullName}>
-                    <span className="truncate">
-                      {r.name ||
-                        (r.status === "done" ? (
-                          <span className="text-faint">{t("status.noMatch")}</span>
-                        ) : (
-                          <span className="text-faint">—</span>
-                        ))}
-                    </span>
+                    {edit ? (
+                      <EditText
+                        value={r.name}
+                        label={t("sessions.table.card")}
+                        onSave={(v) => edit.card(r, "name", v)}
+                        className="font-medium"
+                      />
+                    ) : (
+                      <span className="truncate">
+                        {r.name ||
+                          (r.status === "done" ? (
+                            <span className="text-faint">{t("status.noMatch")}</span>
+                          ) : (
+                            <span className="text-faint">—</span>
+                          ))}
+                      </span>
+                    )}
                     {r.sold && <SoldChip sale={r.sold} />}
                     {r.copies != null && r.copies > 1 && (
                       <Tip
@@ -305,8 +383,92 @@ export default function SessionTable({
                 </span>
                 {shown.map((column) => {
                   switch (column) {
-                    case "set":
+                    case "title":
                       return (
+                        <ListingTitle
+                          key={column}
+                          listing={r.listing}
+                          onSave={edit && ((v) => edit.card(r, "title", v))}
+                        />
+                      );
+                    case "year":
+                      return edit ? (
+                        <EditText
+                          key={column}
+                          value={r.year ?? ""}
+                          label={t("inventory.columns.year")}
+                          onSave={(v) => edit.card(r, "year", v)}
+                          className="text-slate-600 tabular-nums dark:text-slate-300"
+                        />
+                      ) : (
+                        <span key={column} className="truncate text-slate-600 tabular-nums dark:text-slate-300">
+                          {r.year || <span className="text-faint">—</span>}
+                        </span>
+                      );
+                    case "offers":
+                      return <Offers key={column} row={r} onOpen={edit && (() => edit.options(r))} />;
+                    case "shipping": {
+                      const own = r.plan?.shippingPolicy;
+                      return (
+                        <Opens key={column} onOpen={edit && (() => edit.options(r))}>
+                          {own ? (
+                            <span className="truncate">{edit?.policies?.get(own) ?? own}</span>
+                          ) : (
+                            <span className="truncate text-faint">{t("ebay.options.shipping.usual")}</span>
+                          )}
+                        </Opens>
+                      );
+                    }
+                    case "category":
+                      return (
+                        <span
+                          key={column}
+                          className="min-w-0 truncate text-slate-600 dark:text-slate-300"
+                          title={r.listing?.category ?? undefined}
+                        >
+                          {r.listing?.category ?? <span className="text-faint">—</span>}
+                        </span>
+                      );
+                    case "specifics":
+                      return <Specifics key={column} listing={r.listing} />;
+                    case "condition":
+                      return <ListedCondition key={column} row={r} onOpen={edit && (() => edit.options(r))} />;
+                    case "listPrice":
+                      return (
+                        <ListPrice
+                          key={column}
+                          row={r}
+                          onSave={
+                            edit &&
+                            ((v) => {
+                              const asked = v ? parsePrice(v) : 0;
+                              return asked == null
+                                ? Promise.reject(new Error(t("inventory.columns.badPrice")))
+                                : edit.listing(r, { price: asked });
+                            })
+                          }
+                        />
+                      );
+                    case "listing":
+                      return <EbayState key={column} listing={r.ebay} changed={r.listing?.changed} />;
+                    case "set":
+                      return edit ? (
+                        <span key={column} className="min-w-0 text-slate-600 dark:text-slate-300">
+                          <EditText
+                            value={r.setName}
+                            label={t("sessions.table.setNo")}
+                            onSave={(v) => edit.card(r, "setName", v)}
+                          />
+                          <EditText
+                            value={r.cardNumber}
+                            shown={
+                              <span className="text-xs text-faint">#{r.cardNumber || <span aria-hidden>…</span>}</span>
+                            }
+                            label={t("inventory.columns.number")}
+                            onSave={(v) => edit.card(r, "cardNumber", v.replace(/^#\s*/, ""))}
+                          />
+                        </span>
+                      ) : (
                         <span key={column} className="min-w-0 text-slate-600 dark:text-slate-300">
                           <span className="block truncate" title={r.setName}>
                             {r.setName || "—"}
@@ -453,6 +615,251 @@ function Header({
       {children}
       {active && <Arrow className="h-3 w-3" />}
     </button>
+  );
+}
+
+/** What an editable cell looks like under the pointer: a field to type in. */
+const EDITABLE =
+  "-mx-1 min-w-0 cursor-text rounded px-1 text-left hover:bg-white hover:ring-1 hover:ring-slate-300 dark:hover:bg-slate-950 dark:hover:ring-slate-700";
+
+/** A cell's text that is typed over in place: a click opens it, Enter or leaving it saves, Escape doesn't. */
+function EditText({
+  value,
+  shown,
+  label,
+  onSave,
+  className,
+  right,
+  counted,
+  clamp,
+}: {
+  value: string;
+  /** What the cell shows while it isn't typed in, where that isn't the value itself. */
+  shown?: ReactNode;
+  label: string;
+  onSave: (value: string) => Promise<unknown>;
+  className?: string;
+  right?: boolean;
+  /** A listing title: its length is counted while it is typed. */
+  counted?: boolean;
+  /** Shown on two lines instead of cut on one. */
+  clamp?: boolean;
+}) {
+  const t = useT();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  if (draft === null)
+    return (
+      <button
+        type="button"
+        className={clsx(
+          EDITABLE,
+          "max-w-full",
+          clamp ? "line-clamp-2" : "block truncate",
+          right && "ml-auto",
+          className,
+        )}
+        onClick={(e) => {
+          e.stopPropagation();
+          setDraft(value);
+        }}
+        title={`${label}: ${t("inventory.columns.editHint")}`}
+      >
+        {shown ?? (value || <span className="text-faint">—</span>)}
+      </button>
+    );
+  const commit = () => {
+    const next = draft.trim().replace(/\s+/g, " ");
+    if (next === value.trim()) return setDraft(null);
+    setSaving(true);
+    onSave(next)
+      .then(() => setDraft(null))
+      .catch(toastError)
+      .finally(() => setSaving(false));
+  };
+  return (
+    <span className="flex min-w-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+      <input
+        autoFocus
+        className={clsx("input min-w-0 flex-1 px-1.5 py-0.5 text-sm", right && "text-right tabular-nums")}
+        value={draft}
+        disabled={saving}
+        onChange={(e) => setDraft(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") commit();
+          else if (e.key === "Escape") setDraft(null);
+        }}
+        aria-label={label}
+      />
+      {counted && <TitleCount text={draft} />}
+    </span>
+  );
+}
+
+/** A cell that opens the row's listing options instead of the card. */
+function Opens({ onOpen, children }: { onOpen?: () => void; children: ReactNode }) {
+  const t = useT();
+  if (!onOpen) return <span className="flex min-w-0 text-slate-600 dark:text-slate-300">{children}</span>;
+  return (
+    <button
+      type="button"
+      className={clsx(EDITABLE, "flex max-w-full cursor-pointer text-slate-600 dark:text-slate-300")}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+      title={t("ebay.options.open")}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** The card's eBay listing title, whole, with its length against what a listing takes. */
+function ListingTitle({ listing, onSave }: { listing?: EbayPreview; onSave?: (title: string) => Promise<unknown> }) {
+  const t = useT();
+  if (!listing) return <span className="text-faint">—</span>;
+  if (listing.problem)
+    return (
+      <span className="min-w-0 truncate text-xs text-red-600 dark:text-red-400" title={listing.problem}>
+        {listing.problem}
+      </span>
+    );
+  if (onSave)
+    return (
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0 flex-1">
+          <EditText
+            value={listing.title}
+            label={t("inventory.columns.listingTitle")}
+            onSave={onSave}
+            className="leading-snug"
+            counted
+            clamp
+          />
+        </span>
+        {listing.customTitle && <CustomTitleMark />}
+        <TitleCount text={listing.title} />
+      </span>
+    );
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <span
+        className="line-clamp-2 min-w-0 flex-1 leading-snug"
+        title={[listing.title, leftOutText(listing.leftOut)].filter(Boolean).join("\n")}
+      >
+        {listing.title}
+      </span>
+      {listing.customTitle && <CustomTitleMark />}
+      <TitleCount text={listing.title} />
+    </span>
+  );
+}
+
+/** The condition the card is listed in: a slab's grade, or the one chosen for an ungraded card. */
+function ListedCondition({ row, onOpen }: { row: Row; onOpen?: () => void }) {
+  const listing = row.listing;
+  if (!listing?.condition) return <span className="text-faint">—</span>;
+  if (listing.ungraded == null)
+    return (
+      <span className="min-w-0 truncate text-slate-600 dark:text-slate-300" title={listing.condition}>
+        {listing.condition}
+      </span>
+    );
+  const chosen = conditions().find((c) => c.value === (listing.ungraded || "near_mint"));
+  return (
+    <Opens onOpen={onOpen}>
+      <span className="min-w-0">
+        <span className={clsx("block truncate", !listing.ungraded && "text-faint")}>{chosen?.label}</span>
+        {row.plan?.conditionNote && (
+          <span className="block truncate text-xs text-faint" title={row.plan.conditionNote}>
+            {row.plan.conditionNote}
+          </span>
+        )}
+      </span>
+    </Opens>
+  );
+}
+
+/** Whether buyers can make offers, and what is answered at once. */
+function Offers({ row, onOpen }: { row: Row; onOpen?: () => void }) {
+  const t = useT();
+  const plan = row.plan;
+  if (!plan?.bestOffer)
+    return (
+      <Opens onOpen={onOpen}>
+        <span className="text-faint">{t("ebay.options.offers.off")}</span>
+      </Opens>
+    );
+  const at = listPrice(row);
+  const amount = (percent?: number | null) =>
+    percent && at ? price(Math.round(at.value * percent) / 100, at.currency) : null;
+  const [accept, decline] = [amount(plan.acceptPercent), amount(plan.declinePercent)];
+  return (
+    <Opens onOpen={onOpen}>
+      <Tip
+        className="min-w-0"
+        text={[
+          accept && t("ebay.options.offers.accepts", { percent: plan.acceptPercent ?? 0, amount: accept }),
+          decline && t("ebay.options.offers.declines", { percent: plan.declinePercent ?? 0, amount: decline }),
+          !(accept && decline) && t("ebay.options.offers.asks"),
+        ]
+          .filter(Boolean)
+          .join("\n")}
+      >
+        <span className="block truncate">{t("ebay.options.offers.on")}</span>
+        {(accept || decline) && (
+          <span className="block truncate text-xs text-faint tabular-nums">
+            {[accept && `≥ ${accept}`, decline && `< ${decline}`].filter(Boolean).join(" · ")}
+          </span>
+        )}
+      </Tip>
+    </Opens>
+  );
+}
+
+/** A listing's item specifics on two lines; all of them, one a line, on hover. */
+function Specifics({ listing }: { listing?: EbayPreview }) {
+  if (!listing?.specifics.length) return <span className="text-faint">—</span>;
+  return (
+    <Tip
+      className="line-clamp-2 min-w-0 text-xs leading-snug text-slate-600 dark:text-slate-300"
+      text={listing.specifics.map((s) => `${s.name}: ${s.value}`).join("\n")}
+    >
+      {listing.specifics.map((s) => s.value).join(" · ")}
+    </Tip>
+  );
+}
+
+/** The price the card is listed at; fainter while it is only where its listing would start. */
+function ListPrice({ row, onSave }: { row: Row; onSave?: (price: string) => Promise<unknown> }) {
+  const t = useT();
+  const at = listPrice(row);
+  // The user's own price, or the one eBay has: not just where the listing would start.
+  const set = !!row.ebay?.status || row.plan?.price != null;
+  if (onSave && row.listing && !row.listing.problem)
+    return (
+      <EditText
+        value={at ? at.value.toFixed(2) : ""}
+        shown={
+          at ? (
+            <span className={clsx("tabular-nums", !set && "text-faint")}>{price(at.value, at.currency)}</span>
+          ) : undefined
+        }
+        label={`${t("inventory.columns.listPrice")} (${row.listing.currency})`}
+        onSave={onSave}
+        right
+      />
+    );
+  if (!at) return <span className="text-right text-faint">—</span>;
+  if (set) return <span className="text-right tabular-nums">{price(at.value, at.currency)}</span>;
+  return (
+    <Tip className="text-right text-faint tabular-nums" text={t("inventory.columns.listPriceHint")}>
+      {price(at.value, at.currency)}
+    </Tip>
   );
 }
 

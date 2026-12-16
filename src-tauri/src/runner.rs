@@ -209,6 +209,9 @@ pub const AGENT_CONFIDENCE: &str = "agent";
 const AGENT_BATCH: usize = 10;
 /// eBay searches of one session in flight at once.
 const EBAY_AT_ONCE: usize = 3;
+/// Why an eBay job can't start for a session now.
+const SESSION_RUNS: &str = "wait until the session has finished";
+const EBAY_BUSY: &str = "eBay is still busy with this session";
 
 /// What a run's cards share, each with room for so many at once. A card takes a place in a lane only for the
 /// part of its pass that needs it, so cards overlap: one is priced while the next is identified, instead of each
@@ -818,13 +821,13 @@ impl Runner {
     /// (`false`); any other job waits for its turn by failing.
     pub fn ebay_start(self: &Arc<Self>, id: &str, job: Job) -> Result<bool> {
         if self.is_running(id) {
-            return Err(Error::msg("wait until the session has finished"));
+            return Err(Error::msg(SESSION_RUNS));
         }
         let mut jobs = self.ebay_jobs.lock().unwrap();
         if jobs.contains_key(id) {
             return match job {
                 Job::Refresh { .. } => Ok(false),
-                _ => Err(Error::msg("eBay is still busy with this session")),
+                _ => Err(Error::msg(EBAY_BUSY)),
             };
         }
         let cancel = CancellationToken::new();
@@ -853,6 +856,23 @@ impl Runner {
             }
         });
         Ok(true)
+    }
+
+    /// Whether an eBay job could start for the session now, else why not (`ebay_start` says the same).
+    pub fn ebay_free(&self, id: &str) -> Result<()> {
+        if self.is_running(id) {
+            return Err(Error::msg(SESSION_RUNS));
+        }
+        match self.ebay_jobs.lock().unwrap().contains_key(id) {
+            true => Err(Error::msg(EBAY_BUSY)),
+            false => Ok(()),
+        }
+    }
+
+    /// Every session's running eBay job.
+    pub fn ebay_running(&self) -> Vec<EbayProgress> {
+        let jobs = self.ebay_jobs.lock().unwrap();
+        jobs.values().map(|j| j.progress.clone()).collect()
     }
 
     pub fn ebay_cancel(&self, id: &str) {
@@ -4239,7 +4259,7 @@ pub(crate) mod tests {
                 .iter()
                 .map(|&(item_id, price)| DraftItem { item_id, price })
                 .collect(),
-            condition: CardCondition::NearMint,
+            condition: Some(CardCondition::NearMint),
         };
         assert!(runner
             .ebay_start(&session.id, drafts(&[(first, 12.5), (second, 30.0)]))
@@ -4396,6 +4416,64 @@ pub(crate) mod tests {
             "Charizard ex Obsidian Flames PSA 10 GEM MINT"
         );
 
+        // What the user sets for the listing itself (a price of its own, Best Offer, a shipping policy) makes
+        // the unpublished listing a changed one; eBay has it once it is updated there.
+        let cfg = runner.settings.get().ebay;
+        let changed = |id: i64| {
+            let card = db.item_summary(id).unwrap();
+            crate::ebay::listing::changed(&card, &runner.titles(&session.id), &cfg)
+        };
+        assert!(!changed(first), "eBay has it as it reads");
+        let asks = |price: f64| {
+            let plan = ListingPlan {
+                price: Some(price),
+                currency: "USD".into(),
+                best_offer: true,
+                accept_percent: Some(90.0),
+                decline_percent: Some(70.0),
+                shipping_policy: "ship-2".into(),
+                shipping_site: "EBAY_US".into(),
+                ..db.item_summary(first).unwrap().listing_plan
+            };
+            db.set_ebay_plan(first, &plan, None).unwrap();
+        };
+        asks(20.0);
+        assert!(changed(first));
+        runner
+            .ebay_start(&session.id, Job::Update(vec![first, second]))
+            .unwrap();
+        wait_ebay(&runner, &session.id).await;
+        let requests = ebay.received_requests().await.unwrap();
+        let sent = bodies(&requests, "/sell/inventory/v1/offer/offer-1");
+        assert_eq!(
+            sent.len(),
+            3,
+            "the card eBay refused has no listing to update"
+        );
+        assert_eq!(sent[2]["pricingSummary"]["price"]["value"], "20.00");
+        assert_eq!(
+            sent[2]["listingPolicies"],
+            json!({
+                "fulfillmentPolicyId": "ship-2", "paymentPolicyId": "pay-1", "returnPolicyId": "return-1",
+                "bestOfferTerms": {
+                    "bestOfferEnabled": true,
+                    "autoAcceptPrice": {"value": "18.00", "currency": "USD"},
+                    "autoDeclinePrice": {"value": "14.00", "currency": "USD"},
+                },
+            })
+        );
+        let updated = db.item_summary(first).unwrap();
+        assert_eq!(updated.ebay.unwrap().price, Some(20.0));
+        assert_eq!(
+            (updated.listing_plan.price, updated.listing_plan.best_offer),
+            (None, true),
+            "the offer's price is the one asked now"
+        );
+        assert!(!changed(first));
+        // Changed again: publishing it sends eBay the listing first.
+        asks(21.0);
+        assert!(changed(first));
+
         // eBay refuses the only draft of a call with HTTP 400, and says why for the card: its reason is the
         // card's, not the raw answer, and the draft stays one to publish again.
         let refusal = || {
@@ -4422,6 +4500,8 @@ pub(crate) mod tests {
             Some("A user error has occurred. Herstellungsjahr enthält einen ungültigen Wert. (25002)")
         );
         assert_eq!(db.session(&session.id).unwrap().ebay_error, None);
+        assert_eq!(refused.price, Some(21.0), "updated before it was published");
+        assert!(!changed(first));
 
         // Published to go live later and refused again: the offer got its start before eBay looked at it, so
         // the draft keeps one, and publishing it for now takes that off first.
@@ -4470,7 +4550,7 @@ pub(crate) mod tests {
         assert_eq!(listing.status, Some(EbayStatus::Listed));
         assert_eq!(listing.starts_at, None);
         assert_eq!(listing.listing_id.as_deref(), Some("1100"));
-        assert_eq!(listing.price, Some(15.0));
+        assert_eq!(listing.price, Some(21.0));
 
         runner
             .ebay_start(&session.id, Job::Refresh { force: true })

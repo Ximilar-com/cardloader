@@ -1029,8 +1029,11 @@ async fn agent_writes_listing_titles() {
     RgbImage::from_pixel(630, 880, Rgb([20, 90, 160]))
         .save(cards.join("a.png"))
         .unwrap();
-    let (_mcp, state, agent) =
-        app_with_agent(dir.path(), &server.uri(), McpSettings::default()).await;
+    let allowed = McpSettings {
+        allow_market: true,
+        ..McpSettings::default()
+    };
+    let (_mcp, state, agent) = app_with_agent(dir.path(), &server.uri(), allowed).await;
     let mut settings = state.settings.get();
     let template = |name: &str, pattern: &str| crate::model::TitleTemplate {
         name: name.into(),
@@ -1208,6 +1211,28 @@ async fn agent_writes_listing_titles() {
         }
         let card = agent.ok("get_card", json!({"item_id": item})).await;
         assert_eq!(card["listingTitle"], automatic);
+        // What a listing asks apart from the card is the agent's to set too; nothing goes to eBay for it.
+        let asked = json!({"edits": [{"itemId": item, "price": 19.5, "bestOffer": true, "declinePercent": 80}]});
+        let changed = agent.ok("edit_listings", asked.clone()).await;
+        assert_eq!(changed["changed"], 1);
+        assert_eq!(
+            agent.ok("edit_listings", asked).await["changed"],
+            0,
+            "kept once"
+        );
+        let plan = state.db.item_summary(item).unwrap().listing_plan;
+        assert_eq!(
+            (plan.price, plan.offers_at(19.5)),
+            (Some(19.5), Some((None, Some(15.6))))
+        );
+        assert_eq!(state.ebay_preview(&session).unwrap()[0].price, Some(19.5));
+        let (why, refused) = agent
+            .tool(
+                "edit_listings",
+                json!({"edits": [{"itemId": item, "acceptPercent": 120}]}),
+            )
+            .await;
+        assert!(refused, "{why}");
     }
     let mut unknown = create(true);
     unknown["title_template"] = json!("UK shop");

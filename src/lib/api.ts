@@ -273,8 +273,60 @@ export interface ItemSummary extends CardFields {
   updatedAt: string;
   /** The card's eBay listing, once one was attempted. */
   ebay: EbayListing | null;
+  /** What the user set for its eBay listing apart from the card itself. */
+  listingPlan?: ListingPlan;
   /** What its active eBay listings ask, once they were searched. */
   marketRange: PriceRange | null;
+}
+
+/** What the user set for a card's eBay listing (`model::ListingPlan`); a part left out isn't set. */
+export interface ListingPlan {
+  /** The price asked, in `currency`. */
+  price?: number | null;
+  currency?: string;
+  /** The condition an ungraded card is listed in. */
+  condition?: CardCondition | "";
+  /** A few words on that condition (eBay's condition description). */
+  conditionNote?: string;
+  /** Buyers may make an offer (Best Offer). */
+  bestOffer?: boolean;
+  /** Offers of this percent of the price or more are accepted at once, ones under `declinePercent` declined. */
+  acceptPercent?: number | null;
+  declinePercent?: number | null;
+  /** The eBay shipping policy of this listing (an id of `shippingSite`'s); none = the one in Settings. */
+  shippingPolicy?: string;
+  shippingSite?: string;
+  /** The language the card is printed in and where it was made: ISO codes of `lib/ebayLists.ts`; none = not
+   * said. Item specifics of trading and sports cards, as the two below. */
+  language?: string;
+  country?: string;
+  /** Whether the card is signed; none = as its features say. */
+  autographed?: boolean | null;
+  /** eBay's "Vintage"; none = not said. */
+  vintage?: boolean | null;
+}
+
+/** A yes or no that may be left unsaid (""). */
+export type YesNo = "" | "yes" | "no";
+
+/** A change to what one card's eBay listing asks: a part left out stays. A price or percent of 0 and an empty
+ * text clear what was set. */
+export interface ListingEdit {
+  itemId: number;
+  price?: number;
+  condition?: CardCondition | "";
+  conditionNote?: string;
+  bestOffer?: boolean;
+  acceptPercent?: number;
+  declinePercent?: number;
+  shippingPolicy?: string;
+  /** ISO codes; "" = not said. */
+  language?: string;
+  country?: string;
+  /** "" = as the card's features say. */
+  autographed?: YesNo;
+  /** "" = not said. */
+  vintage?: YesNo;
 }
 
 /** What a card's active eBay listings ask, over those that are the card. */
@@ -354,6 +406,11 @@ export interface SoldItems {
 /** Which cards a search asks for by their stock: all, not sold, live on eBay, in stock but not live on eBay, sold,
  * or sold and not pulled from where they are kept yet (the pick list). */
 export type Stock = "all" | "in_stock" | "listed" | "unlisted" | "sold" | "to_pick";
+/** Where a card is on eBay ("" = anywhere): with a listing that is unpublished, scheduled or live, one of those,
+ * ended, with none of the three, or refused by eBay the last time (`db::on_ebay`). */
+export type OnEbay = "" | "on_ebay" | "prepared" | "scheduled" | "live" | "ended" | "off_ebay" | "refused";
+/** The Cards page's tables: the cards themselves, or each card as its eBay listing. */
+export type CardLayout = "cards" | "listings";
 
 /** In a `CardQuery`: the cards in no collection, or kept nowhere. No collection or location has this id. */
 export const NO_GROUP = 0;
@@ -372,12 +429,14 @@ export interface CardQuery {
   collectionId: number | null;
   /** Only cards kept at this location; `NO_GROUP` = without one, null = anywhere. */
   locationId: number | null;
+  ebay: OnEbay;
 }
 
-/** A search of the Cards page the user named, to come back to. */
+/** A search of the Cards page the user named, to come back to, with the table it was looked at in. */
 export interface SavedView extends CardQuery {
   id: string;
   name: string;
+  layout: CardLayout;
 }
 
 /** A collection or a location with how many identified cards in stock it has. */
@@ -507,6 +566,8 @@ export interface Settings {
   cardViews: SavedView[];
   /** The columns the Cards page's table shows (`lib/cardColumns.ts`); null = the usual ones. */
   cardColumns: string[] | null;
+  /** The same for the page's other table, the cards as their eBay listings. */
+  listingColumns: string[] | null;
   mcp: McpSettings;
 }
 
@@ -697,7 +758,7 @@ export interface TitlePreview {
   problem: string | null;
 }
 
-/** One card in the "List on eBay" dialog. */
+/** A card as its eBay listing: a row of the "List on eBay" dialog, and of the Cards page's listings. */
 export interface EbayPreview {
   itemId: number;
   seq: number;
@@ -709,11 +770,19 @@ export interface EbayPreview {
   leftOut: TitleField[];
   category: string | null;
   condition: string | null;
+  /** The item specifics it gets, in the site's language. */
+  specifics: { name: string; value: string }[];
   /** The price it is offered at, else the card's own, in `currency`. */
   price: number | null;
-  /** The selling site's currency: the price's, and the one the dialog asks for. */
+  /** The site the listing is on, or would go to: the one its offer was made on, else the selling site. */
+  site: string;
+  /** That site's currency: the price's. */
   currency: string;
   ebay: EbayListing | null;
+  /** Its listing on eBay says something else than it would now: publishing or updating it sends the changes. */
+  changed?: boolean;
+  /** An ungraded card: the condition chosen for it, "" when none was (it is listed as Near Mint). Null: graded. */
+  ungraded?: CardCondition | "" | null;
   /** Why it can't be listed. */
   problem: string | null;
 }
@@ -723,7 +792,7 @@ export type CardCondition = "near_mint" | "excellent" | "very_good" | "poor";
 
 export interface EbayProgress {
   sessionId: string;
-  action: "drafts" | "publish" | "refresh" | "remove" | "";
+  action: "drafts" | "publish" | "update" | "refresh" | "remove" | "";
   done: number;
   total: number;
   running: boolean;
@@ -1077,7 +1146,10 @@ export const api = {
   /** Deletes a collection or a location; its cards stay, in none. */
   deleteGroup: (kind: GroupKind, id: number) => invoke<number>("delete_group", { kind, id }),
   /** Keeps the columns the Cards page's table shows (null = the usual ones) and answers them. */
-  saveCardColumns: (columns: string[] | null) => invoke<string[] | null>("save_card_columns", { columns }),
+  /** Keeps the columns of the Cards page's table: the cards' own, or with `listings` the one of their eBay
+   * listings. */
+  saveCardColumns: (columns: string[] | null, listings = false) =>
+    invoke<string[] | null>("save_card_columns", { columns, listings }),
   /** Marks the cards sold; one that is a draft or live on eBay is taken off eBay. */
   sellItems: (itemIds: number[], sale: SaleInput) => invoke<SoldItems>("sell_items", { itemIds, sale }),
   /** Takes the cards' sales back: they are in stock again. */
@@ -1152,19 +1224,32 @@ export const api = {
   ebayCreateLocation: (postalCode: string, country: string, marketplace?: string) =>
     invoke<EbaySetup>("ebay_create_location", { postalCode, country, marketplace: marketplace ?? null }),
   ebayPreview: (sessionId: string) => invoke<EbayPreview[]>("ebay_preview", { sessionId }),
-  /** Unpublished offers (drafts) at these prices; progress arrives through onEbayProgress. */
-  ebayCreateDrafts: (sessionId: string, items: { itemId: number; price: number }[], condition: CardCondition) =>
-    invoke<void>("ebay_create_drafts", { sessionId, items, condition }),
-  /** Publishes the session's drafts (or the given cards'). */
+  /** The same for cards of any sessions, in the order asked. */
+  ebayPreviewCards: (itemIds: number[]) => invoke<EbayPreview[]>("ebay_preview_cards", { itemIds }),
+  /** Unpublished offers (drafts) at these prices; progress arrives through onEbayProgress. Without a session
+   * (null) the cards may be of several: each session's are its own job, and none starts unless all can. */
+  ebayCreateDrafts: (
+    sessionId: string | null,
+    items: { itemId: number; price: number }[],
+    /** For ungraded cards; null = the one chosen for each card. */
+    condition: CardCondition | null,
+  ) => invoke<void>("ebay_create_drafts", { sessionId, items, condition }),
+  /** Keeps what the user set for cards' eBay listings; nothing goes to eBay. Returns how many changed. */
+  planListings: (edits: ListingEdit[]) => invoke<number>("plan_listings", { edits }),
+  /** Sends eBay the cards' listings as they read now, onto the listings they have there. */
+  ebayUpdate: (sessionId: string | null, itemIds: number[]) => invoke<void>("ebay_update", { sessionId, itemIds }),
   /** Publishes unpublished listings: live now, or at `start` (a time with its offset). With a start, the cards
-   * named that are scheduled already are moved to it. */
-  ebayPublish: (sessionId: string, itemIds?: number[], start?: string) =>
+   * named that are scheduled already are moved to it. A session's (all of them, or the cards named), or
+   * without a session the cards named, of any sessions. */
+  ebayPublish: (sessionId: string | null, itemIds?: number[], start?: string) =>
     invoke<void>("ebay_publish", { sessionId, itemIds, start }),
   ebayRefresh: (sessionId: string, force = false) => invoke<void>("ebay_refresh", { sessionId, force }),
-  /** Deletes drafts and ends live listings. */
-  ebayRemove: (sessionId: string, itemIds: number[]) => invoke<void>("ebay_remove", { sessionId, itemIds }),
+  /** Deletes drafts and ends live listings: a session's cards, or without one cards of any sessions. */
+  ebayRemove: (sessionId: string | null, itemIds: number[]) => invoke<void>("ebay_remove", { sessionId, itemIds }),
   ebayCancel: (sessionId: string) => invoke<void>("ebay_cancel", { sessionId }),
   ebayJob: (sessionId: string) => invoke<EbayProgress | null>("ebay_job", { sessionId }),
+  /** Every session's running eBay job. */
+  ebayJobs: () => invoke<EbayProgress[]>("ebay_jobs"),
   ebayListingUrl: (listingId: string) => invoke<string>("ebay_listing_url", { listingId }),
 
   setImgbbKey: (key: string) => invoke<SettingsView>("set_imgbb_key", { key }),

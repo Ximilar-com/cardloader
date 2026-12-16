@@ -5,11 +5,13 @@ import type {
   EbayMarket,
   PriceRange,
   EbayListing,
+  EbayPreview,
   ItemDetail,
   ItemEdit,
   ItemStatus,
   ItemSummary,
   Json,
+  ListingPlan,
   RemoteItem,
   Sale,
   SlabLabel,
@@ -64,6 +66,11 @@ export interface Row {
   ebay?: EbayListing | null;
   /** What its active eBay listings ask. */
   marketRange?: PriceRange | null;
+  /** The card as its eBay listing, once that was read (the listing columns show it). */
+  listing?: EbayPreview;
+  year?: string;
+  /** What the user set for its eBay listing. */
+  plan?: ListingPlan;
 }
 
 export interface CardImage {
@@ -261,16 +268,41 @@ export function rowFromItem(i: ItemSummary): Row {
     sold: i.sold,
     ebay: i.ebay,
     marketRange: i.marketRange,
+    year: i.year,
+    plan: i.listingPlan,
   };
 }
 
-export type SortKey = "seq" | "name" | "set" | "confidence" | "price" | "grade" | "collection" | "location";
+export type SortKey =
+  | "seq"
+  | "name"
+  | "set"
+  | "confidence"
+  | "price"
+  | "grade"
+  | "collection"
+  | "location"
+  | "title"
+  | "category"
+  | "condition"
+  | "listPrice"
+  | "listing";
 export interface Sort {
   key: SortKey;
   desc: boolean;
 }
 
 const CONFIDENCE_RANK: Record<string, number> = { high: 0, local: 1, agent: 1, medium: 2, low: 3 };
+/** A listing's way onto eBay and off it. */
+const EBAY_RANK: Record<string, number> = { draft: 0, scheduled: 1, listed: 2, sold: 3, ended: 4 };
+
+/** The price asked for a card's listing: the one set for it, else its offer's, else the one its listing would
+ * start from (all of which the listing read from the app says; a row without one has only its offer). */
+export function listPrice(r: Pick<Row, "ebay" | "listing">): { value: number; currency: string } | null {
+  const l = r.listing;
+  if (l?.price != null) return { value: l.price, currency: l.currency };
+  return r.ebay?.status && r.ebay.price != null ? { value: r.ebay.price, currency: r.ebay.currency } : null;
+}
 
 function sortValue(r: Row, key: SortKey): string | number | null {
   switch (key) {
@@ -290,6 +322,16 @@ function sortValue(r: Row, key: SortKey): string | number | null {
       return r.collection?.toLowerCase() || null;
     case "location":
       return r.location?.toLowerCase() || null;
+    case "title":
+      return r.listing?.title.toLowerCase() || null;
+    case "category":
+      return r.listing?.category?.toLowerCase() || null;
+    case "condition":
+      return r.listing?.condition?.toLowerCase() || null;
+    case "listPrice":
+      return listPrice(r)?.value ?? null;
+    case "listing":
+      return r.ebay?.status ? (EBAY_RANK[r.ebay.status] ?? null) : null;
   }
 }
 

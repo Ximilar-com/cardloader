@@ -10,6 +10,9 @@ import type {
   CardQuery,
   EbayListing,
   EbayPreview,
+  CardCondition,
+  ListingEdit,
+  ListingPlan,
   EbayProgress,
   Inventory,
   ItemDetail,
@@ -29,6 +32,7 @@ import type {
 } from "./api";
 import { MAX_TITLE, NO_GROUP, USUAL_TITLE, type GroupKind, type Money } from "./api";
 import { matchOf, needsReview, representativePrice, rotationOf, tier } from "./cardview";
+import { EBAY_COUNTRIES, EBAY_LANGUAGES } from "./ebayLists";
 import { EBAY_SITES } from "./ebaySites";
 import { addMoney } from "./format";
 import { patternOf, piecesOf, wordsOf } from "./titlePattern";
@@ -140,6 +144,7 @@ const settings: SettingsView = {
   csvFolder: null,
   cardViews: [],
   cardColumns: null,
+  listingColumns: null,
   mcp: {
     enabled: true,
     port: 47821,
@@ -718,6 +723,30 @@ function changeCards(ids: number[], change: (i: ItemDetail) => boolean | void): 
 }
 
 /** What `search_cards` does in Rust. */
+/** `db::on_ebay`: where a card is on eBay. */
+function onEbay(where: string, c: ItemSummary): boolean {
+  const status = c.ebay?.status ?? null;
+  const listed = status === "draft" || status === "scheduled" || status === "listed";
+  switch (where) {
+    case "on_ebay":
+      return listed;
+    case "prepared":
+      return status === "draft";
+    case "scheduled":
+      return status === "scheduled";
+    case "live":
+      return status === "listed";
+    case "ended":
+      return status === "ended";
+    case "off_ebay":
+      return !listed;
+    case "refused":
+      return !!c.ebay?.error;
+    default:
+      return true;
+  }
+}
+
 function searchCards(query: CardQuery, limit: number, offset: number) {
   const filter = query.filter;
   const q = query.text.trim().toLowerCase();
@@ -743,6 +772,7 @@ function searchCards(query: CardQuery, limit: number, offset: number) {
               : true,
     )
     .filter((c) => inStock(query.stock, c))
+    .filter((c) => onEbay(query.ebay, c))
     .filter((c) => query.collectionId == null || (c.collectionId ?? NO_GROUP) === query.collectionId)
     .filter((c) => query.locationId == null || (c.locationId ?? NO_GROUP) === query.locationId)
     .filter(
@@ -1496,11 +1526,74 @@ function sellingSite() {
   return EBAY_SITES.find((s) => s.id === settings.ebay.marketplace) ?? EBAY_SITES[0];
 }
 
-function ebayPreview(i: ItemDetail): EbayPreview {
-  const { currency } = sellingSite();
+/** The item specifics a listing gets, in English (Rust writes them in the site's language). */
+function specificsOf(i: ItemDetail): { name: string; value: string }[] {
+  const year = /\d{4}/.exec(i.year)?.[0] ?? "";
+  const pairs: [string, string][] = {
+    tcg: [
+      ["Game", i.subcategory],
+      ["Card Name", i.name],
+      ["Set", i.setName],
+      ["Card Number", i.cardNumber],
+      ["Year Manufactured", year],
+    ] as [string, string][],
+    sport: [
+      ["Sport", i.subcategory],
+      ["Player/Athlete", i.name],
+      ["Set", i.setName],
+      ["Card Number", i.cardNumber],
+      ["Year Manufactured", year],
+      ["Season", /^\d{4}-\d{2}$/.test(i.year) ? i.year : ""],
+    ] as [string, string][],
+    comics: [
+      ["Series Title", i.name],
+      ["Issue Number", i.cardNumber],
+      ["Publisher", i.setName],
+      ["Publication Year", year],
+    ] as [string, string][],
+  }[kindOf(i)];
+  // What a card's listing says of the card itself (`listing::about_the_card`); a comic's says none of it.
+  if (kindOf(i) !== "comics") {
+    const plan = i.listingPlan ?? {};
+    const named = (list: [string, string][], code?: string) => list.find(([c]) => c === code)?.[1] ?? "";
+    const yesNo = (value: boolean | null | undefined) => (value == null ? "" : value ? "Yes" : "No");
+    const signed = plan.autographed ?? (/(^|\s)auto/i.test(i.features) ? true : null);
+    pairs.push(
+      ["Manufacturer", i.brand],
+      ["Language", named(EBAY_LANGUAGES, plan.language)],
+      ["Country of Origin", named(EBAY_COUNTRIES, plan.country)],
+      ["Autographed", yesNo(signed)],
+      ["Vintage", yesNo(plan.vintage)],
+    );
+  }
+  return pairs.filter(([, value]) => value).map(([name, value]) => ({ name, value }));
+}
+
+/** The price asked for the card's listing in `currency`: the one set for it, else its offer's, else its own. */
+function askingPrice(i: ItemDetail, currency: string): number | null {
+  const plan = i.listingPlan;
   // Pikachu has no Ximilar price here, so the dialog asks for one; a price in another currency isn't one there.
   const own = i.name === "Pikachu" || i.priceCurrency !== currency ? null : i.price;
-  const price = (i.ebay?.currency === currency ? i.ebay.price : null) ?? own;
+  const asked = plan?.price != null && plan.currency === currency ? plan.price : null;
+  return asked ?? (i.ebay?.currency === currency ? i.ebay.price : null) ?? own;
+}
+
+/** What eBay was sent of a listing, roughly as `listing::fingerprint` says it. */
+const ebaySent = new Map<number, string>();
+function listingPrint(i: ItemDetail): string {
+  const currency = i.ebay?.currency ?? sellingSite().currency;
+  const options = { ...i.listingPlan, price: undefined, currency: undefined };
+  return JSON.stringify([ebayTitle(i), specificsOf(i), askingPrice(i, currency), options]);
+}
+
+function ebayPreview(i: ItemDetail): EbayPreview {
+  // An offer stays on its site: a card with one is shown as it is there.
+  const site = (i.ebay?.status && EBAY_SITES.find((s) => s.id === i.ebay!.marketplace)) || sellingSite();
+  const { currency } = site;
+  const price = askingPrice(i, currency);
+  const onEbay = !!i.ebay?.status && ["draft", "scheduled", "listed"].includes(i.ebay.status);
+  // A listing the demo starts with: eBay has it as it reads when it is first looked at (`baseline_listings`).
+  if (onEbay && !ebaySent.has(i.id)) ebaySent.set(i.id, listingPrint(i));
   return {
     itemId: i.id,
     seq: i.seq,
@@ -1512,11 +1605,37 @@ function ebayPreview(i: ItemDetail): EbayPreview {
       kindOf(i)
     ],
     condition: slabbed(i) ? `Graded · ${i.slab!.company} ${i.slab!.grade}` : "Ungraded",
+    specifics: specificsOf(i),
     price,
+    site: site.id,
     currency,
     ebay: i.ebay,
+    changed: onEbay && ebaySent.has(i.id) && ebaySent.get(i.id) !== listingPrint(i),
+    ungraded: slabbed(i) ? null : (i.listingPlan?.condition ?? ""),
     problem: null,
   };
+}
+
+/** eBay has the card's listing at `price`: that is the price asked now, and what it was sent is kept. */
+function offered(i: ItemDetail, price: number, condition?: string | null) {
+  const plan: ListingPlan = { ...i.listingPlan, price: undefined, currency: undefined };
+  if (!slabbed(i)) plan.condition = (condition ?? plan.condition ?? "near_mint") as CardCondition;
+  i.listingPlan = plan;
+  i.ebay = { ...i.ebay!, price };
+  ebaySent.set(i.id, listingPrint(i));
+}
+
+/** The cards of `ids`, by session: an eBay job is a session's (`AppState::ebay_start_each`). */
+function bySession(sessionId: string | null, ids: number[] | null): [string, ItemDetail[]][] {
+  if (sessionId) {
+    const cards = items.get(sessionId) ?? [];
+    return [[sessionId, ids ? cards.filter((i) => ids.includes(i.id)) : cards]];
+  }
+  const found = new Map<string, ItemDetail[]>();
+  for (const i of [...items.values()].flat().filter((i) => ids?.includes(i.id))) {
+    found.set(i.sessionId, [...(found.get(i.sessionId) ?? []), i]);
+  }
+  return [...found];
 }
 
 /** An eBay job: one card every 300 ms, announced as the real one is. */
@@ -1710,52 +1829,114 @@ export function installDemo(snapshot?: Snapshot) {
         }
         case "ebay_preview":
           return (items.get(a.sessionId) ?? []).filter((i) => i.status === "done").map(ebayPreview);
+        case "ebay_preview_cards": {
+          const all = [...items.values()].flat();
+          return (a.itemIds as unknown as number[]).flatMap((id) => all.filter((i) => i.id === id)).map(ebayPreview);
+        }
+        case "ebay_jobs":
+          return [...ebayJobs.values()];
         case "ebay_create_drafts": {
           const prices = new Map(
             (a.items as unknown as { itemId: number; price: number }[]).map((d) => [d.itemId, d.price]),
           );
-          const cards = (items.get(a.sessionId) ?? []).filter((i) => prices.has(i.id));
           const site = sellingSite();
-          ebayDemo(a.sessionId, "drafts", cards, (i) => {
-            if (i.ebayOfferId && i.ebay && i.ebay.marketplace !== site.id) {
-              const on = EBAY_SITES.find((s) => s.id === i.ebay!.marketplace)?.site ?? i.ebay.marketplace;
-              i.ebay = { ...i.ebay, error: `this card is on ${on}: remove it there first to list it on ${site.site}` };
-              return;
-            }
-            // Published already, live or waiting for its start: it stays so.
-            const was = i.ebay?.status;
-            const published = was === "listed" || was === "scheduled";
-            i.ebay = {
-              status: published ? was : "draft",
-              price: prices.get(i.id)!,
-              marketplace: site.id,
-              currency: site.currency,
-              listingId: i.ebay?.listingId ?? null,
-              startsAt: was === "scheduled" ? (i.ebay?.startsAt ?? null) : null,
-              error: null,
-            };
-            i.ebayOfferId = `offer-${i.id}`;
-          });
+          const prepare = (sessionId: string, cards: ItemDetail[]) =>
+            ebayDemo(sessionId, "drafts", cards, (i) => {
+              if (i.ebayOfferId && i.ebay && i.ebay.marketplace !== site.id) {
+                const on = EBAY_SITES.find((s) => s.id === i.ebay!.marketplace)?.site ?? i.ebay.marketplace;
+                i.ebay = {
+                  ...i.ebay,
+                  error: `this card is on ${on}: remove it there first to list it on ${site.site}`,
+                };
+                return;
+              }
+              // Published already, live or waiting for its start: it stays so.
+              const was = i.ebay?.status;
+              const published = was === "listed" || was === "scheduled";
+              i.ebay = {
+                status: published ? was : "draft",
+                price: prices.get(i.id)!,
+                marketplace: site.id,
+                currency: site.currency,
+                listingId: i.ebay?.listingId ?? null,
+                startsAt: was === "scheduled" ? (i.ebay?.startsAt ?? null) : null,
+                error: null,
+              };
+              i.ebayOfferId = `offer-${i.id}`;
+              offered(i, prices.get(i.id)!, a.condition as string | null);
+            });
+          for (const [sessionId, cards] of bySession(a.sessionId ?? null, [...prices.keys()]))
+            prepare(sessionId, cards);
           return null;
         }
         case "ebay_publish": {
           const ids = a.itemIds as unknown as number[] | null;
           // With a start the listings wait for it, and the cards named that wait already are moved to it.
           const start = a.start ? new Date(a.start).toISOString() : null;
-          const cards = (items.get(a.sessionId) ?? []).filter(
-            (i) =>
-              (!ids || ids.includes(i.id)) &&
-              (i.ebay?.status === "draft" || (!!start && !!ids && i.ebay?.status === "scheduled")),
-          );
-          ebayDemo(a.sessionId, "publish", cards, (i) => {
-            i.ebay = {
-              ...i.ebay!,
-              status: start ? "scheduled" : "listed",
-              listingId: `1105${i.id}`,
-              startsAt: start,
-              error: null,
-            };
-          });
+          for (const [sessionId, all] of bySession(a.sessionId ?? null, ids)) {
+            const cards = all.filter(
+              (i) => i.ebay?.status === "draft" || (!!start && !!ids && i.ebay?.status === "scheduled"),
+            );
+            ebayDemo(sessionId, "publish", cards, (i) => {
+              // A listing changed since it was prepared is sent first.
+              if (i.ebay?.status === "draft") offered(i, askingPrice(i, i.ebay.currency) ?? i.ebay.price ?? 0);
+              i.ebay = {
+                ...i.ebay!,
+                status: start ? "scheduled" : "listed",
+                listingId: `1105${i.id}`,
+                startsAt: start,
+                error: null,
+              };
+            });
+          }
+          return null;
+        }
+        case "plan_listings": {
+          const all = [...items.values()].flat();
+          let changed = 0;
+          for (const edit of a.edits as unknown as ListingEdit[]) {
+            const i = all.find((x) => x.id === edit.itemId);
+            if (!i) continue;
+            const was = JSON.stringify(i.listingPlan ?? {});
+            const { price, acceptPercent, declinePercent, autographed, vintage } = edit;
+            const plan: ListingPlan = { ...i.listingPlan, ...edit, itemId: undefined } as ListingPlan;
+            // The edit's own price, shares and yes-or-nos are read below: 0 or "" clears one.
+            Object.assign(plan, {
+              price: i.listingPlan?.price,
+              acceptPercent: i.listingPlan?.acceptPercent,
+              declinePercent: i.listingPlan?.declinePercent,
+              autographed: i.listingPlan?.autographed,
+              vintage: i.listingPlan?.vintage,
+            });
+            const yesNo = (said: string) => (said ? said === "yes" : undefined);
+            if (autographed !== undefined) plan.autographed = yesNo(autographed);
+            if (vintage !== undefined) plan.vintage = yesNo(vintage);
+            if (plan.language === "") plan.language = undefined;
+            if (plan.country === "") plan.country = undefined;
+            const currency = i.ebay?.status ? i.ebay.currency : sellingSite().currency;
+            if (price !== undefined) {
+              const own = price > 0 && !(i.ebay?.currency === currency && i.ebay.price === price);
+              plan.price = own ? price : undefined;
+              plan.currency = own ? currency : undefined;
+            }
+            if (acceptPercent !== undefined) plan.acceptPercent = acceptPercent || undefined;
+            if (declinePercent !== undefined) plan.declinePercent = declinePercent || undefined;
+            if (plan.acceptPercent && plan.declinePercent && plan.declinePercent >= plan.acceptPercent)
+              throw "offers are declined under a lower price than they are accepted at";
+            if (JSON.stringify(plan) === was) continue;
+            i.listingPlan = plan;
+            changed += 1;
+            void emit("item-updated", summary(i));
+          }
+          return changed;
+        }
+        case "ebay_update": {
+          for (const [sessionId, all] of bySession(a.sessionId ?? null, a.itemIds as unknown as number[])) {
+            const cards = all.filter((i) => i.ebay?.status && ["draft", "scheduled", "listed"].includes(i.ebay.status));
+            ebayDemo(sessionId, "update", cards, (i) =>
+              offered(i, askingPrice(i, i.ebay!.currency) ?? i.ebay!.price ?? 0),
+            );
+          }
           return null;
         }
         case "ebay_refresh": {
@@ -1780,12 +1961,19 @@ export function installDemo(snapshot?: Snapshot) {
           return null;
         }
         case "ebay_remove": {
-          const ids = a.itemIds as unknown as number[];
-          const cards = (items.get(a.sessionId) ?? []).filter((i) => ids.includes(i.id));
-          ebayDemo(a.sessionId, "remove", cards, (i) => {
-            if (i.ebay?.status === "sold") i.ebay = { ...i.ebay, error: "a sold card stays on eBay" };
-            else Object.assign(i, { ebay: null, ebayOfferId: null, ebayImages: [] });
-          });
+          for (const [sessionId, cards] of bySession(a.sessionId ?? null, a.itemIds as unknown as number[])) {
+            ebayDemo(sessionId, "remove", cards, (i) => {
+              if (i.ebay?.status === "sold") {
+                i.ebay = { ...i.ebay, error: "a sold card stays on eBay" };
+                return;
+              }
+              // The price it was offered at stays the one asked for it.
+              if (i.ebay?.price != null && i.listingPlan?.price == null)
+                i.listingPlan = { ...i.listingPlan, price: i.ebay.price, currency: i.ebay.currency };
+              ebaySent.delete(i.id);
+              Object.assign(i, { ebay: null, ebayOfferId: null, ebayImages: [] });
+            });
+          }
           return null;
         }
         case "ebay_cancel":
@@ -2180,8 +2368,9 @@ export function installDemo(snapshot?: Snapshot) {
         case "delete_group":
           return moveGroup(a.kind, a.id, null);
         case "save_card_columns":
-          settings.cardColumns = a.columns ?? null;
-          return settings.cardColumns;
+          if (a.listings) settings.listingColumns = a.columns ?? null;
+          else settings.cardColumns = a.columns ?? null;
+          return a.columns ?? null;
         case "sell_items": {
           const sale = a.sale as SaleInput;
           const at = sale.at ? (sale.at.length === 10 ? `${sale.at}T12:00:00.000Z` : sale.at) : now();

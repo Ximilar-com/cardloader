@@ -104,8 +104,15 @@ const messages: Messages<typeof en> = {
     tooSoon: "Choisissez un moment dans au moins 5 minutes.",
     tooLate: "eBay programme une annonce au plus 3 semaines à l’avance.",
     move: {
-      title: "Modifier la mise en ligne",
-      text: "L’annonce sera mise en ligne sur eBay au nouveau moment. D’ici là, les acheteurs ne la voient pas.",
+      title: {
+        one: "Modifier la mise en ligne",
+        other: "Modifier la mise en ligne",
+      },
+      text: {
+        one: "L’annonce sera mise en ligne sur eBay au nouveau moment. D’ici là, les acheteurs ne la voient pas.",
+        other:
+          "{count} annonces seront mises en ligne sur eBay au nouveau moment. D’ici là, les acheteurs ne les voient pas.",
+      },
       confirm: "Modifier le début",
     },
   },
@@ -143,6 +150,7 @@ const messages: Messages<typeof en> = {
       refresh: "vérification des annonces",
       remove: "retrait",
       working: "en cours",
+      update: "mise à jour des annonces",
     },
     running: "eBay : {job}…",
     runningProgress: "eBay : {job} {done}/{total}…",

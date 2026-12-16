@@ -106,8 +106,14 @@ const messages: Messages<typeof en> = {
     tooSoon: "Scegli un momento ad almeno 5 minuti da adesso.",
     tooLate: "eBay programma un’inserzione con al massimo 3 settimane di anticipo.",
     move: {
-      title: "Cambia quando va online",
-      text: "L’inserzione va online su eBay al nuovo momento. Fino ad allora gli acquirenti non la vedono.",
+      title: {
+        one: "Cambia quando va online",
+        other: "Cambia quando vanno online",
+      },
+      text: {
+        one: "L’inserzione va online su eBay al nuovo momento. Fino ad allora gli acquirenti non la vedono.",
+        other: "{count} inserzioni vanno online su eBay al nuovo momento. Fino ad allora gli acquirenti non le vedono.",
+      },
       confirm: "Cambia inizio",
     },
   },
@@ -145,6 +151,7 @@ const messages: Messages<typeof en> = {
       refresh: "controllo inserzioni",
       remove: "rimozione",
       working: "in corso",
+      update: "aggiornamento inserzioni",
     },
     running: "eBay: {job}…",
     runningProgress: "eBay: {job} {done}/{total}…",

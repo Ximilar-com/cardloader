@@ -915,10 +915,14 @@ pub fn save_card_views(state: S, views: Vec<SavedView>) -> Result<Vec<SavedView>
     Ok(kept)
 }
 
-/// Keeps the columns the Cards page's table shows (`None` = the usual ones again) and returns them. Nothing else
-/// of the settings changes.
+/// Keeps the columns the Cards page's table shows (`None` = the usual ones again) and returns them: the table
+/// of the cards, or with `listings` the one of their eBay listings. Nothing else of the settings changes.
 #[tauri::command]
-pub fn save_card_columns(state: S, columns: Option<Vec<String>>) -> Result<Option<Vec<String>>> {
+pub fn save_card_columns(
+    state: S,
+    columns: Option<Vec<String>>,
+    listings: Option<bool>,
+) -> Result<Option<Vec<String>>> {
     let kept = columns.map(|list| {
         let mut kept: Vec<String> = Vec::new();
         for name in list {
@@ -931,7 +935,10 @@ pub fn save_card_columns(state: S, columns: Option<Vec<String>>) -> Result<Optio
     });
     state
         .settings
-        .remember(|settings| settings.card_columns = kept.clone())?;
+        .remember(|settings| match listings.unwrap_or(false) {
+            true => settings.listing_columns = kept.clone(),
+            false => settings.card_columns = kept.clone(),
+        })?;
     Ok(kept)
 }
 
@@ -1651,26 +1658,79 @@ pub fn ebay_preview(state: S, session_id: String) -> Result<Vec<ebay_listing::Pr
     state.ebay_preview(&session_id)
 }
 
-/// Creates (or updates) unpublished offers for the cards at the given prices.
+/// The same for cards of any sessions (the Cards page's listings), in the order asked.
+#[tauri::command]
+pub fn ebay_preview_cards(state: S, item_ids: Vec<i64>) -> Vec<ebay_listing::Preview> {
+    state.ebay_preview_cards(&item_ids)
+}
+
+/// Creates (or updates) unpublished offers for the cards at the given prices. Without a session the cards may
+/// be of several: each session's are its own job.
 #[tauri::command]
 pub fn ebay_create_drafts(
     state: S,
-    session_id: String,
+    session_id: Option<String>,
     items: Vec<DraftItem>,
-    condition: CardCondition,
+    condition: Option<CardCondition>,
 ) -> Result<()> {
-    state.ebay_create_drafts(&session_id, items, condition)
+    state.ebay_create_drafts(session_id.as_deref(), items, condition)
 }
 
-/// Publishes the session's drafts (or the given cards'): they go live on eBay, now or at `start`.
+/// What the user sets for cards' eBay listings (price, condition, Best Offer, shipping policy); a listing on
+/// eBay reads as changed until it is updated there.
+#[tauri::command]
+pub fn plan_listings(state: S, edits: Vec<ListingEdit>) -> Result<usize> {
+    state.plan_listings(&edits)
+}
+
+/// Sends eBay the cards' listings as they read now, onto the offers they have. Without a session the cards
+/// may be of several.
+#[tauri::command]
+pub fn ebay_update(state: S, session_id: Option<String>, item_ids: Vec<i64>) -> Result<()> {
+    state.ebay_update(session_id.as_deref(), item_ids)
+}
+
+/// A change to what one card's eBay listing asks; a part left out stays as it is.
+#[derive(Debug, Clone, Default, serde::Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ListingEdit {
+    pub item_id: i64,
+    /// The price asked, in the currency of the site the card is listed on (or would be: the one sold on).
+    /// 0: none of its own, which is its offer's price, else the card's.
+    pub price: Option<f64>,
+    /// An ungraded card's condition: near_mint, excellent, very_good or poor; "" = not chosen.
+    pub condition: Option<String>,
+    /// A few words on an ungraded card's condition (eBay's condition description, at most 1000 characters).
+    pub condition_note: Option<String>,
+    /// Buyers may make an offer (Best Offer).
+    pub best_offer: Option<bool>,
+    /// Offers of this percent of the price or more are accepted at once (1 to 99; 0 = none are).
+    pub accept_percent: Option<f64>,
+    /// Offers under this percent of the price are declined at once (1 to 99, under `acceptPercent`; 0 = none).
+    pub decline_percent: Option<f64>,
+    /// The id of the eBay shipping policy this listing is sold under; "" = the one in Settings.
+    pub shipping_policy: Option<String>,
+    /// The language the card is printed in, as the ISO 639 code of one eBay lists (en, ja, de, fr, it, es, pt,
+    /// ko, zh, …), for the "Language" item specific of trading and sports cards; "" = not said.
+    pub language: Option<String>,
+    /// Where the card was made, as an ISO 3166 code (JP, US, BE, …), for "Country of Origin"; "" = not said.
+    pub country: Option<String>,
+    /// Whether the card is signed ("Autographed"): "yes" or "no"; "" = as the card's features say.
+    pub autographed: Option<String>,
+    /// eBay's "Vintage": "yes" or "no"; "" = not said.
+    pub vintage: Option<String>,
+}
+
+/// Publishes the session's drafts, or the given cards' (of any sessions, without one): they go live on eBay,
+/// now or at `start`.
 #[tauri::command]
 pub fn ebay_publish(
     state: S,
-    session_id: String,
+    session_id: Option<String>,
     item_ids: Option<Vec<i64>>,
     start: Option<String>,
 ) -> Result<()> {
-    state.ebay_publish(&session_id, item_ids, start.as_deref())
+    state.ebay_publish(session_id.as_deref(), item_ids, start.as_deref())
 }
 
 /// Reads the session's listings back from eBay (at most every few minutes unless `force`).
@@ -1689,17 +1749,62 @@ impl AppState {
         })
     }
 
-    /// How each card would be listed on the selling site, priced in its currency.
+    /// How each card of a session that can be listed would be (see `listing_previews`).
     pub fn ebay_preview(&self, session_id: &str) -> Result<Vec<ebay_listing::Preview>> {
-        let titles = self.runner.titles(session_id);
-        let site = site_of(&self.settings.get().ebay.marketplace);
-        Ok(self
+        let cards: Vec<ItemSummary> = self
             .db
             .items(session_id)?
-            .iter()
+            .into_iter()
             .filter(|i| i.status == ItemStatus::Done && i.sold.is_none())
-            .map(|i| ebay_listing::preview(i, &titles, site))
-            .collect())
+            .collect();
+        Ok(self.listing_previews(&cards))
+    }
+
+    /// The same for the cards of `ids` there are, of any sessions and whatever became of them.
+    pub fn ebay_preview_cards(&self, ids: &[i64]) -> Vec<ebay_listing::Preview> {
+        self.listing_previews(&self.summaries(ids))
+    }
+
+    /// Each card as its eBay listing: titled by its session's templates, on the site its offer is on, else the
+    /// selling site, and priced in that site's currency.
+    fn listing_previews(&self, cards: &[ItemSummary]) -> Vec<ebay_listing::Preview> {
+        let settings = self.settings.get();
+        let selling = site_of(&settings.ebay.marketplace);
+        let mut sessions = HashMap::new();
+        cards
+            .iter()
+            .map(|card| {
+                let titles = self.titles_of(card, &settings.titles, &mut sessions);
+                let site = ebay_listing::site_for(card, selling);
+                ebay_listing::preview(card, titles, site, &settings.ebay)
+            })
+            .collect()
+    }
+
+    /// Starts an eBay job for each session the cards are of (a job is a session's), with that session's cards
+    /// in the order given. None starts unless every one can: a session that runs or that eBay is busy with is
+    /// named instead.
+    fn ebay_start_each(&self, ids: &[i64], job: impl Fn(Vec<i64>) -> Job) -> Result<()> {
+        let mut sessions: Vec<(String, Vec<i64>)> = Vec::new();
+        for card in self.summaries(ids) {
+            match sessions.iter_mut().find(|(s, _)| *s == card.session_id) {
+                Some((_, cards)) => cards.push(card.id),
+                None => sessions.push((card.session_id, vec![card.id])),
+            }
+        }
+        if sessions.is_empty() {
+            return Err(Error::msg("choose the cards"));
+        }
+        for (id, _) in &sessions {
+            self.runner.ebay_free(id).map_err(|why| {
+                let name = self.db.session(id).map(|s| s.name).unwrap_or_default();
+                Error::msg(format!("session \"{name}\": {why}"))
+            })?;
+        }
+        for (id, cards) in sessions {
+            self.runner.ebay_start(&id, job(cards))?;
+        }
+        Ok(())
     }
 
     pub fn ebay_ready(&self) -> Result<()> {
@@ -1713,11 +1818,13 @@ impl AppState {
         }
     }
 
+    /// Prepares the cards' listings at the given prices: a session's cards, or without one those of any
+    /// sessions, each session's as its own job.
     pub fn ebay_create_drafts(
         &self,
-        session_id: &str,
+        session_id: Option<&str>,
         items: Vec<DraftItem>,
-        condition: CardCondition,
+        condition: Option<CardCondition>,
     ) -> Result<()> {
         self.ebay_ready()?;
         if items.is_empty() {
@@ -1734,16 +1841,174 @@ impl AppState {
                 .unwrap_or(0);
             return Err(Error::msg(format!("card #{seq} needs a price")));
         }
+        let Some(session_id) = session_id else {
+            let ids: Vec<i64> = items.iter().map(|i| i.item_id).collect();
+            return self.ebay_start_each(&ids, |cards| Job::Drafts {
+                items: items
+                    .iter()
+                    .filter(|i| cards.contains(&i.item_id))
+                    .cloned()
+                    .collect(),
+                condition,
+            });
+        };
         self.runner
             .ebay_start(session_id, Job::Drafts { items, condition })
             .map(|_| ())
     }
 
+    /// Listings that went to eBay before fingerprints were kept (migration 023) get the one they read as now,
+    /// once, at the start: what eBay was sent of them isn't known, and without one a change made here would
+    /// never show nor be sent before publishing. So eBay is taken to have them as they read at this moment,
+    /// a change made before it left unsent as it was. Listings on another site than the one sold on stay
+    /// without (`listing::changed` doesn't read them). Returns how many got one.
+    pub fn baseline_listings(&self) -> Result<usize> {
+        let settings = self.settings.get();
+        let site = site_of(&settings.ebay.marketplace);
+        let mut sessions = HashMap::new();
+        let mut done = 0;
+        for card in self.summaries(&self.db.listings_without_fingerprint()?) {
+            if card.ebay.as_ref().is_none_or(|e| e.marketplace != site.id) {
+                continue;
+            }
+            let titles = self.titles_of(&card, &settings.titles, &mut sessions);
+            let (Ok(listing), Some(price)) = (
+                ebay_listing::plan(&card, titles),
+                ebay_listing::asking(&card, site),
+            ) else {
+                continue;
+            };
+            let condition = ebay_listing::condition_of(&card);
+            let sent =
+                ebay_listing::fingerprint(&card, &listing, &settings.ebay, site, condition, price);
+            self.db.set_ebay_sent(card.id, &sent)?;
+            done += 1;
+        }
+        Ok(done)
+    }
+
+    /// Keeps what the user set for cards' eBay listings (`ListingPlan`); returns how many changed. Nothing is
+    /// sent to eBay: a listing there reads as changed (`listing::changed`) until `ebay_update`, or until it is
+    /// published.
+    pub fn plan_listings(&self, edits: &[ListingEdit]) -> Result<usize> {
+        let selling = site_of(&self.settings.get().ebay.marketplace);
+        let percent = |given: Option<f64>, was: Option<f64>| -> Result<Option<f64>> {
+            match given {
+                None => Ok(was),
+                Some(0.0) => Ok(None),
+                Some(p) if p.is_finite() && (1.0..100.0).contains(&p) => Ok(Some(p)),
+                Some(_) => Err(Error::msg("a share of the price is 1 to 99 percent")),
+            }
+        };
+        // A code as the list spells it, "" for none; one eBay doesn't list is refused.
+        let code = |given: &str, list: &[ebay::lists::Row], what: &str| -> Result<String> {
+            let given = given.trim();
+            match list.iter().find(|(c, _)| c.eq_ignore_ascii_case(given)) {
+                Some((code, _)) => Ok(code.to_string()),
+                None if given.is_empty() => Ok(String::new()),
+                None => Err(Error::msg(format!(
+                    "\"{given}\" is no {what} eBay lists: give its ISO code"
+                ))),
+            }
+        };
+        let yes_no = |given: &str| -> Result<Option<bool>> {
+            match given.trim().to_ascii_lowercase().as_str() {
+                "" => Ok(None),
+                "yes" => Ok(Some(true)),
+                "no" => Ok(Some(false)),
+                other => Err(Error::msg(format!("\"{other}\" is neither yes nor no"))),
+            }
+        };
+        let mut plans = Vec::new();
+        for edit in edits {
+            let card = self.db.item_summary(edit.item_id)?;
+            let site = ebay_listing::site_for(&card, selling);
+            let mut plan = card.listing_plan.clone();
+            if let Some(price) = edit.price {
+                if !price.is_finite() || price < 0.0 {
+                    return Err(Error::msg("the price must be a positive number"));
+                }
+                let price = (price * 100.0).round() / 100.0;
+                // The price its offer has is no change to ask for.
+                let offered = card.ebay.as_ref().filter(|e| e.currency == site.currency);
+                let own = price > 0.0 && offered.and_then(|e| e.price) != Some(price);
+                plan.price = own.then_some(price);
+                plan.currency = match own {
+                    true => site.currency.into(),
+                    false => String::new(),
+                };
+            }
+            if let Some(condition) = edit.condition.as_deref().map(str::trim) {
+                let known = CardCondition::parse(condition).as_str() == condition;
+                if !condition.is_empty() && !known {
+                    return Err(Error::msg(format!("\"{condition}\" is no condition")));
+                }
+                plan.condition = condition.into();
+            }
+            if let Some(note) = &edit.condition_note {
+                let note = note.split_whitespace().collect::<Vec<_>>().join(" ");
+                if note.chars().count() > ebay_listing::MAX_CONDITION_NOTE {
+                    return Err(Error::msg("eBay takes 1000 characters on a condition"));
+                }
+                plan.condition_note = note;
+            }
+            plan.best_offer = edit.best_offer.unwrap_or(plan.best_offer);
+            plan.accept_percent = percent(edit.accept_percent, plan.accept_percent)?;
+            plan.decline_percent = percent(edit.decline_percent, plan.decline_percent)?;
+            if let (Some(accept), Some(decline)) = (plan.accept_percent, plan.decline_percent) {
+                if decline >= accept {
+                    return Err(Error::msg(
+                        "offers are declined under a lower price than they are accepted at",
+                    ));
+                }
+            }
+            if let Some(policy) = edit.shipping_policy.as_deref().map(str::trim) {
+                plan.shipping_policy = policy.into();
+                plan.shipping_site = match policy.is_empty() {
+                    true => String::new(),
+                    false => site.id.into(),
+                };
+            }
+            if let Some(language) = &edit.language {
+                plan.language = code(language, ebay::lists::LANGUAGES, "language")?;
+            }
+            if let Some(country) = &edit.country {
+                plan.country = code(country, ebay::lists::COUNTRIES, "country")?;
+            }
+            if let Some(signed) = &edit.autographed {
+                plan.autographed = yes_no(signed)?;
+            }
+            if let Some(vintage) = &edit.vintage {
+                plan.vintage = yes_no(vintage)?;
+            }
+            if plan != card.listing_plan {
+                plans.push((card.id, plan));
+            }
+        }
+        // All or none: a change refused above has kept the others from being saved.
+        for (id, plan) in &plans {
+            self.db.set_ebay_plan(*id, plan, None)?;
+            self.runner.emit_item(*id);
+        }
+        Ok(plans.len())
+    }
+
+    /// Brings the cards' listings on eBay up to date with what they read now. A session's cards, or without
+    /// one those of any sessions.
+    pub fn ebay_update(&self, session_id: Option<&str>, ids: Vec<i64>) -> Result<()> {
+        self.ebay_ready()?;
+        match session_id {
+            Some(id) => self.runner.ebay_start(id, Job::Update(ids)).map(|_| ()),
+            None => self.ebay_start_each(&ids, Job::Update),
+        }
+    }
+
     /// Publishes drafts: live at once, or at `start` (RFC 3339), until which eBay keeps them from buyers. With
-    /// a start, the cards named that are scheduled already are moved to it.
+    /// a start, the cards named that are scheduled already are moved to it. A session's drafts (all, or the
+    /// cards named), or without a session the cards named, of any sessions.
     pub fn ebay_publish(
         &self,
-        session_id: &str,
+        session_id: Option<&str>,
         items: Option<Vec<i64>>,
         start: Option<&str>,
     ) -> Result<()> {
@@ -1752,9 +2017,24 @@ impl AppState {
             .filter(|s| !s.trim().is_empty())
             .map(|s| ebay::sync::start_of(s, chrono::Utc::now()).map_err(Error::msg))
             .transpose()?;
+        let Some(session_id) = session_id else {
+            return self.ebay_start_each(&items.unwrap_or_default(), |cards| Job::Publish {
+                items: Some(cards),
+                start,
+            });
+        };
         self.runner
             .ebay_start(session_id, Job::Publish { items, start })
             .map(|_| ())
+    }
+
+    /// Takes the cards off eBay: drafts are deleted, scheduled and live listings end. A session's cards, or
+    /// without a session those of any.
+    pub fn ebay_remove(&self, session_id: Option<&str>, ids: Vec<i64>) -> Result<()> {
+        match session_id {
+            Some(id) => self.runner.ebay_start(id, Job::Remove(ids)).map(|_| ()),
+            None => self.ebay_start_each(&ids, Job::Remove),
+        }
     }
 
     pub fn ebay_refresh(&self, session_id: &str, force: bool) -> Result<()> {
@@ -1769,11 +2049,14 @@ impl AppState {
 
 /// Takes the cards off eBay: drafts are deleted, scheduled and live listings end.
 #[tauri::command]
-pub fn ebay_remove(state: S, session_id: String, item_ids: Vec<i64>) -> Result<()> {
-    state
-        .runner
-        .ebay_start(&session_id, Job::Remove(item_ids))?;
-    Ok(())
+pub fn ebay_remove(state: S, session_id: Option<String>, item_ids: Vec<i64>) -> Result<()> {
+    state.ebay_remove(session_id.as_deref(), item_ids)
+}
+
+/// The eBay jobs that run now, of every session (the Cards page shows them all).
+#[tauri::command]
+pub fn ebay_jobs(state: S) -> Vec<EbayProgress> {
+    state.runner.ebay_running()
 }
 
 #[tauri::command]
@@ -2217,6 +2500,259 @@ mod tests {
             .await
             .is_err());
         assert!(state.runner.local.comparing.lock().unwrap().is_empty());
+    }
+
+    /// What is set for a listing is checked before any of it is kept, a price is in the currency of the site
+    /// the card is (or would be) listed on, and a card that becomes another one loses the price asked for it.
+    #[test]
+    fn listing_plans_are_checked_and_kept() {
+        use crate::ebay::sites::site_of;
+
+        let dir = tempfile::tempdir().unwrap();
+        let state = app(dir.path());
+        let binder = session(&state, dir.path());
+        let card = |name: &str| {
+            let fields = CardFields {
+                name: name.into(),
+                ..Default::default()
+            };
+            let images = ItemImages::default();
+            state
+                .db
+                .insert_imported(
+                    &binder.id, "", None, &images, "tcg", &fields, None, None, None, None, None,
+                    None, None, "",
+                )
+                .unwrap()
+        };
+        let (a, b) = (card("Pikachu"), card("Mew"));
+        let plan = |id: i64| state.db.item_summary(id).unwrap().listing_plan;
+        let edit = |item_id: i64| ListingEdit {
+            item_id,
+            ..Default::default()
+        };
+
+        let refused = [
+            ListingEdit {
+                price: Some(4.999),
+                ..edit(a)
+            },
+            ListingEdit {
+                condition: Some("mint".into()),
+                ..edit(b)
+            },
+        ];
+        assert!(state.plan_listings(&refused).is_err());
+        assert_eq!(
+            plan(a),
+            ListingPlan::default(),
+            "none is kept when one is refused"
+        );
+        let backwards = ListingEdit {
+            accept_percent: Some(60.0),
+            decline_percent: Some(80.0),
+            ..edit(a)
+        };
+        assert!(state.plan_listings(&[backwards]).is_err());
+
+        let asked = ListingEdit {
+            price: Some(4.999),
+            condition: Some("excellent".into()),
+            condition_note: Some("  light  whitening on the back ".into()),
+            best_offer: Some(true),
+            decline_percent: Some(80.0),
+            shipping_policy: Some("ship-2".into()),
+            ..edit(a)
+        };
+        assert_eq!(state.plan_listings(&[asked.clone(), edit(b)]).unwrap(), 1);
+        let kept = plan(a);
+        assert_eq!((kept.price, &*kept.currency), (Some(5.0), "USD"));
+        assert_eq!(kept.condition_note, "light whitening on the back");
+        assert_eq!(
+            (&*kept.shipping_policy, &*kept.shipping_site),
+            ("ship-2", "EBAY_US")
+        );
+        assert_eq!(kept.offers_at(5.0), Some((None, Some(4.0))));
+        assert_eq!(state.plan_listings(&[asked]).unwrap(), 0, "nothing new");
+        let card = state.db.item_summary(a).unwrap();
+        let us = site_of("EBAY_US");
+        assert_eq!(ebay_listing::asking(&card, us), Some(5.0));
+        assert_eq!(ebay_listing::asking(&card, site_of("EBAY_DE")), None);
+        assert_eq!(ebay_listing::condition_of(&card), CardCondition::Excellent);
+        let listed = &state.ebay_preview_cards(&[a])[0];
+        assert_eq!(listed.ungraded.as_deref(), Some("excellent"));
+        assert!(!listed.changed, "it isn't on eBay");
+
+        // The price its offer has is no price of its own; one set to 0 neither.
+        state.db.set_ebay_offer(a, "offer-a", 7.5, us).unwrap();
+        // An offer of before fingerprints were kept: eBay is taken to have it as it reads at the start, and
+        // what is changed from then on shows.
+        let changed = || state.ebay_preview_cards(&[a])[0].changed;
+        assert!(!changed(), "nothing says what eBay was sent");
+        assert_eq!(state.baseline_listings().unwrap(), 1);
+        assert_eq!(state.baseline_listings().unwrap(), 0, "once");
+        assert!(!changed());
+        let dearer = ListingEdit {
+            price: Some(8.0),
+            ..edit(a)
+        };
+        state.plan_listings(&[dearer]).unwrap();
+        assert!(changed());
+        let same = ListingEdit {
+            price: Some(7.5),
+            ..edit(a)
+        };
+        state.plan_listings(&[same]).unwrap();
+        assert_eq!(plan(a).price, None);
+
+        let none = ListingEdit {
+            price: Some(0.0),
+            ..edit(a)
+        };
+        assert_eq!(state.plan_listings(&[none]).unwrap(), 0);
+
+        // The card's language and where it was made are codes of eBay's lists, sent in the site's words; what
+        // eBay doesn't list is refused.
+        for refused in [
+            ListingEdit {
+                language: Some("tlh".into()),
+                ..edit(b)
+            },
+            ListingEdit {
+                country: Some("Japan".into()),
+                ..edit(b)
+            },
+            ListingEdit {
+                vintage: Some("maybe".into()),
+                ..edit(b)
+            },
+        ] {
+            assert!(state.plan_listings(&[refused]).is_err());
+        }
+        let about = ListingEdit {
+            language: Some("JA".into()),
+            country: Some(" jp ".into()),
+            autographed: Some("no".into()),
+            vintage: Some("Yes".into()),
+            ..edit(b)
+        };
+        assert_eq!(state.plan_listings(&[about]).unwrap(), 1);
+        let kept = plan(b);
+        assert_eq!((&*kept.language, &*kept.country), ("ja", "JP"));
+        assert_eq!((kept.autographed, kept.vintage), (Some(false), Some(true)));
+        let said = |name: &str| {
+            let listed = state.ebay_preview_cards(&[b]).remove(0);
+            let found = listed.specifics.into_iter().find(|s| s.name == name);
+            found.map(|s| s.value)
+        };
+        assert_eq!(said("Language").as_deref(), Some("Japanese"));
+        assert_eq!(said("Country of Origin").as_deref(), Some("Japan"));
+        assert_eq!(said("Autographed").as_deref(), Some("No"));
+        assert_eq!(said("Vintage").as_deref(), Some("Yes"));
+        let unsaid = ListingEdit {
+            language: Some(String::new()),
+            autographed: Some(String::new()),
+            ..edit(b)
+        };
+        assert_eq!(state.plan_listings(&[unsaid]).unwrap(), 1);
+        assert_eq!((said("Language"), said("Autographed")), (None, None));
+        assert_eq!(said("Vintage").as_deref(), Some("Yes"), "the rest stays");
+    }
+
+    /// Cards ticked on the Cards page are of several sessions, and an eBay job is a session's: each session gets
+    /// a job with its own cards, and none starts while eBay is busy with one of them.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ebay_jobs_take_the_cards_of_several_sessions() {
+        use crate::ebay::sites::US;
+        use crate::settings::EbaySettings;
+        use std::time::{Duration, Instant};
+        use wiremock::matchers::{any, method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        // An eBay that takes its time over everything but the login.
+        let ebay = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/identity/v1/oauth2/token"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(
+                    serde_json::json!({"access_token": "access", "expires_in": 7200}),
+                ),
+            )
+            .mount(&ebay)
+            .await;
+        Mock::given(any())
+            .respond_with(ResponseTemplate::new(204).set_delay(Duration::from_millis(400)))
+            .mount(&ebay)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let state = app(dir.path());
+        state
+            .settings
+            .remember(|s| {
+                s.ebay = EbaySettings {
+                    app_id: "Demo-App".into(),
+                    ru_name: "Demo-RuName".into(),
+                    api_base: ebay.uri(),
+                    ..EbaySettings::default()
+                }
+            })
+            .unwrap();
+        state.settings.set_secret(Secret::EbayCert, "cert").unwrap();
+        state
+            .settings
+            .set_secret(Secret::EbayRefresh, "refresh")
+            .unwrap();
+
+        let (binder, shoebox) = (session(&state, dir.path()), session(&state, dir.path()));
+        let card = |s: &Session, name: &str| {
+            let fields = CardFields {
+                name: name.into(),
+                ..Default::default()
+            };
+            let images = ItemImages::default();
+            let id = state
+                .db
+                .insert_imported(
+                    &s.id, "", None, &images, "tcg", &fields, None, None, None, None, None, None,
+                    None, "",
+                )
+                .unwrap();
+            state
+                .db
+                .set_ebay_offer(id, &format!("offer-{id}"), 5.0, US)
+                .unwrap();
+            id
+        };
+        let [a1, a2] = ["Pikachu", "Mew"].map(|name| card(&binder, name));
+        let [b1, b2] = ["Eevee", "Ditto"].map(|name| card(&shoebox, name));
+        let on_ebay = |id: i64| state.db.item_summary(id).unwrap().ebay.is_some();
+        let wait = || async {
+            let started = Instant::now();
+            while !state.runner.ebay_running().is_empty() {
+                assert!(started.elapsed() < Duration::from_secs(20));
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+
+        state.ebay_remove(Some(&shoebox.id), vec![b1]).unwrap();
+        let refused = state.ebay_remove(None, vec![a1, b2, a2]).unwrap_err();
+        assert_eq!(
+            refused.to_string(),
+            "session \"Binder\": eBay is still busy with this session"
+        );
+        assert!(
+            state.runner.ebay_job(&binder.id).is_none(),
+            "the other session's job didn't start either"
+        );
+        wait().await;
+        assert!(!on_ebay(b1) && on_ebay(a1) && on_ebay(b2) && on_ebay(a2));
+
+        state.ebay_remove(None, vec![a1, b2, a2]).unwrap();
+        let jobs = state.runner.ebay_running();
+        assert_eq!(jobs.len(), 2, "one job for each session");
+        wait().await;
+        assert!(!on_ebay(a1) && !on_ebay(a2) && !on_ebay(b2));
+        assert!(state.ebay_remove(None, vec![9999]).is_err(), "no such card");
     }
 
     /// Cardmarket's "Light Played" is Moderately Played: the export dialog's preview says what the file gets.

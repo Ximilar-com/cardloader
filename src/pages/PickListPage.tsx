@@ -24,7 +24,10 @@ export default function PickListPage() {
 
   useEffect(() => {
     api
-      .searchCards({ text: "", filter: "all", stock: "to_pick", collectionId: null, locationId: null }, AT_MOST)
+      .searchCards(
+        { text: "", filter: "all", stock: "to_pick", collectionId: null, locationId: null, ebay: "" },
+        AT_MOST,
+      )
       .then((r) => setCards(r.cards))
       .catch((e) => setError(errorText(e)));
   }, []);

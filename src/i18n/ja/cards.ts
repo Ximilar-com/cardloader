@@ -37,5 +37,26 @@ const messages: Messages<typeof en> = {
     confirm: "保管場所を設定",
     done: { other: "{count}枚のカードを{location}に設定しました" },
   },
+  ebay: {
+    menu: "チェックしたカードのeBay出品を準備、公開、削除",
+    prepare: "出品を準備…（{count}）",
+    publish: "公開…（{count}）",
+    nothingToPublish: "チェックしたカードに未公開の出品はありません",
+    reschedule: "開始日時を変更…（{count}）",
+    remove: "eBayから削除…（{count}）",
+    removeTitle: {
+      other: "{count}件の出品をeBayから削除しますか？",
+    },
+    removeText: "未公開の出品は削除され、予約済みと出品中の出品は終了します。カードはCardloaderに残ります。",
+    removeConfirm: "削除",
+  },
+  market: {
+    title: "マーケットプレイス",
+    intro:
+      "各カードをeBayの出品として表示します。タイトル、価格、カードの名前・セット・番号・年をクリックすると変更できます。カードにチェックを入れると、どのセッションのカードでも出品の準備、更新、公開、削除ができます。",
+    options: "出品オプション…",
+    update: "eBayで更新（{count}）",
+    updateTitle: "チェックした出品のうち、ここで変更されたものをeBayに送信します",
+  },
 };
 export default messages;

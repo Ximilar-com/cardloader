@@ -38,5 +38,28 @@ const messages: Messages<typeof en> = {
     confirm: "Lagerort festlegen",
     done: { one: "{count} Karte jetzt in {location}", other: "{count} Karten jetzt in {location}" },
   },
+  ebay: {
+    menu: "eBay-Angebote der angehakten Karten vorbereiten, veröffentlichen oder entfernen",
+    prepare: "Angebote vorbereiten… ({count})",
+    publish: "Veröffentlichen… ({count})",
+    nothingToPublish: "Keine der angehakten Karten hat ein unveröffentlichtes Angebot",
+    reschedule: "Start ändern… ({count})",
+    remove: "Von eBay entfernen… ({count})",
+    removeTitle: {
+      one: "Dieses Angebot von eBay entfernen?",
+      other: "{count} Angebote von eBay entfernen?",
+    },
+    removeText:
+      "Unveröffentlichte Angebote werden gelöscht; geplante und laufende enden. Die Karten bleiben in Cardloader.",
+    removeConfirm: "Entfernen",
+  },
+  market: {
+    title: "Marktplätze",
+    intro:
+      "Jede Karte als ihr eBay-Angebot. Klicke auf einen Titel, einen Preis oder Name, Set, Nummer oder Jahr einer Karte, um sie zu ändern; hake Karten an, um ihre Angebote vorzubereiten, zu aktualisieren, zu veröffentlichen oder zu entfernen, egal aus welchen Sitzungen sie stammen.",
+    options: "Angebotsoptionen…",
+    update: "Auf eBay aktualisieren ({count})",
+    updateTitle: "Sendet eBay die angehakten Angebote, die hier seitdem geändert wurden",
+  },
 };
 export default messages;

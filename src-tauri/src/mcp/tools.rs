@@ -204,6 +204,11 @@ struct SearchCards {
     /// still to be pulled from where it is kept: the pick list); empty for all.
     #[serde(default)]
     stock: String,
+    /// Where the card is on eBay: on_ebay (an unpublished, scheduled or live listing), prepared (unpublished),
+    /// scheduled, live, ended, off_ebay (none of the first three), refused (eBay's last answer was an error);
+    /// empty for any.
+    #[serde(default)]
+    ebay: String,
     /// Only cards of this collection (get_inventory lists them); "" for cards in none.
     collection: Option<String>,
     /// Only cards kept at this location; "" for cards without one.
@@ -761,8 +766,15 @@ struct EbayDrafts {
     /// The cards and their prices, in the selling site's currency (ebay_preview says it). Default: every identified
     /// card whose price is in that currency, at that price.
     items: Option<Vec<DraftItem>>,
-    /// For cards whose condition wasn't graded (default near_mint).
+    /// For cards whose condition wasn't graded. Default: the one set for each card (edit_listings), which is
+    /// near_mint where none was.
     condition: Option<CardCondition>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct EditListings {
+    /// One entry per card: its itemId and what to change.
+    edits: Vec<crate::commands::ListingEdit>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -931,6 +943,8 @@ fn specs() -> Vec<Spec> {
         spec::<RemoteSession>(Delete, "delete_cards_cloud_session", "Delete a Cards Cloud session", "Deletes a session in Cards Cloud; local sessions linked to it keep their cards."),
         spec::<SessionArg>(Market, "ebay_preview", "Preview eBay listings", "How each identified card of the session would be listed on eBay, on the site the user sells on (Settings), with the price in that site's currency."),
         spec::<EbayDrafts>(Market, "ebay_create_drafts", "Prepare eBay listings", "Saves the cards on eBay as unpublished listings at the given prices. eBay shows those nowhere on its site, also not among Seller Hub's drafts, until ebay_publish: say \"unpublished listings\" to the user, not \"drafts\". The job runs in the background: see ebay_status."),
+        spec::<EditListings>(Market, "edit_listings", "Edit eBay listings", "Sets what cards' eBay listings ask apart from the card itself: the price, an ungraded card's condition and a note on it, Best Offer (with the shares of the price at which offers are accepted or declined at once), the shipping policy, and four item specifics of trading and sports cards: the language the card is printed in and the country it was made in (ISO codes; eBay gets its site's word), whether it is signed and whether it is vintage. Nothing is sent to eBay: a listing that is on eBay reads as changed in ebay_preview until ebay_update, and ebay_publish updates an unpublished one first."),
+        spec::<DeleteCards>(Market, "ebay_update", "Update eBay listings", "Sends eBay the given cards' listings as they read now (title, item specifics, price, condition, Best Offer, shipping policy), onto the listings they have there: unpublished, scheduled or live. The job runs in the background: see ebay_status."),
         spec::<EbayPublish>(Market, "ebay_publish", "Publish on eBay", "Publishes the session's unpublished eBay listings (or the given cards'): they go live, now or at the start given (scheduled). eBay doesn't let a listing made here be edited on its site: to change one, scheduled or live, prepare it again with ebay_create_drafts; ebay_remove takes it off."),
         spec::<EbayRefresh>(Market, "ebay_refresh", "Refresh eBay listings", "Reads the session's listings back from eBay (live, sold, ended)."),
         spec::<DeleteCards>(Market, "ebay_remove", "Remove from eBay", "Takes the cards off eBay: unpublished listings are deleted, scheduled and live listings end."),
@@ -1373,14 +1387,24 @@ impl Handler {
                     }
                 };
                 self.state
-                    .ebay_create_drafts(&id, items, a.condition.unwrap_or_default())?;
+                    .ebay_create_drafts(Some(&id), items, a.condition)?;
+                out(json!({"started": true, "job": self.state.runner.ebay_job(&id)}))
+            }
+            "edit_listings" => {
+                let a: EditListings = args(a)?;
+                out(json!({"changed": self.state.plan_listings(&a.edits)?}))
+            }
+            "ebay_update" => {
+                let a: DeleteCards = args(a)?;
+                let id = self.session_id(&a.session_id)?;
+                self.state.ebay_update(Some(&id), a.item_ids)?;
                 out(json!({"started": true, "job": self.state.runner.ebay_job(&id)}))
             }
             "ebay_publish" => {
                 let a: EbayPublish = args(a)?;
                 let id = self.session_id(&a.session_id)?;
                 self.state
-                    .ebay_publish(&id, a.item_ids, a.start.as_deref())?;
+                    .ebay_publish(Some(&id), a.item_ids, a.start.as_deref())?;
                 out(json!({"started": true, "job": self.state.runner.ebay_job(&id)}))
             }
             "ebay_refresh" => {
@@ -1392,9 +1416,7 @@ impl Handler {
             "ebay_remove" => {
                 let a: DeleteCards = args(a)?;
                 let id = self.session_id(&a.session_id)?;
-                self.state
-                    .runner
-                    .ebay_start(&id, crate::ebay::sync::Job::Remove(a.item_ids))?;
+                self.state.ebay_remove(Some(&id), a.item_ids)?;
                 out(json!({"started": true, "job": self.state.runner.ebay_job(&id)}))
             }
             "ebay_status" => {
@@ -2441,6 +2463,7 @@ impl Handler {
                 stock: a.stock,
                 collection_id: group(GroupKind::Collection, a.collection)?,
                 location_id: group(GroupKind::Location, a.location)?,
+                ebay: a.ebay,
             },
             a.limit.unwrap_or(50).clamp(1, 200),
             a.offset.unwrap_or(0),

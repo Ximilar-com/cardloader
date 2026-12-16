@@ -107,6 +107,8 @@ pub struct Settings {
     /// The columns the Cards page's table shows, as the UI names them (`CARD_COLUMNS` in `SessionTable.tsx`);
     /// `None` = the usual ones. Plain names: a column of a newer version must parse.
     pub card_columns: Option<Vec<String>>,
+    /// The same for the page's other table, the cards as their eBay listings (`USUAL_COLUMNS.listings`).
+    pub listing_columns: Option<Vec<String>>,
     /// AI agents driving the app over MCP.
     pub mcp: McpSettings,
     /// Replaces ImgBB's API host (tests); empty = ImgBB.
@@ -258,6 +260,7 @@ impl Default for Settings {
             csv_folder: None,
             card_views: Vec::new(),
             card_columns: None,
+            listing_columns: None,
             mcp: McpSettings::default(),
             image_host_base: String::new(),
             fallback_token: None,

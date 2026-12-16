@@ -41,5 +41,28 @@ const messages: Messages<typeof en> = {
     confirm: "Imposta posizione",
     done: { one: "{count} carta ora in {location}", other: "{count} carte ora in {location}" },
   },
+  ebay: {
+    menu: "Prepara, pubblica o rimuovi le inserzioni eBay delle carte spuntate",
+    prepare: "Prepara inserzioni… ({count})",
+    publish: "Pubblica… ({count})",
+    nothingToPublish: "Nessuna delle carte spuntate ha un’inserzione non pubblicata",
+    reschedule: "Cambia inizio… ({count})",
+    remove: "Rimuovi da eBay… ({count})",
+    removeTitle: {
+      one: "Rimuovere questa inserzione da eBay?",
+      other: "Rimuovere {count} inserzioni da eBay?",
+    },
+    removeText:
+      "Le inserzioni non pubblicate vengono eliminate; quelle programmate e in vendita terminano. Le carte restano in Cardloader.",
+    removeConfirm: "Rimuovi",
+  },
+  market: {
+    title: "Marketplace",
+    intro:
+      "Ogni carta come la sua inserzione eBay. Fai clic su un titolo, un prezzo o sul nome, set, numero o anno di una carta per cambiarlo; spunta le carte per preparare, aggiornare, pubblicare o rimuovere le loro inserzioni, di qualunque sessione siano.",
+    options: "Opzioni dell’inserzione…",
+    update: "Aggiorna su eBay ({count})",
+    updateTitle: "Invia a eBay le inserzioni spuntate che sono cambiate qui da allora",
+  },
 };
 export default messages;

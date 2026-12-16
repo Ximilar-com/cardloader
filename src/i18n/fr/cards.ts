@@ -38,5 +38,28 @@ const messages: Messages<typeof en> = {
     confirm: "Définir l’emplacement",
     done: { one: "{count} carte désormais à {location}", other: "{count} cartes désormais à {location}" },
   },
+  ebay: {
+    menu: "Préparer, publier ou retirer les annonces eBay des cartes cochées",
+    prepare: "Préparer les annonces… ({count})",
+    publish: "Publier… ({count})",
+    nothingToPublish: "Aucune des cartes cochées n’a d’annonce non publiée",
+    reschedule: "Modifier le début… ({count})",
+    remove: "Retirer d’eBay… ({count})",
+    removeTitle: {
+      one: "Retirer cette annonce d’eBay ?",
+      other: "Retirer {count} annonces d’eBay ?",
+    },
+    removeText:
+      "Les annonces non publiées sont supprimées ; les annonces programmées et en ligne prennent fin. Les cartes restent dans Cardloader.",
+    removeConfirm: "Retirer",
+  },
+  market: {
+    title: "Places de marché",
+    intro:
+      "Chaque carte comme son annonce eBay. Cliquez sur un titre, un prix ou sur le nom, la série, le numéro ou l’année d’une carte pour le modifier ; cochez des cartes pour préparer, mettre à jour, publier ou retirer leurs annonces, quelles que soient leurs sessions.",
+    options: "Options de l’annonce…",
+    update: "Mettre à jour sur eBay ({count})",
+    updateTitle: "Envoie à eBay les annonces cochées modifiées ici depuis",
+  },
 };
 export default messages;

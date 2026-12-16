@@ -7,6 +7,7 @@ const messages: Messages<typeof en> = {
     sessions: "セッション",
     cards: "カード",
     settings: "設定",
+    marketplaces: "マーケット",
   },
   unsavedSettings: "未保存の設定",
   poweredBy: "Powered by Ximilar",

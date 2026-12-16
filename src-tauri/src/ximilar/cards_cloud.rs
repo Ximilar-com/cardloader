@@ -487,6 +487,8 @@ mod tests {
                 title: String::new(),
                 stage: None,
                 ebay: None,
+                listing_plan: Default::default(),
+                ebay_sent: None,
                 market_range: None,
             },
             event_id: "abc".into(),

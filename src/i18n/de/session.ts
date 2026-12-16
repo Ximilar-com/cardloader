@@ -104,8 +104,14 @@ const messages: Messages<typeof en> = {
     tooSoon: "Wähle einen Zeitpunkt, der mindestens 5 Minuten entfernt ist.",
     tooLate: "eBay plant ein Angebot höchstens 3 Wochen im Voraus.",
     move: {
-      title: "Start ändern",
-      text: "Das Angebot geht zum neuen Zeitpunkt auf eBay live. Bis dahin sehen Käufer es nicht.",
+      title: {
+        one: "Start ändern",
+        other: "Start ändern",
+      },
+      text: {
+        one: "Das Angebot geht zum neuen Zeitpunkt auf eBay live. Bis dahin sehen Käufer es nicht.",
+        other: "{count} Angebote gehen zum neuen Zeitpunkt auf eBay live. Bis dahin sehen Käufer sie nicht.",
+      },
       confirm: "Start ändern",
     },
   },
@@ -143,6 +149,7 @@ const messages: Messages<typeof en> = {
       refresh: "Angebote werden geprüft",
       remove: "wird entfernt",
       working: "in Arbeit",
+      update: "Angebote werden aktualisiert",
     },
     running: "eBay: {job}…",
     runningProgress: "eBay: {job} {done}/{total}…",

@@ -9,6 +9,7 @@
 pub mod browse;
 pub mod client;
 pub mod listing;
+pub mod lists;
 pub mod pictures;
 pub mod sites;
 pub mod sync;

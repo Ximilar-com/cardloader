@@ -7,6 +7,7 @@ const messages: Messages<typeof en> = {
     sessions: "Sessions",
     cards: "Cartes",
     settings: "Réglages",
+    marketplaces: "Places de marché",
   },
   unsavedSettings: "Réglages non enregistrés",
   poweredBy: "Propulsé par Ximilar",

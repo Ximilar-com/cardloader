@@ -150,7 +150,7 @@ export function useSessionActions({ onDeleted }: { onDeleted?: (ids: string[]) =
       {dialog?.kind === "duplicate" && <NewSessionDialog mode="duplicate" from={dialog.session} onClose={close} />}
       {dialog?.kind === "compare" && <CompareDialog session={dialog.session} onClose={close} />}
       {dialog?.kind === "add" && <AddToCardsDialog session={dialog.session} onClose={close} />}
-      {dialog?.kind === "ebay" && <EbayListDialog session={dialog.session} onClose={close} />}
+      {dialog?.kind === "ebay" && <EbayListDialog sessionId={dialog.session.id} onClose={close} />}
       {dialog?.kind === "market" && (
         <MarketExportDialog key={dialog.format} session={dialog.session} format={dialog.format} onClose={close} />
       )}

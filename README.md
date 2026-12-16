@@ -375,6 +375,34 @@ ship eBay's client secret, and nothing runs on a server in between.
    listed and sold; listings are checked again when the session is opened (at most every 10 minutes) or with the
    refresh button.
 
+**Marketplaces** in the left menu is every card as its eBay listing, in one table, whatever sessions the cards
+are from: the whole title with its length against eBay's 80 characters, category, condition, price, Best Offer and
+where the listing is on eBay (not on eBay, unpublished, scheduled, listed, ended, refused), with a filter for each
+and columns for the item specifics, set and number, year and shipping policy. It is where unpublished listings are
+managed, since eBay's site doesn't show them:
+
+- **Type in the table.** Click a listing's title, its price, or the card's name, set, number or year, type, and
+  press Enter. A title typed here is the card's own; an empty one is the automatic title again.
+- **Listing options** (click a condition, Best Offer or shipping cell, or tick cards and press **Listing
+  options…**) set, for one listing or many: the price (one price, a percentage of each card's own price, or a raise
+  or cut in percent), an ungraded card's condition with a few words describing it, Best Offer (on or off, with the
+  share of the price from which offers are accepted at once and the share under which they are declined) and the
+  shipping policy, where it isn't the one in Settings.
+- **More item specifics** for trading cards and sports cards, in the same dialog: the **language** the card is
+  printed in, its **country of origin**, whether it is **autographed** and whether it is **vintage**. The
+  **manufacturer** is the card's *Brand*, and a card whose *Features* say "Auto" is listed as autographed unless
+  you say otherwise (**Edit…** sets Brand and Features for many cards). eBay gets each in the words of the site
+  the card is listed on (*Sprache: Japanisch*, *Ursprungsland: USA* on ebay.de); what nobody gave is left out.
+- **Changed listings.** All of this is kept in Cardloader. A listing that is already on eBay is marked **Changed**
+  until **Update on eBay** sends it; publishing an unpublished listing sends its changes first.
+- Tick cards to **Prepare listings**, **Publish** (now or later), **Change start** or **Remove from eBay** for all
+  of them at once.
+
+One card is one listing with a quantity of one, and its category follows from what the card is. Best Offer, the
+condition description and a listing's own shipping policy are sent as eBay's documentation describes them, and
+the item specifics' names and values are the ones eBay lists for each of its sites; none of them has been tried
+on a real listing yet.
+
 Listings are written in the site's language: on ebay.de a card's item specifics are *Spiel*, *Kartenname*,
 *Edition*, *Kartennummer*, and the description is German; titles stay as the card's names are. A card on one site
 stays there until it is removed: list it on another site after **Remove from eBay**. Every site uses the same

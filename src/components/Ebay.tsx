@@ -12,9 +12,9 @@ import {
   type CardCondition,
   type EbayListing,
   type EbayPreview,
+  type EbayProgress,
   type EbaySettings,
   type EbayStatus,
-  type Session,
   type SettingsView,
 } from "../lib/api";
 import { locale, t, useT } from "../i18n";
@@ -24,6 +24,7 @@ import Modal, { ErrorNote } from "./Modal";
 import { OpenSettings } from "./NewSessionDialog";
 import PricedCards, { conditions, defaultNote, parsePrice } from "./PricedCards";
 import Select from "./Select";
+import Tip from "./Tip";
 
 /** Listings know their policies and where cards ship from. */
 export function ebayReady(e: EbaySettings): boolean {
@@ -37,6 +38,18 @@ export function ebayStatusLabels(): Record<EbayStatus, string> {
     listed: t("ebay.status.listed"),
     sold: t("ebay.status.sold"),
     ended: t("ebay.status.ended"),
+  };
+}
+
+/** What an eBay job is doing, as the line that follows it says. */
+export function ebayJobLabels(): Record<EbayProgress["action"], string> {
+  return {
+    drafts: t("session.ebay.job.drafts"),
+    publish: t("session.ebay.job.publish"),
+    update: t("session.ebay.job.update"),
+    refresh: t("session.ebay.job.refresh"),
+    remove: t("session.ebay.job.remove"),
+    "": t("session.ebay.job.working"),
   };
 }
 
@@ -66,6 +79,50 @@ export function EbayBadge({ listing }: { listing?: EbayListing | null }) {
   return (
     <span className={clsx("rounded px-1 py-0.5 text-2xs font-semibold", BADGE_STYLES[key])} title={title}>
       {listing.status === "sold" ? t("ebay.status.sold") : "eBay"}
+    </span>
+  );
+}
+
+/** Where the card is on eBay, in words: a cell of the Cards page's listings. A listing waiting for its start
+ * says when that is, and one eBay refused says why. */
+export function EbayState({
+  listing,
+  changed,
+}: {
+  listing?: EbayListing | null;
+  /** It reads otherwise here than eBay has it. */
+  changed?: boolean;
+}) {
+  const t = useT();
+  if (!listing) return <span className="text-faint">—</span>;
+  const refused = listing.error && listing.status !== "sold" ? listing.error : null;
+  return (
+    <span className="min-w-0">
+      <span
+        className={clsx(
+          "inline-block rounded px-1.5 py-0.5 text-2xs font-semibold",
+          BADGE_STYLES[listing.status ?? "error"],
+        )}
+      >
+        {listing.status ? ebayStatusLabels()[listing.status] : t("ebay.state.error")}
+      </span>
+      {changed && (
+        <Tip
+          className="ml-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-2xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+          text={t("ebay.state.changedHint")}
+        >
+          {t("ebay.state.changed")}
+        </Tip>
+      )}
+      {refused ? (
+        <Tip className="block truncate text-xs text-red-600 dark:text-red-400" text={refused}>
+          {refused}
+        </Tip>
+      ) : (
+        listing.status === "scheduled" && (
+          <span className="block truncate text-xs text-faint">{dateTime(listing.startsAt)}</span>
+        )
+      )}
     </span>
   );
 }
@@ -179,7 +236,8 @@ export function EbayPublishDialog({
   scheduled,
   onClose,
 }: {
-  sessionId: string;
+  /** The session whose listings they are; null: the cards are of any sessions. */
+  sessionId: string | null;
   /** The cards; null: all of the session's unpublished listings. */
   ids: number[] | null;
   count: number;
@@ -226,7 +284,7 @@ export function EbayPublishDialog({
 
   return (
     <Modal
-      title={moving ? t("session.publish.move.title") : t("session.publish.title")}
+      title={moving ? t("session.publish.move.title", { count }) : t("session.publish.title")}
       width="max-w-md"
       onClose={onClose}
       footer={
@@ -245,7 +303,7 @@ export function EbayPublishDialog({
       }
     >
       <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
-        <p>{moving ? t("session.publish.move.text") : t("session.publish.text", { count })}</p>
+        <p>{moving ? t("session.publish.move.text", { count }) : t("session.publish.text", { count })}</p>
         {!moving && (
           <label className="flex items-start gap-2">
             <input
@@ -298,8 +356,17 @@ export function EbayPublishDialog({
   );
 }
 
-/** Turns a session's identified cards into eBay drafts at the prices shown. */
-export function EbayListDialog({ session, onClose }: { session: Session; onClose: () => void }) {
+/** Turns identified cards into unpublished eBay listings at the prices shown: a session's, or the cards given,
+ * of any sessions (the Cards page's ticked ones). */
+export function EbayListDialog({
+  sessionId,
+  itemIds,
+  onClose,
+}: {
+  sessionId: string | null;
+  itemIds?: number[];
+  onClose: () => void;
+}) {
   const t = useT();
   const [settings, setSettings] = useState<SettingsView | null>(null);
   const [cards, setCards] = useState<EbayPreview[] | null>(null);
@@ -314,23 +381,28 @@ export function EbayListDialog({ session, onClose }: { session: Session; onClose
       .getSettings()
       .then(setSettings)
       .catch((e) => setError(errorText(e)));
-    api
-      .ebayPreview(session.id)
+    (sessionId ? api.ebayPreview(sessionId) : api.ebayPreviewCards(itemIds ?? []))
       .then((list) => {
         setCards(list);
-        // Cards already on eBay are chosen only to change them.
-        setChosen(new Set(list.filter((c) => !c.problem && !c.ebay?.status).map((c) => c.itemId)));
+        // A session's cards that are on eBay already are chosen only to change them; cards the user ticked
+        // were chosen for this.
+        setChosen(new Set(list.filter((c) => !c.problem && (!!itemIds || !c.ebay?.status)).map((c) => c.itemId)));
         setPrices(Object.fromEntries(list.map((c) => [c.itemId, c.price != null ? c.price.toFixed(2) : ""])));
       })
       .catch((e) => setError(errorText(e)));
-  }, [session.id]);
+  }, [sessionId, itemIds]);
 
-  const picked = useMemo(() => (cards ?? []).filter((c) => chosen.has(c.itemId)), [cards, chosen]);
+  const site = settings?.ebay.marketplace || "EBAY_US";
+  // A card that can't be listed (sold, or on another site) isn't, however it came to be chosen.
+  const picked = useMemo(
+    () => (cards ?? []).filter((c) => chosen.has(c.itemId) && listable(c, site)),
+    [cards, chosen, site],
+  );
   const unpriced = picked.filter((c) => parsePrice(prices[c.itemId]) == null).length;
   const total = picked.reduce((sum, c) => sum + (parsePrice(prices[c.itemId]) ?? 0), 0);
   const ungraded = picked.some((c) => c.condition === "Ungraded");
-  const site = settings?.ebay.marketplace || "EBAY_US";
-  const currency = cards?.[0]?.currency ?? EBAY_SITES.find((s) => s.id === site)?.currency ?? "USD";
+  // The selling site's: a card that is on another site already is shown in that one's.
+  const currency = (settings && EBAY_SITES.find((s) => s.id === site)?.currency) || cards?.[0]?.currency || "USD";
   const missing = !settings
     ? null
     : !settings.ebayConnected
@@ -343,7 +415,7 @@ export function EbayListDialog({ session, onClose }: { session: Session; onClose
     setError(null);
     const items = picked.map((c) => ({ itemId: c.itemId, price: parsePrice(prices[c.itemId])! }));
     api
-      .ebayCreateDrafts(session.id, items, condition)
+      .ebayCreateDrafts(sessionId, items, condition)
       .then(onClose)
       .catch((e) => {
         setError(errorText(e));

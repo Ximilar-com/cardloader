@@ -36,4 +36,26 @@ export default {
     confirm: "Set location",
     done: { one: "{count} card now at {location}", other: "{count} cards now at {location}" },
   },
+  ebay: {
+    menu: "Prepare, publish or remove the ticked cards’ eBay listings",
+    prepare: "Prepare listings… ({count})",
+    publish: "Publish… ({count})",
+    nothingToPublish: "None of the ticked cards has an unpublished listing",
+    reschedule: "Change start… ({count})",
+    remove: "Remove from eBay… ({count})",
+    removeTitle: {
+      one: "Remove this listing from eBay?",
+      other: "Remove {count} listings from eBay?",
+    },
+    removeText: "Unpublished listings are deleted; scheduled and live ones end. The cards stay in Cardloader.",
+    removeConfirm: "Remove",
+  },
+  market: {
+    title: "Marketplaces",
+    intro:
+      "Every card as its eBay listing. Click a title, a price or a card’s name, set, number or year to change it; tick cards to prepare, update, publish or remove their listings, whatever sessions they are from.",
+    options: "Listing options…",
+    update: "Update on eBay ({count})",
+    updateTitle: "Sends eBay the ticked listings that changed here since it got them",
+  },
 };

@@ -10,6 +10,7 @@ import { useUpdate } from "./lib/update";
 import CardsPage from "./pages/CardsPage";
 import CollectionsPage from "./pages/CollectionsPage";
 import DashboardPage from "./pages/DashboardPage";
+import MarketplacesPage from "./pages/MarketplacesPage";
 import PickListPage from "./pages/PickListPage";
 import RemoteSessionPage from "./pages/RemoteSessionPage";
 import SessionPage from "./pages/SessionPage";
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="/sessions/:id" element={<SessionPage />} />
           <Route path="/remote/:id" element={<RemoteSessionPage />} />
           <Route path="/cards" element={<CardsPage />} />
+          <Route path="/marketplaces" element={<MarketplacesPage />} />
           <Route path="/collections" element={<CollectionsPage />} />
           <Route path="/picklist" element={<PickListPage />} />
           <Route path="/settings" element={<SettingsPage />} />
