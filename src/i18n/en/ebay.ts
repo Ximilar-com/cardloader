@@ -41,6 +41,8 @@ export default {
     gradedNote: "Cards in a graded slab are listed with their grader and grade.",
     loadingCards: "Loading cards…",
     noCards: "No identified cards in this session yet.",
+    conditionOwn: "Each card’s own",
+    conditionOwnHint: "the one set in its listing options, else Near Mint or better",
   },
   note: {
     sold: "Sold on eBay",

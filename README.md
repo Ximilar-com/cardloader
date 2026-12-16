@@ -408,7 +408,8 @@ Listings are written in the site's language: on ebay.de a card's item specifics 
 stays there until it is removed: list it on another site after **Remove from eBay**. Every site uses the same
 categories: trading cards go to *CCG Individual Cards*, sports cards to *Sports Trading Card Singles*. A card
 in a graded slab is listed as Graded with its grader, grade and certificate number; other cards as Ungraded in the
-condition chosen in the dialog (Ximilar's own grade is an estimate, not a professional grade). Comics go to *Comics
+condition chosen for each card in its listing options (Near Mint or better where none was), or in one chosen for
+all of them in the dialog (Ximilar's own grade is an estimate, not a professional grade). Comics go to *Comics
 & Graphic Novels* with their series title, issue number, publisher, year and era, and a slab's grader, grade (CGC
 9.8 stays 9.8) and certificate number as item specifics; their conditions and item specifics follow eBay's comics
 listings and haven't been tried against eBay yet. Listing fees and selling limits are eBay's.

@@ -42,6 +42,8 @@ const messages: Messages<typeof en> = {
     gradedNote: "Le carte in uno slab gradato vengono messe in vendita con l’ente di gradazione e il voto.",
     loadingCards: "Caricamento carte…",
     noCards: "Ancora nessuna carta identificata in questa sessione.",
+    conditionOwn: "Quella di ogni carta",
+    conditionOwnHint: "quella scelta nelle opzioni della sua inserzione, altrimenti Near Mint or better",
   },
   note: {
     sold: "Venduta su eBay",

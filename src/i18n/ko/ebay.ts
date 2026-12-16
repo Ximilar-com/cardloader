@@ -42,6 +42,8 @@ const messages: Messages<typeof en> = {
     gradedNote: "그레이딩 슬랩에 든 카드는 감정 회사와 등급을 포함해 등록됩니다.",
     loadingCards: "카드 불러오는 중…",
     noCards: "이 세션에 아직 식별된 카드가 없습니다.",
+    conditionOwn: "카드별 설정",
+    conditionOwnHint: "리스팅 옵션에서 고른 상태, 없으면 Near Mint or better",
   },
   note: {
     sold: "eBay에서 판매됨",

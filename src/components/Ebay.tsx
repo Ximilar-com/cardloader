@@ -372,7 +372,8 @@ export function EbayListDialog({
   const [cards, setCards] = useState<EbayPreview[] | null>(null);
   const [chosen, setChosen] = useState<Set<number>>(new Set());
   const [prices, setPrices] = useState<Record<number, string>>({});
-  const [condition, setCondition] = useState<CardCondition>("near_mint");
+  // "": the condition chosen for each card (its listing options), which one chosen here would replace.
+  const [condition, setCondition] = useState<CardCondition | "">("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -415,7 +416,7 @@ export function EbayListDialog({
     setError(null);
     const items = picked.map((c) => ({ itemId: c.itemId, price: parsePrice(prices[c.itemId])! }));
     api
-      .ebayCreateDrafts(sessionId, items, condition)
+      .ebayCreateDrafts(sessionId, items, condition || null)
       .then(onClose)
       .catch((e) => {
         setError(errorText(e));
@@ -474,7 +475,10 @@ export function EbayListDialog({
             <div className="label">{t("ebay.list.condition")}</div>
             <Select
               value={condition}
-              options={conditions()}
+              options={[
+                { value: "" as const, label: t("ebay.list.conditionOwn"), hint: t("ebay.list.conditionOwnHint") },
+                ...conditions(),
+              ]}
               onChange={setCondition}
               disabled={!ungraded}
               aria-label={t("ebay.list.condition")}

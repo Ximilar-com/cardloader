@@ -42,6 +42,8 @@ const messages: Messages<typeof en> = {
     gradedNote: "鑑定済みスラブのカードは、鑑定会社とグレード付きで出品されます。",
     loadingCards: "カードを読み込み中…",
     noCards: "このセッションには識別済みのカードがまだありません。",
+    conditionOwn: "カードごとの設定",
+    conditionOwnHint: "出品オプションで選んだコンディション。未設定ならNear Mint or better",
   },
   note: {
     sold: "eBayで販売済み",

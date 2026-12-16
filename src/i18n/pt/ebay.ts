@@ -42,6 +42,8 @@ const messages: Messages<typeof en> = {
     gradedNote: "Cartas em um slab graduado são anunciadas com a empresa avaliadora e a nota.",
     loadingCards: "Carregando cartas…",
     noCards: "Ainda não há cartas identificadas nesta sessão.",
+    conditionOwn: "A de cada carta",
+    conditionOwnHint: "a escolhida nas opções do anúncio; se não houver, Near Mint or better",
   },
   note: {
     sold: "Vendida no eBay",
