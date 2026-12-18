@@ -353,8 +353,9 @@ Cardloader lists cards through eBay's Sell APIs with **your own eBay developer k
 ship eBay's client secret, and nothing runs on a server in between.
 
 1. Join the [eBay developer program](https://developer.ebay.com/) and create a keyset (Sandbox to try it out,
-   Production for real listings). eBay activates a Production keyset once you either subscribe to Marketplace
-   Account Deletion notifications or apply for the exemption (Cardloader keeps no eBay user data on a server).
+   Production for real listings). Before it activates a Production keyset, eBay asks how you handle its
+   Marketplace Account Deletion notifications: [what Cardloader keeps from eBay](#what-cardloader-keeps-from-ebay)
+   is listed below.
 2. Under **User Tokens** of the keyset, add an eBay Redirect URL (RuName). Leave its "auth accepted" URL as eBay's
    own page.
 3. In **Settings → Selling**, choose the environment and enter the App ID, Cert ID and RuName, **Save**, then
@@ -413,6 +414,36 @@ all of them in the dialog (Ximilar's own grade is an estimate, not a professiona
 & Graphic Novels* with their series title, issue number, publisher, year and era, and a slab's grader, grade (CGC
 9.8 stays 9.8) and certificate number as item specifics; their conditions and item specifics follow eBay's comics
 listings and haven't been tried against eBay yet. Listing fees and selling limits are eBay's.
+
+### What Cardloader keeps from eBay
+
+The keyset is yours, and so is what eBay asks of it. For a Production keyset you either subscribe to eBay's
+[Marketplace Account Deletion](https://developer.ebay.com/marketplace-account-deletion) notifications, which name
+each eBay user who closed their account so that you delete what you hold about them, or you declare that your
+application stores no eBay data. This is what Cardloader stores, all of it on your computer
+([Where data lives](#where-data-lives)) and in the backups you make of it:
+
+- **Your connection.** The App ID, the RuName, the sites you chose, the ids of your business policies and
+  location and your own eBay username are in `settings.json`; the Cert ID and the login are in the system
+  keychain. **Disconnect** removes the login and the username.
+- **Your listings.** With each card: its SKU, offer and listing ids, status, price, start time, the addresses of
+  its pictures on eBay, what eBay last refused it for, and a sale's date and price. Cardloader reads no orders, so
+  it stores nothing about a buyer.
+- **Price searches.** With each card, the listings its last search found (up to 50; an agent can ask for up to
+  200): item id, title, price, link, picture link, condition, how it is sold and the country the item is in, and
+  the range of their prices. **No seller:** no eBay user's name or id is kept with a listing. A new search
+  replaces them, and they go when the card is identified again, corrected or deleted.
+
+So a notification, which names one eBay user, finds nothing in Cardloader but your own username. eBay doesn't say
+whether listings kept without their sellers are the "eBay data" of its declaration; that is between you and eBay,
+and subscribing is the choice that needs no declaration.
+
+Versions up to 0.9.7 kept the seller's username with each listing a search found. The first start of a later
+version takes the names out of the database; backups made before still have them.
+
+None of this is sent to Ximilar, with one exception: a card's price in US dollars goes with the card when its
+session is mirrored to Cards Cloud, also when it came from eBay's listings. An AI agent that prices cards for you
+is shown the listings' titles, prices and pictures.
 
 ### Listing titles
 

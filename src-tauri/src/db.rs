@@ -37,6 +37,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/021_ebay_marketplace.sql"),
     include_str!("../migrations/022_ebay_start.sql"),
     include_str!("../migrations/023_ebay_plan.sql"),
+    include_str!("../migrations/024_market_sellers.sql"),
 ];
 
 #[derive(Clone)]
@@ -433,6 +434,49 @@ fn fill_details(conn: &Connection) -> rusqlite::Result<usize> {
     Ok(filled)
 }
 
+/// The migration (024) since which a stored eBay search names no seller.
+const SELLERS_MIGRATION: usize = 24;
+
+/// Searches stored before migration 024 lose their listings' sellers: eBay usernames that nothing read, but
+/// that the owner of the keyset would have to find and delete when eBay says such a user closed their account.
+/// Only that key goes, and nothing else about the card changes. A search that isn't JSON, which nothing could
+/// read either, is dropped whole. The file is then written anew: a changed row's old pages stay in it, and in
+/// the write-ahead log, until something else takes their place.
+fn forget_sellers(conn: &Connection) -> rusqlite::Result<usize> {
+    // One search is some 25 kB, so they are read one at a time, and changed in one transaction: a commit each
+    // would be a sync to disk each.
+    let ids = conn
+        .prepare("SELECT id FROM items WHERE market LIKE '%\"seller\"%'")?
+        .query_map([], |r| r.get::<_, i64>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    if ids.is_empty() {
+        return Ok(0);
+    }
+    let tx = conn.unchecked_transaction()?;
+    for id in &ids {
+        let raw: String =
+            tx.query_row("SELECT market FROM items WHERE id = ?1", params![id], |r| {
+                r.get(0)
+            })?;
+        let market = serde_json::from_str::<Value>(&raw).ok().map(|mut market| {
+            let listings = market.get_mut("listings").and_then(Value::as_array_mut);
+            for listing in listings.into_iter().flatten() {
+                if let Some(listing) = listing.as_object_mut() {
+                    listing.remove("seller");
+                }
+            }
+            market.to_string()
+        });
+        tx.execute(
+            "UPDATE items SET market = ?2 WHERE id = ?1",
+            params![id, market],
+        )?;
+    }
+    tx.commit()?;
+    conn.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")?;
+    Ok(ids.len())
+}
+
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
         let conn = Connection::open(path)?;
@@ -456,6 +500,16 @@ impl Db {
                 // Never an error: the columns are there, and failing here would add them again on every start.
                 if let Err(e) = fill_details(&conn) {
                     tracing::warn!("older cards keep no brand, team and serial number: {e}");
+                }
+            }
+            if i + 1 == SELLERS_MIGRATION {
+                // Never an error either: a database that can't be rewritten now (no room on the disk) still opens.
+                match forget_sellers(&conn) {
+                    Ok(0) => {}
+                    Ok(n) => {
+                        tracing::info!("{n} stored eBay searches no longer name their sellers")
+                    }
+                    Err(e) => tracing::warn!("stored eBay searches may still name sellers: {e}"),
                 }
             }
         }
@@ -3699,6 +3753,117 @@ mod tests {
         for untouched in &cards[1..] {
             assert_eq!(details(untouched), ["", "", ""], "card {}", untouched.seq);
         }
+    }
+
+    /// A database of before migration 024, whose eBay searches named each listing's seller: opened by this
+    /// version, no search does and the names are nowhere in the file, while the rest of a search is as it was.
+    #[test]
+    fn stored_searches_forget_their_sellers() {
+        // Every seller here is named with this word, to look for it in the file.
+        const SHOP: &str = "kartenkeller";
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("cardloader.db");
+        let listing = |n: i64, title: &str, country: &str, counted: bool| {
+            json!({"id": format!("v1|{n}|0"), "title": title, "price": 9.5, "currency": "EUR",
+                "url": format!("https://www.ebay.de/itm/{n}"), "image": null, "condition": "Ungraded",
+                "buying": ["FIXED_PRICE", "BEST_OFFER"], "seller": format!("{SHOP}_{n}"), "country": country,
+                "counted": counted})
+        };
+        let search = |listings: Vec<Value>| {
+            json!({"query": "Charizard ex OBF 125", "marketplace": "EBAY_DE", "categoryId": "183454",
+                "searchedAt": "2026-12-01T10:00:00Z", "total": 43, "note": "the lot isn't the card",
+                "range": {"min": 9.5, "max": 9.5, "average": 9.5, "median": 9.5, "count": 1, "currency": "EUR"},
+                "listings": listings})
+            .to_string()
+        };
+        let conn = open_at(&path, SELLERS_MIGRATION - 1);
+        conn.execute_batch(
+            "INSERT INTO sessions (id, name, source_kind, id_mode, options, status, created_at)
+                VALUES ('s', 'Old', 'folder', 'tcg', '{}', 'completed', '');",
+        )
+        .unwrap();
+        let mut searches = vec![
+            // The second title says "seller" in quotes: only the key goes.
+            Some(search(vec![
+                listing(1, "Charizard ex 125 NM", "DE", true),
+                listing(2, "Lot of 20, a \"seller\" pick", "AT", false),
+            ])),
+            // A card never searched, and a search that isn't JSON.
+            None,
+            Some(format!("{{\"listings\": [{{\"seller\": \"{SHOP}_3\"")),
+        ];
+        // Searches as long as real ones (50 listings): rewritten shorter, they leave pages of the file unused,
+        // which keep what they held.
+        searches.extend((1..=40).map(|card| {
+            let listings = (0..50).map(|n| listing(card * 100 + n, "Charizard ex 125", "DE", true));
+            Some(search(listings.collect()))
+        }));
+        for (seq, market) in searches.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO items (session_id, seq, event_id, front_path, status, id_type, name, market, rev,
+                        created_at, updated_at)
+                    VALUES ('s', ?1, ?1, '/a.jpg', 'done', 'tcg', 'Charizard ex', ?2, 3, '', 'before')",
+                params![seq as i64 + 1, market],
+            )
+            .unwrap();
+        }
+        drop(conn);
+        let named = || {
+            std::fs::read_dir(dir.path()).unwrap().any(|file| {
+                let bytes = std::fs::read(file.unwrap().path()).unwrap();
+                bytes.windows(SHOP.len()).any(|w| w == SHOP.as_bytes())
+            })
+        };
+        assert!(named());
+
+        let db = Db::open(&path).unwrap();
+        let cards = db.items("s").unwrap();
+        let market = db.item(cards[0].id).unwrap().market.unwrap();
+        assert_eq!(
+            (
+                market.query.as_str(),
+                market.marketplace.as_str(),
+                market.total
+            ),
+            ("Charizard ex OBF 125", "EBAY_DE", 43)
+        );
+        assert_eq!(market.note, "the lot isn't the card");
+        assert_eq!(market.range.as_ref().map(|r| r.median), Some(9.5));
+        let listings: Vec<_> = market
+            .listings
+            .iter()
+            .map(|l| {
+                (
+                    l.id.as_str(),
+                    l.title.as_str(),
+                    l.country.as_str(),
+                    l.counted,
+                )
+            })
+            .collect();
+        assert_eq!(
+            listings,
+            [
+                ("v1|1|0", "Charizard ex 125 NM", "DE", true),
+                ("v1|2|0", "Lot of 20, a \"seller\" pick", "AT", false),
+            ]
+        );
+        assert_eq!(market.listings[1].buying, ["FIXED_PRICE", "BEST_OFFER"]);
+        assert!(cards.iter().all(|c| c.updated_at == "before" && !c.synced));
+        let stored: Vec<Option<String>> = db
+            .with(|c| {
+                c.prepare("SELECT market FROM items ORDER BY seq")?
+                    .query_map([], |r| r.get(0))?
+                    .collect()
+            })
+            .unwrap();
+        assert_eq!(stored[1..3], [None, None]);
+        assert!(stored.iter().flatten().all(|s| !s.contains("\"seller\":")));
+        let long = db.item(cards[42].id).unwrap().market.unwrap();
+        assert_eq!(long.listings.len(), 50);
+        assert_eq!(long.listings[49].id, "v1|4049|0");
+        drop(db);
+        assert!(!named(), "a seller's name is still in the file");
     }
 
     /// Writes sessions and their cards as the UI's commands return them, for the browser UI to show instead of its

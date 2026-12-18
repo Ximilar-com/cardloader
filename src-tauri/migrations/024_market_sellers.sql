@@ -1,0 +1,4 @@
+-- A card's stored eBay search (`items.market`) kept each listing's seller, an eBay username, though nothing read
+-- it. It is no longer stored, and `db::forget_sellers` takes it out of the searches already kept when this
+-- migration runs: rewriting JSON listing by listing, and the file after it, isn't SQL's to do well. So there is
+-- no statement here.

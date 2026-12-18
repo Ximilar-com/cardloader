@@ -301,7 +301,7 @@ async fn search_once(
     Ok((total, listings))
 }
 
-/// One item summary; none without a price.
+/// One item summary; none without a price. Its seller is left where it is (see `MarketListing`).
 fn listing(v: &Value) -> Option<MarketListing> {
     let price = if v["price"].is_object() {
         &v["price"]
@@ -333,7 +333,6 @@ fn listing(v: &Value) -> Option<MarketListing> {
                     .collect()
             })
             .unwrap_or_default(),
-        seller: s(&v["seller"]["username"]),
         country: s(&v["itemLocation"]["country"]),
         counted: true,
     })

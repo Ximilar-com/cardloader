@@ -348,7 +348,6 @@ export interface MarketListing {
   image: string | null;
   condition: string;
   buying: string[];
-  seller: string;
   country: string;
   /** It is the card: its price counts in the range. */
   counted: boolean;

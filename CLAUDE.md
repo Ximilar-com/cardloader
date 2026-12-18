@@ -432,8 +432,14 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   `id_type`, else its game or sport, which is what a slab has). `AppState::find_ebay_listings` /
   `keep_ebay_listings` (Tauri commands and MCP tools; the panel's ticks are the user's `keep`, which drops the
   agent's note) store `items.market` (all listings, `counted` flags, the agent's note) and `items.market_range`
-  (`PriceRange`, read with every row for the session table's eBay column), migration 009. Both are dropped when the
-  card becomes another one (`db::OTHER_CARD`: a new recognition, a pick, typed card fields; typed fields leave
+  (`PriceRange`, read with every row for the session table's eBay column), migration 009. **No seller is kept**
+  with a listing (`MarketListing`): the keyset is the user's, and eBay's Marketplace Account Deletion notices ask
+  its owner to delete what the application holds about a user, so nothing here is stored by eBay user but the
+  connected account's own username. Until 0.9.7 each listing had its seller's username, unread; migration 024
+  (`db::forget_sellers`) took them out of the stored searches and wrote the file anew (`VACUUM`, then the WAL
+  truncated: a changed row's old pages keep what they held). README › "What Cardloader keeps from eBay" is what
+  users are told when they ask what their keyset stores: a change that keeps something else from eBay changes
+  that list. Both columns are dropped when the card becomes another one (`db::OTHER_CARD`: a new recognition, a pick, typed card fields; typed fields leave
   listings someone's own query found, `browse::searched_from`, as an agent that found a card misread searches for
   what it sees and corrects the fields after, which had left a price with no listings in the panel). `real_ebay_search` is
   the opt-in check against eBay.
@@ -804,6 +810,8 @@ conditions and item specifics (`real_ebay_comics_category` prints what it says),
 restoring a backup in the real app (`restart_app` and `backup::finish` at the real start, Windows' file locks
 while the closing app still holds the database; the tests call `finish` on folders, and the UI was looked at in
 the browser demo), a backup from a real Windows or Linux install (the Windows paths in the tests are made up),
+the first start after migration 024 on a real, large database (`forget_sellers` rewrites every stored eBay search
+and then `VACUUM`s inside `Db::open`, before the window shows; the test does it to 43 cards),
 deleting all data in the real app (the test runs `delete_all_data` on a temporary folder and an in-memory
 database, and the dialog was used in the browser demo; `VACUUM` on a real, large database, and removing the
 `sessions` folder on Windows while the window still shows pictures from it, are unseen),

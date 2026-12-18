@@ -1136,7 +1136,8 @@ impl PriceRange {
     }
 }
 
-/// One active eBay listing found for a card.
+/// One active eBay listing found for a card. Who sells it isn't kept: nothing here reads it, and the owner of
+/// the keyset answers to eBay for every user's name their application stores (its account deletion notices).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarketListing {
@@ -1151,7 +1152,6 @@ pub struct MarketListing {
     pub condition: String,
     /// FIXED_PRICE, AUCTION, BEST_OFFER.
     pub buying: Vec<String>,
-    pub seller: String,
     pub country: String,
     /// It is this card: its price counts in the range (all do until an agent or the user keeps only some).
     pub counted: bool,

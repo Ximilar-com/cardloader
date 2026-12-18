@@ -590,7 +590,6 @@ function withMarket(
     image: null,
     condition: "Ungraded",
     buying: ["FIXED_PRICE"],
-    seller: `seller${i}`,
     country: "US",
     counted: !note || i < 7,
   }));
