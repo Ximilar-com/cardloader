@@ -12,7 +12,9 @@ use serde_json::{json, Map, Value};
 use crate::ebay::sites::{site_of, Site, Words};
 use crate::ebay::title;
 pub use crate::model::CardCondition;
-use crate::model::{EbayListing, EbayStatus, ItemSummary, SlabLabel, TitleField, TitleTemplate};
+use crate::model::{
+    EbayListing, EbayStatus, ItemDetail, ItemSummary, SlabLabel, TitleField, TitleTemplate,
+};
 use crate::settings::EbaySettings;
 use crate::ximilar::recognition::{SPORTS, TCG_GAMES};
 
@@ -23,6 +25,12 @@ const MAX_ASPECT: usize = 65;
 /// eBay's limit for a condition description.
 pub const MAX_CONDITION_NOTE: usize = 1000;
 const MAX_SKU: usize = 50;
+/// eBay's limit for an inventory item's description, its markup included.
+pub const MAX_DESCRIPTION: usize = 4000;
+/// The most a description of the seller's own may be as it is typed: what it becomes has to fit eBay's limit.
+pub const MAX_DESCRIPTION_TEMPLATE: usize = 3000;
+/// What a description of the seller's calls Cardloader's own.
+const DETAILS: &str = "{details}";
 const MAX_CERT: usize = 30;
 
 /// What a listing setup still lacks, if anything.
@@ -534,44 +542,208 @@ fn escape(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// The listing's description, in the site's language.
-pub fn description(item: &ItemSummary, listing: &Listing, words: &Words) -> String {
+/// What Cardloader's own description says of the card: each fact's name in the site's language, and the fact.
+fn facts(item: &ItemSummary, listing: &Listing, words: &Words) -> Vec<(&'static str, String)> {
     let card = &item.card;
     let text = &words.text;
-    let comic = listing.kind == Kind::Comic;
-    let labels = if comic {
+    let labels = if listing.kind == Kind::Comic {
         [text.publisher, text.issue, text.cover_date]
     } else {
         [text.set, text.number, text.year]
     };
-    let mut facts = vec![];
-    for (label, value) in labels
+    let mut facts: Vec<(&'static str, String)> = labels
         .into_iter()
         .zip([&card.set_name, &card.card_number, &card.year])
-    {
-        if !value.trim().is_empty() {
-            facts.push(format!("<li>{label}: {}</li>", escape(value.trim())));
-        }
-    }
+        .filter(|(_, value)| !value.trim().is_empty())
+        .map(|(label, value)| (label, value.trim().to_string()))
+        .collect();
     if let Some(g) = &listing.graded {
         let cert = if g.certificate.is_empty() {
             String::new()
         } else {
-            format!(", {} {}", text.certificate, escape(&g.certificate))
+            format!(", {} {}", text.certificate, g.certificate)
         };
-        facts.push(format!(
-            "<li>{}: {} {}{cert}</li>",
-            text.graded,
-            escape(&g.grader),
-            escape(&g.grade)
-        ));
+        facts.push((text.graded, format!("{} {}{cert}", g.grader, g.grade)));
     }
+    facts
+}
+
+/// What the description ends with: the pictures show the very card.
+fn closing(listing: &Listing, words: &Words) -> &'static str {
+    match listing.kind {
+        Kind::Comic => words.text.comic,
+        _ => words.text.card,
+    }
+}
+
+/// Cardloader's own description of a listing, in the site's language: its title, what is known of the card, and
+/// that the pictures show the card sold.
+pub fn description(item: &ItemSummary, listing: &Listing, words: &Words) -> String {
+    let facts: String = facts(item, listing, words)
+        .iter()
+        .map(|(label, fact)| format!("<li>{label}: {}</li>", escape(fact)))
+        .collect();
     format!(
-        "<p><b>{}</b></p><ul>{}</ul><p>{}</p>",
+        "<p><b>{}</b></p><ul>{facts}</ul><p>{}</p>",
         escape(&listing.title),
-        facts.join(""),
-        if comic { text.comic } else { text.card }
+        closing(listing, words)
     )
+}
+
+/// The same as text, for a dialog to show.
+fn description_text(item: &ItemSummary, listing: &Listing, words: &Words) -> String {
+    let mut lines = vec![listing.title.clone()];
+    lines.extend(
+        facts(item, listing, words)
+            .iter()
+            .map(|(label, fact)| format!("• {label}: {fact}")),
+    );
+    lines.push(closing(listing, words).to_string());
+    lines.join("\n")
+}
+
+/// The wording a card's description is written from: its listing's own, else the seller's for every listing
+/// (Settings › Selling). Empty: Cardloader's description alone.
+pub fn description_template<'a>(item: &'a ItemSummary, cfg: &'a EbaySettings) -> &'a str {
+    match item.listing_plan.description.trim() {
+        "" => cfg.description.trim(),
+        own => own,
+    }
+}
+
+/// A description of the seller's own as it is kept: its lines without the space at their ends, at most
+/// `MAX_DESCRIPTION_TEMPLATE` characters.
+pub fn own_description(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
+    let text = lines.join("\n");
+    text.trim().chars().take(MAX_DESCRIPTION_TEMPLATE).collect()
+}
+
+/// A part of a description written from the seller's wording.
+enum Block {
+    /// Cardloader's own description, where the wording says `{details}`.
+    Details,
+    /// A paragraph of the seller's, line by line.
+    Lines(Vec<String>),
+}
+
+/// What a `{part}` of the seller's wording says of this card: a title template's part, the listing's
+/// `{title}` or a slab's `{certificate}`. Nothing for a name no part has.
+fn part(key: &str, item: &ItemSummary, listing: &Listing) -> String {
+    let graded = listing.graded.as_ref();
+    match key.to_ascii_lowercase().as_str() {
+        "title" => listing.title.clone(),
+        "certificate" => graded.map(|g| g.certificate.clone()).unwrap_or_default(),
+        _ => TitleField::of_key(key)
+            .map(|field| title::text_of(field, &item.card, listing.kind, graded))
+            .unwrap_or_default(),
+    }
+}
+
+/// A line of the seller's wording with its `{parts}` filled in. `None` when it names parts and the card has
+/// none of them: "Set: {set}" says nothing of a card without a set.
+fn filled(line: &str, item: &ItemSummary, listing: &Listing) -> Option<String> {
+    let mut out = String::new();
+    let (mut named, mut said) = (0, 0);
+    let mut rest = line;
+    while let Some(open) = rest.find('{') {
+        let after = &rest[open + 1..];
+        let key = after
+            .find('}')
+            .map(|end| &after[..end])
+            .filter(|key| !key.is_empty() && key.chars().all(|c| c.is_ascii_alphabetic()));
+        match key {
+            Some(key) => {
+                out.push_str(&rest[..open]);
+                named += 1;
+                let text = part(key, item, listing);
+                if !text.is_empty() {
+                    said += 1;
+                    out.push_str(&text);
+                }
+                rest = &after[key.len() + 1..];
+            }
+            // A brace of the seller's own.
+            None => {
+                out.push_str(&rest[..=open]);
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    let out = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    (named == 0 || said > 0).then_some(out)
+}
+
+/// The seller's wording as paragraphs: a blank line starts a new one, and `{details}` is one of its own.
+fn blocks(template: &str, item: &ItemSummary, listing: &Listing) -> Vec<Block> {
+    fn close(lines: &mut Vec<String>, blocks: &mut Vec<Block>) {
+        if !lines.is_empty() {
+            blocks.push(Block::Lines(std::mem::take(lines)));
+        }
+    }
+    let mut blocks = Vec::new();
+    let mut lines: Vec<String> = Vec::new();
+    for line in template.lines() {
+        if line.trim().is_empty() {
+            close(&mut lines, &mut blocks);
+            continue;
+        }
+        // As in a title template, `{{details}}` reads as `{details}`.
+        let line = line.replace("{{", "{").replace("}}", "}");
+        let mut rest = line.as_str();
+        loop {
+            let details = rest.to_ascii_lowercase().find(DETAILS);
+            let text = &rest[..details.unwrap_or(rest.len())];
+            lines.extend(filled(text, item, listing).filter(|text| !text.is_empty()));
+            let Some(at) = details else { break };
+            close(&mut lines, &mut blocks);
+            blocks.push(Block::Details);
+            rest = &rest[at + DETAILS.len()..];
+        }
+    }
+    close(&mut lines, &mut blocks);
+    blocks
+}
+
+/// A listing's description as eBay is sent it: written from `template` (`description_template`), the seller's
+/// text as plain text and Cardloader's own description where it says `{details}`. Without a wording, or when
+/// one says nothing of this card, it is Cardloader's description alone, since eBay publishes no listing without.
+pub fn described(item: &ItemSummary, listing: &Listing, words: &Words, template: &str) -> String {
+    let said: String = blocks(template, item, listing)
+        .iter()
+        .map(|block| match block {
+            Block::Details => description(item, listing, words),
+            Block::Lines(lines) => {
+                let lines: Vec<String> = lines.iter().map(|line| escape(line)).collect();
+                format!("<p>{}</p>", lines.join("<br>"))
+            }
+        })
+        .collect();
+    match said.is_empty() {
+        true => description(item, listing, words),
+        false => said,
+    }
+}
+
+/// The same as text, for a dialog to show: paragraphs apart, Cardloader's facts as lines.
+pub fn described_text(
+    item: &ItemSummary,
+    listing: &Listing,
+    words: &Words,
+    template: &str,
+) -> String {
+    let said: Vec<String> = blocks(template, item, listing)
+        .iter()
+        .map(|block| match block {
+            Block::Details => description_text(item, listing, words),
+            Block::Lines(lines) => lines.join("\n"),
+        })
+        .collect();
+    match said.is_empty() {
+        true => description_text(item, listing, words),
+        false => said.join("\n\n"),
+    }
 }
 
 /// The card's SKU on a site: the session's and the card's ids (event ids repeat across sessions), and the site
@@ -593,11 +765,64 @@ pub fn sku(session_id: &str, event_id: &str, site: &Site) -> String {
         .collect()
 }
 
+/// A label of the seller's own for a card's listing (eBay's SKU, its "custom label"), as it is kept: at most 50
+/// characters of letters, digits, `-`, `_` and `.`, with a letter or digit among them. It is part of the
+/// address the card's inventory item is reached at, so nothing that would mean another address. Empty: none.
+pub fn own_sku(text: &str) -> Result<String, String> {
+    let label = text.trim();
+    if label.is_empty() {
+        return Ok(String::new());
+    }
+    if label.chars().count() > MAX_SKU {
+        return Err("a custom label (SKU) is at most 50 characters".into());
+    }
+    let plain = label
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
+    if !plain || !label.chars().any(|c| c.is_ascii_alphanumeric()) {
+        return Err("a custom label (SKU) is made of letters, digits, - _ and .".into());
+    }
+    // A card whose own SKU that happens to be would be sent onto this one's listing without asking eBay.
+    if label.to_ascii_lowercase().starts_with("cl-") {
+        return Err("a custom label (SKU) can't start with cl-, as Cardloader's own do".into());
+    }
+    Ok(label.to_string())
+}
+
+/// The SKU a card's listing has on eBay, or gets there: the one its offer was made under (an offer keeps its
+/// SKU), else the seller's own label for the card, else Cardloader's (`sku`).
+pub fn sku_of(item: &ItemDetail, session_id: &str, site: &Site) -> String {
+    let kept = item.ebay_offer_id.as_ref().and(item.ebay_sku.as_deref());
+    label(
+        kept,
+        &item.summary.listing_plan.sku,
+        session_id,
+        &item.event_id,
+        site,
+    )
+}
+
+/// `sku_of` from its parts: `kept` is the SKU of the offer the card has, `own` the seller's label for it.
+pub fn label(
+    kept: Option<&str>,
+    own: &str,
+    session_id: &str,
+    event_id: &str,
+    site: &Site,
+) -> String {
+    match (kept.filter(|k| !k.is_empty()), own.trim()) {
+        (Some(kept), _) => kept.to_string(),
+        (None, "") => sku(session_id, event_id, site),
+        (None, own) => own.to_string(),
+    }
+}
+
 /// A `bulk_create_or_replace_inventory_item` request entry.
 pub fn inventory_item(
     item: &ItemSummary,
     listing: &Listing,
     sku: &str,
+    cfg: &EbaySettings,
     site: &Site,
     ungraded: CardCondition,
     images: &[String],
@@ -608,7 +833,7 @@ pub fn inventory_item(
         "locale": site.locale,
         "product": {
             "title": listing.title,
-            "description": description(item, listing, site.words),
+            "description": described(item, listing, site.words, description_template(item, cfg)),
             "aspects": aspects(item, listing, site.words),
             "imageUrls": images,
         },
@@ -658,7 +883,7 @@ pub fn offer(
         "format": "FIXED_PRICE",
         "availableQuantity": 1,
         "categoryId": listing.kind.category(),
-        "listingDescription": description(item, listing, site.words),
+        "listingDescription": described(item, listing, site.words, description_template(item, cfg)),
         "listingDuration": "GTC",
         "listingPolicies": policies,
         "merchantLocationKey": cfg.location_key,
@@ -696,7 +921,7 @@ pub fn fingerprint(
 ) -> String {
     use sha2::{Digest, Sha256};
     let said = json!([
-        inventory_item(item, listing, "", site, ungraded, &[]),
+        inventory_item(item, listing, "", cfg, site, ungraded, &[]),
         offer(item, listing, "", cfg, site, price),
     ]);
     let digest = Sha256::digest(said.to_string().as_bytes());
@@ -777,6 +1002,11 @@ pub struct Preview {
     pub site: String,
     /// That site's currency: the price's.
     pub currency: String,
+    /// The label (SKU) its listing has on eBay, or would get there (`label`). Empty until who knows the card's
+    /// event id says it (`AppState::listing_previews`): a row doesn't carry that, and the files for other
+    /// marketplaces have none.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub sku: String,
     pub ebay: Option<EbayListing>,
     /// Its listing on eBay says something else than it would now (`changed`): publishing it, or preparing it
     /// again, updates eBay.
@@ -852,6 +1082,7 @@ pub fn preview(
         price,
         site: site.id.to_string(),
         currency: site.currency.to_string(),
+        sku: String::new(),
         ebay: item.ebay.clone(),
         changed: changed(item, titles, cfg),
         ungraded: match &planned {
@@ -1159,6 +1390,89 @@ mod tests {
         assert_eq!(sku("s", &"f".repeat(80), US).len(), MAX_SKU);
     }
 
+    /// A label of the seller's own is plain enough to be part of an address, and never one of Cardloader's.
+    #[test]
+    fn a_label_of_the_sellers_own_is_plain() {
+        assert_eq!(own_sku("  "), Ok(String::new()));
+        assert_eq!(own_sku(" BOX1-002_a.3 "), Ok("BOX1-002_a.3".into()));
+        assert!(own_sku(&"a".repeat(MAX_SKU)).is_ok());
+        for refused in [
+            &*"a".repeat(MAX_SKU + 1),
+            "a/b",
+            "a b",
+            "ä1",
+            "..",
+            "CL-1b4e28ba-a1",
+        ] {
+            assert!(own_sku(refused).is_err(), "{refused}");
+        }
+    }
+
+    /// A description in the seller's own wording: their text as plain text, the card's parts where they are
+    /// named, a line that would say nothing left out, and Cardloader's own description where it is asked for.
+    #[test]
+    fn a_description_is_written_from_the_sellers_wording() {
+        let item = card("tcg", "Pokemon", Some(("PSA", "10", "87654321")));
+        let listing = plan(&item).unwrap();
+        let own = description(&item, &listing, US.words);
+        assert_eq!(
+            described(&item, &listing, US.words, ""),
+            own,
+            "none: as ever"
+        );
+        let wording = "Fast & tracked <b>shipping</b>\n{name} from {{set}}, no. {number}\nTeam: {team}\n\
+                       Certificate {certificate}\n\n\n{Details} Thanks {for looking\n\nSigned by {nobody}";
+        assert_eq!(
+            described(&item, &listing, US.words, wording),
+            format!(
+                "<p>Fast &amp; tracked &lt;b&gt;shipping&lt;/b&gt;<br>Charizard ex from Obsidian Flames, no. 125<br>\
+                 Certificate 87654321</p>{own}<p>Thanks {{for looking</p>"
+            )
+        );
+        assert_eq!(
+            described_text(&item, &listing, US.words, wording),
+            "Fast & tracked <b>shipping</b>\nCharizard ex from Obsidian Flames, no. 125\nCertificate 87654321\n\n\
+             2023 Pokemon Obsidian Flames Charizard ex #125 PSA 10\n• Set: Obsidian Flames\n• Number: 125\n\
+             • Year: 2023\n• Graded: PSA 10, certificate 87654321\n\
+             The pictures show the card you will receive.\n\nThanks {for looking"
+        );
+        // A wording that says nothing of this card leaves Cardloader's description: eBay needs one.
+        assert_eq!(described(&item, &listing, US.words, "Team: {team}\n"), own);
+
+        // A listing's own wording goes before the one in Settings.
+        let cfg = EbaySettings {
+            description: " Every listing \n".into(),
+            ..EbaySettings::default()
+        };
+        assert_eq!(description_template(&item, &cfg), "Every listing");
+        let mut one = item.clone();
+        one.listing_plan.description = "Only this one".into();
+        assert_eq!(description_template(&one, &cfg), "Only this one");
+        let entry = inventory_item(&one, &listing, "a", &cfg, US, CardCondition::NearMint, &[]);
+        assert_eq!(entry["product"]["description"], "<p>Only this one</p>");
+        assert_eq!(
+            offer(&item, &listing, "a", &cfg, US, 5.0)["listingDescription"],
+            "<p>Every listing</p>"
+        );
+        assert_ne!(
+            fingerprint(&item, &listing, &cfg, US, CardCondition::NearMint, 5.0),
+            fingerprint(
+                &item,
+                &listing,
+                &EbaySettings::default(),
+                US,
+                CardCondition::NearMint,
+                5.0
+            ),
+            "a listing made before the wording reads as changed"
+        );
+        assert_eq!(own_description(" a  \n\n b \n \n"), "a\n\n b");
+        assert_eq!(
+            own_description(&"x".repeat(MAX_DESCRIPTION_TEMPLATE + 5)).len(),
+            MAX_DESCRIPTION_TEMPLATE
+        );
+    }
+
     /// Who made a card, its language, where it was made, whether it is signed and vintage: said only when
     /// someone gave them, and in each site's own words.
     #[test]
@@ -1257,6 +1571,7 @@ mod tests {
             &item,
             &listing,
             "cl-1-de-a",
+            &EbaySettings::default(),
             de,
             CardCondition::Excellent,
             &[],

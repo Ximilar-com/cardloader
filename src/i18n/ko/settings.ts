@@ -244,10 +244,11 @@ const messages: Messages<typeof en> = {
     },
     clear: {
       title: "모든 데이터 삭제",
-      text: "이 컴퓨터의 Cardloader에서 모든 세션과 카드를, Cardloader가 만든 이미지와 함께 삭제합니다. 설정, API 토큰과 기타 키는 그대로 남습니다.",
+      text: "이 컴퓨터의 Cardloader에서 모든 세션과 카드를, Cardloader가 만든 이미지와 함께 삭제합니다. 채팅의 대화도 삭제됩니다. 설정, API 토큰과 기타 키는 그대로 남습니다.",
       choose: "모든 데이터 삭제…",
       confirmTitle: "모든 데이터를 삭제할까요?",
       groups: "컬렉션 및 상자",
+      chats: "대화",
       onEbay: "eBay에 리스팅이 있는 카드",
       alsoGroups: "컬렉션과 상자도 삭제",
       groupsKept: "카드 없이 그대로 남습니다.",
@@ -362,6 +363,14 @@ const messages: Messages<typeof en> = {
       addLocation: "위치 추가",
       reload: "정책 다시 불러오기",
       reloadHint: "eBay에서 정책을 바꿨다면 여기서 다시 불러온 다음 저장하세요.",
+    },
+    description: {
+      title: "리스팅 설명",
+      text: "모든 eBay 리스팅의 설명에 들어가는 내용입니다. 비워 두면 Cardloader가 작성합니다(제목, 카드에 대해 알려진 내용, 사진이 판매되는 실제 카드라는 안내). 배송, 반품, 인사말을 추가하려면 직접 작성하세요. 개별 리스팅은 마켓 페이지의 리스팅 옵션에서 자체 설명을 가질 수 있습니다.",
+      placeholder:
+        "비워 두면 Cardloader의 설명이 사용됩니다. 예:\n\n슬리브와 탑로더에 넣어 영업일 기준 1일 이내에 발송합니다.\n\n{details}",
+      changed:
+        "저장한 뒤에도 이미 eBay에 있는 리스팅은 마켓 페이지에서 업데이트할 때까지 설명을 유지하며, 그곳에 변경됨으로 표시됩니다.",
     },
     hosting: {
       title: "사진 호스팅",

@@ -115,15 +115,23 @@ function SessionView({ id }: { id: string }) {
   const [ebaySearch, setEbaySearch] = useState(false);
   /** The eBay site a card's search starts on (Settings › Selling). */
   const [ebaySite, setEbaySite] = useState("EBAY_US");
+  /** The widths the table's columns were dragged to: every session's table has the same. */
+  const [widths, setWidths] = useState<Record<string, number>>({});
+  const resize = (next: Record<string, number>) => {
+    setWidths(next);
+    api.saveColumnWidths("session", next).catch(toastError);
+  };
   useEffect(() => {
     api
       .getSettings()
       .then((s) => {
         setEbaySearch(s.ebaySearch);
         setEbaySite(s.ebay.searchMarketplace || "EBAY_US");
+        setWidths(s.columnWidths?.session ?? {});
       })
       .catch(() => {});
   }, []);
+
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [follow, setFollow] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -880,6 +888,8 @@ function SessionView({ id }: { id: string }) {
               fresh={fresh}
               follow={follow && running && filter === "all" && !sort && !query}
               showSlab={showSlab}
+              widths={widths}
+              onResize={resize}
               cropping={cropping}
               checked={checked}
               onCheck={onCheck}

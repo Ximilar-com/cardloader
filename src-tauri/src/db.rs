@@ -2,6 +2,7 @@
 //!
 //! Every call takes the connection lock briefly; the runner never holds it across an await.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -39,6 +40,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/023_ebay_plan.sql"),
     include_str!("../migrations/024_market_sellers.sql"),
     include_str!("../migrations/025_tokens.sql"),
+    include_str!("../migrations/026_chats.sql"),
 ];
 
 #[derive(Clone)]
@@ -754,10 +756,12 @@ impl Db {
     }
 
     /// Every session with its cards, their jobs and the files remembered as removed (all follow their session),
-    /// and with `groups` the collections and locations: all or nothing. The file then gives back the room.
+    /// the Chat page's conversations, and with `groups` the collections and locations: all or nothing. The file
+    /// then gives back the room.
     pub fn delete_everything(&self, groups: bool) -> Result<()> {
         self.transaction(|c| {
             c.execute("DELETE FROM sessions", [])?;
+            c.execute("DELETE FROM chats", [])?;
             if groups {
                 c.execute_batch("DELETE FROM collections; DELETE FROM locations;")?;
             }
@@ -2037,6 +2041,45 @@ impl Db {
         Ok(())
     }
 
+    /// Whether another card than `but` has the label: as the SKU its listing was made under, or as the
+    /// seller's own label for its next one. Letters' case aside, since eBay doesn't say whether it tells them
+    /// apart.
+    pub fn sku_taken(&self, label: &str, but: i64) -> Result<bool> {
+        self.with(|c| {
+            c.query_row(
+                "SELECT EXISTS(SELECT 1 FROM items WHERE id != ?2 AND (ebay_sku = ?1 COLLATE NOCASE
+                     OR CASE WHEN json_valid(ebay_plan) THEN json_extract(ebay_plan, '$.sku') END
+                        = ?1 COLLATE NOCASE))",
+                params![label, but],
+                |r| r.get(0),
+            )
+        })
+    }
+
+    /// What each of the cards' eBay labels is made of: its event id, and the SKU its offer was made under while
+    /// it has one (`listing::label`).
+    pub fn labels(&self, ids: &[i64]) -> Result<HashMap<i64, (String, Option<String>)>> {
+        self.with(|c| {
+            let mut labels = HashMap::new();
+            // Well under the number of variables SQLite takes in one statement.
+            for some in ids.chunks(500) {
+                let mut found = c.prepare(&format!(
+                    "SELECT id, event_id, CASE WHEN ebay_offer_id IS NOT NULL THEN ebay_sku END
+                     FROM items WHERE id IN ({})",
+                    vec!["?"; some.len()].join(",")
+                ))?;
+                let rows = found.query_map(rusqlite::params_from_iter(some), |r| {
+                    Ok((r.get::<_, i64>(0)?, (r.get(1)?, r.get(2)?)))
+                })?;
+                for row in rows {
+                    let (id, label) = row?;
+                    labels.insert(id, label);
+                }
+            }
+            Ok(labels)
+        })
+    }
+
     pub fn set_ebay_sku(&self, id: i64, sku: &str) -> Result<()> {
         self.with(|c| {
             c.execute(
@@ -2210,6 +2253,141 @@ fn new_event_id(c: &Connection, session_id: &str, key: Option<&str>) -> rusqlite
         }
     }
     Ok(uuid::Uuid::new_v4().simple().to_string())
+}
+
+// ---- the Chat page's conversations ------------------------------------------------------------------
+
+const CHAT: &str = "SELECT c.id, c.title, c.service, c.model, c.created_at, c.updated_at, c.input_tokens, \
+     c.output_tokens, (SELECT COUNT(*) FROM chat_messages m WHERE m.chat_id = c.id AND m.kind = 'user') \
+     FROM chats c";
+
+fn chat(r: &Row) -> rusqlite::Result<Chat> {
+    Ok(Chat {
+        id: r.get(0)?,
+        title: r.get(1)?,
+        service: LlmService::parse(&r.get::<_, String>(2)?),
+        model: r.get(3)?,
+        created_at: r.get(4)?,
+        updated_at: r.get(5)?,
+        input_tokens: r.get(6)?,
+        output_tokens: r.get(7)?,
+        questions: r.get(8)?,
+    })
+}
+
+impl Db {
+    /// A new conversation with a model of an LLM service. `setup` is what each of its requests begins with.
+    pub fn create_chat(
+        &self,
+        title: &str,
+        service: LlmService,
+        model: &str,
+        setup: &Value,
+    ) -> Result<Chat> {
+        let id = uuid::Uuid::new_v4().to_string();
+        let now = chrono::Utc::now().to_rfc3339();
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO chats (id, title, service, model, setup, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
+                params![id, title, service.as_str(), model, setup.to_string(), now],
+            )
+        })?;
+        self.chat(&id)
+    }
+
+    /// The conversations, the one last written in first.
+    pub fn chats(&self) -> Result<Vec<Chat>> {
+        self.with(|c| {
+            let mut all = c.prepare(&format!("{CHAT} ORDER BY c.updated_at DESC, c.id"))?;
+            let chats = all.query_map([], chat)?.collect();
+            chats
+        })
+    }
+
+    pub fn chat(&self, id: &str) -> Result<Chat> {
+        self.with(|c| {
+            c.query_row(&format!("{CHAT} WHERE c.id = ?1"), params![id], chat)
+                .optional()
+        })?
+        .ok_or_else(|| Error::msg("no such conversation"))
+    }
+
+    pub fn chat_setup(&self, id: &str) -> Result<Value> {
+        let setup: String = self.with(|c| {
+            c.query_row("SELECT setup FROM chats WHERE id = ?1", params![id], |r| {
+                r.get(0)
+            })
+        })?;
+        Ok(serde_json::from_str(&setup)?)
+    }
+
+    pub fn chat_count(&self) -> Result<i64> {
+        self.with(|c| c.query_row("SELECT COUNT(*) FROM chats", [], |r| r.get(0)))
+    }
+
+    /// Something said in a conversation, after what was said before; its row's id.
+    pub fn add_chat_message(&self, chat_id: &str, kind: &str, body: &Value) -> Result<i64> {
+        let now = chrono::Utc::now().to_rfc3339();
+        self.transaction(|c| {
+            c.execute(
+                "INSERT INTO chat_messages (chat_id, kind, body, created_at) VALUES (?1, ?2, ?3, ?4)",
+                params![chat_id, kind, body.to_string(), now],
+            )?;
+            let id = c.last_insert_rowid();
+            c.execute(
+                "UPDATE chats SET updated_at = ?2 WHERE id = ?1",
+                params![chat_id, now],
+            )?;
+            Ok(id)
+        })
+    }
+
+    /// The tools' results come in one by one, into the row their first made.
+    pub fn set_chat_message(&self, id: i64, body: &Value) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "UPDATE chat_messages SET body = ?2 WHERE id = ?1",
+                params![id, body.to_string()],
+            )
+        })?;
+        Ok(())
+    }
+
+    pub fn chat_messages(&self, chat_id: &str) -> Result<Vec<ChatRow>> {
+        self.with(|c| {
+            let mut all = c.prepare(
+                "SELECT id, kind, body FROM chat_messages WHERE chat_id = ?1 ORDER BY id",
+            )?;
+            let rows = all
+                .query_map(params![chat_id], |r| {
+                    Ok(ChatRow {
+                        id: r.get(0)?,
+                        kind: r.get(1)?,
+                        body: json_col(r.get(2)?).unwrap_or_default(),
+                    })
+                })?
+                .collect();
+            rows
+        })
+    }
+
+    /// What a request of the conversation took: every one counts, as the service bills them.
+    pub fn add_chat_tokens(&self, id: &str, input: i64, output: i64) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "UPDATE chats SET input_tokens = input_tokens + ?2, output_tokens = output_tokens + ?3
+                 WHERE id = ?1",
+                params![id, input, output],
+            )
+        })?;
+        Ok(())
+    }
+
+    pub fn delete_chat(&self, id: &str) -> Result<()> {
+        self.with(|c| c.execute("DELETE FROM chats WHERE id = ?1", params![id]))?;
+        Ok(())
+    }
 }
 
 fn json_col(text: Option<String>) -> Option<Value> {

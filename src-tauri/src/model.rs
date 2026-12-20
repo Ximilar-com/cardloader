@@ -1116,6 +1116,15 @@ pub struct ListingPlan {
     /// eBay's "Vintage". `None`: not said.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vintage: Option<bool>,
+    /// The seller's own label for the listing (eBay's SKU, its "custom label"), as `listing::own_sku` takes
+    /// one. Empty: Cardloader's (`listing::sku`). It is the listing's from when it is prepared, and can't be
+    /// another while the card has an offer.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub sku: String,
+    /// This listing's own description (`listing::described`: plain text with `{parts}`). Empty: the wording
+    /// in Settings, else Cardloader's description.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub description: String,
 }
 
 impl ListingPlan {
@@ -1553,6 +1562,33 @@ pub struct ItemImages {
     pub preview: Option<String>,
     pub back_preview: Option<String>,
     pub error: Option<String>,
+}
+
+/// A conversation of the Chat page, as its table lists it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Chat {
+    pub id: String,
+    /// The start of its first message.
+    pub title: String,
+    pub service: LlmService,
+    /// The service's model, which a conversation keeps: a reply is only good to the model that gave it.
+    pub model: String,
+    pub created_at: String,
+    pub updated_at: String,
+    /// What its requests took, every step of every answer.
+    pub input_tokens: i64,
+    pub output_tokens: i64,
+    /// How many messages the user wrote.
+    pub questions: i64,
+}
+
+/// Something said in a conversation as it is stored (`chat_messages`): `crate::chat` knows what the kinds hold.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChatRow {
+    pub id: i64,
+    pub kind: String,
+    pub body: serde_json::Value,
 }
 
 #[cfg(test)]

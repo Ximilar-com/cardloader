@@ -144,15 +144,17 @@ export function EbaySection({
   const t = useT();
   const [url, setUrl] = useState<{ id: string; url: string } | null>(null);
   const id = listing.listingId;
+  const site = listing.marketplace;
 
   useEffect(() => {
     if (!id) return;
     let alive = true;
-    api.ebayListingUrl(id).then((u) => alive && setUrl({ id, url: u }));
+    // On the site the listing is on: ebay.com shows a listing of ebay.de as a buyer abroad sees it.
+    api.ebayListingUrl(id, site).then((u) => alive && setUrl({ id, url: u }));
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, site]);
 
   const link = id && url?.id === id ? url.url : null;
   return (

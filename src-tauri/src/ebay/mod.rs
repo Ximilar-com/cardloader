@@ -76,8 +76,15 @@ impl Hosts {
     }
 }
 
-pub fn listing_url(cfg: &EbaySettings, listing_id: &str) -> String {
-    format!("{}/itm/{listing_id}", Hosts::of(cfg).web)
+/// Where a listing is shown: on the site its offer is on (`marketplace`), so a listing on ebay.de opens there
+/// and not as ebay.com shows it to buyers abroad. The sandbox has one site.
+pub fn listing_url(cfg: &EbaySettings, listing_id: &str, marketplace: &str) -> String {
+    let site = sites::site_of(marketplace);
+    let web = match cfg.api_base.is_empty() && !cfg.sandbox {
+        true => format!("https://www.{}", site.site),
+        false => Hosts::of(cfg).web,
+    };
+    format!("{web}/itm/{listing_id}")
 }
 
 /// The keyset is filled in.
@@ -523,10 +530,25 @@ mod tests {
     fn hosts_follow_the_environment() {
         let mut cfg = EbaySettings::default();
         assert_eq!(Hosts::of(&cfg).api, "https://api.ebay.com");
-        assert_eq!(listing_url(&cfg, "1"), "https://www.ebay.com/itm/1");
+        assert_eq!(listing_url(&cfg, "1", ""), "https://www.ebay.com/itm/1");
+        assert_eq!(
+            listing_url(&cfg, "1", "EBAY_US"),
+            "https://www.ebay.com/itm/1"
+        );
+        assert_eq!(
+            listing_url(&cfg, "1", "EBAY_DE"),
+            "https://www.ebay.de/itm/1"
+        );
+        assert_eq!(
+            listing_url(&cfg, "1", "EBAY_GB"),
+            "https://www.ebay.co.uk/itm/1"
+        );
         cfg.sandbox = true;
         assert_eq!(Hosts::of(&cfg).media, "https://apim.sandbox.ebay.com");
-        assert_eq!(listing_url(&cfg, "1"), "https://sandbox.ebay.com/itm/1");
+        assert_eq!(
+            listing_url(&cfg, "1", "EBAY_DE"),
+            "https://sandbox.ebay.com/itm/1"
+        );
         cfg.api_base = "http://127.0.0.1:1".into();
         assert_eq!(Hosts::of(&cfg).auth, "http://127.0.0.1:1");
     }

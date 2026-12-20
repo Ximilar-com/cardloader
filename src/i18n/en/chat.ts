@@ -1,0 +1,77 @@
+// chat: the Chat page (the assistant, its conversations, what it asks before it changes something)
+
+export default {
+  start: {
+    heading: "Ask about your cards, or have something done",
+    text: "The assistant reads your sessions, cards, prices, listings and boxes. It can also run sessions, review cards and prepare listings for you.",
+    examples: {
+      analyse: "Analyse the folder …",
+      valuable: "Which card of my last session is worth the most?",
+      listings: "How many of my listings are live on eBay?",
+      boxes: "How many cards are in each box?",
+    },
+  },
+  input: {
+    first: "Ask anything about your cards…",
+    next: "Write a message…",
+    send: "Send",
+    stop: "Stop",
+    keys: "Enter sends · Shift + Enter starts a new line",
+  },
+  model: {
+    service: "Service",
+    model: "Model",
+    noKey: "There is no {service} API key yet. <link>Add one in Settings</link>",
+    sends:
+      "{service} gets your messages and what the assistant looks up for them: card and session names, prices, notes, folder paths, listings and, when it looks at a card, its pictures. It bills your key per token.",
+  },
+  mode: {
+    label: "Changes",
+    ask: "Ask before every change",
+    askHint: "Reading runs at once. Whatever changes something waits for your yes.",
+    run: "Run and review without asking",
+    runHint: "Sessions, reviews and edits run at once. Marketplaces, deleting and settings still ask.",
+  },
+  list: {
+    empty: "No conversations yet. They will be listed here.",
+    name: "Conversation",
+    model: "Model",
+    messages: "Messages",
+    tokens: "Tokens",
+    updated: "Last message",
+    answering: "Answering…",
+    asks: "Waiting for you",
+    actions: "Actions for {name}",
+    deleteTitle: "Delete “{name}”?",
+    deleteText: "The conversation is deleted from this computer. What the assistant changed stays as it is.",
+    deleted: "Conversation deleted",
+  },
+  back: "All conversations",
+  newChat: "New chat",
+  gone: "This conversation is no longer there.",
+  thinking: "Thinking…",
+  step: {
+    running: "Running…",
+    waiting: "Up next",
+    failed: "Failed",
+    declined: "Declined",
+    notRun: "Not run",
+    answered: "Answer",
+    pictures: { one: "{count} picture", other: "{count} pictures" },
+  },
+  ask: {
+    title: "The assistant wants to:",
+    allow: "Allow",
+    decline: "Decline",
+    run: "This runs or changes sessions and cards.",
+    market: "This changes listings on eBay or writes marketplace files. Publishing can cost fees.",
+    delete: "This deletes from Cardloader and can’t be undone.",
+    settings: "This changes the defaults of new sessions.",
+  },
+  note: {
+    stopped: "Stopped.",
+    steps: "The assistant stopped after many steps. Write “go on” to let it continue.",
+    empty: "The model gave no answer. Ask again.",
+    error: "No answer: {error}",
+  },
+};

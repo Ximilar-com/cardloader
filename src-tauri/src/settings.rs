@@ -116,8 +116,14 @@ pub struct Settings {
     pub card_columns: Option<Vec<String>>,
     /// The same for the page's other table, the cards as their eBay listings (`USUAL_COLUMNS.listings`).
     pub listing_columns: Option<Vec<String>>,
+    /// The widths the user dragged a table's columns to, in pixels, by table (`cards`, `listings`, `session`)
+    /// and column as the UI names them; a column without one is as wide as the table makes it.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub column_widths: BTreeMap<String, BTreeMap<String, u32>>,
     /// AI agents driving the app over MCP.
     pub mcp: McpSettings,
+    /// The Chat page.
+    pub chat: ChatSettings,
     /// Replaces ImgBB's API host (tests); empty = ImgBB.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub image_host_base: String,
@@ -151,6 +157,10 @@ pub struct EbaySettings {
     pub return_policy_id: String,
     /// The inventory location (`merchantLocationKey`) items ship from.
     pub location_key: String,
+    /// The seller's own wording of every listing's description (`listing::described`: plain text with
+    /// `{parts}`, `{details}` for Cardloader's own). Empty: Cardloader's description alone.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub description: String,
     /// The connected seller, set when connecting.
     pub username: Option<String>,
 }
@@ -168,6 +178,7 @@ impl Default for EbaySettings {
             payment_policy_id: String::new(),
             return_policy_id: String::new(),
             location_key: String::new(),
+            description: String::new(),
             username: None,
         }
     }
@@ -249,6 +260,31 @@ pub struct McpSettings {
     pub instructions: String,
 }
 
+/// The Chat page (`crate::chat`): what its assistant may change without asking, and the model chosen last. Plain
+/// strings: a value of a newer version must parse.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ChatSettings {
+    /// "run": the tools of the "Run & review" group run without asking (sessions, review, edits, exports).
+    /// Anything else, "ask": every change waits for the user's yes. Marketplaces, deleting and the defaults ask
+    /// in both.
+    pub mode: String,
+    /// The LLM service the last conversation was begun with; "" = the one of Settings › LLM services.
+    pub service: String,
+    /// The model typed for it; "" = the one Settings has for the service.
+    pub model: String,
+}
+
+impl ChatSettings {
+    pub const RUN: &'static str = "run";
+    pub const ASK: &'static str = "ask";
+
+    /// Whether the "Run & review" tools run without asking.
+    pub fn runs(&self) -> bool {
+        self.mode == Self::RUN
+    }
+}
+
 pub const DEFAULT_MCP_PORT: u16 = 47821;
 
 impl Default for McpSettings {
@@ -321,7 +357,9 @@ impl Default for Settings {
             card_views: Vec::new(),
             card_columns: None,
             listing_columns: None,
+            column_widths: BTreeMap::new(),
             mcp: McpSettings::default(),
+            chat: ChatSettings::default(),
             image_host_base: String::new(),
             fallback_token: None,
             fallback_secrets: BTreeMap::new(),
@@ -433,6 +471,7 @@ impl SettingsStore {
         new.ebay.app_id = new.ebay.app_id.trim().to_string();
         new.ebay.ru_name = new.ebay.ru_name.trim().to_string();
         new.ebay.api_base = new.ebay.api_base.trim().trim_end_matches('/').to_string();
+        new.ebay.description = crate::ebay::listing::own_description(&new.ebay.description);
         new.llm = new.llm.normalized();
         // Not the UI's to know: it would come back empty.
         new.llm.api_base = guard.llm.api_base.clone();

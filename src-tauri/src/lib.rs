@@ -1,4 +1,5 @@
 mod backup;
+mod chat;
 mod commands;
 mod crop;
 mod db;
@@ -87,6 +88,12 @@ pub fn run() {
                 tracing::warn!("eBay listings without a fingerprint stay so: {e}");
             }
             let mcp = mcp::McpServer::new(state.clone(), config_dir);
+            let told = app.handle().clone();
+            let chats = chat::Chats::new(state.clone(), move |chat| {
+                use tauri::Emitter;
+                let _ = told.emit(chat::EVENT_CHAT, chat);
+            });
+            app.manage(chats);
             app.manage(state);
             app.manage(mcp.clone());
             app.manage(update::Updates::default());
@@ -133,6 +140,13 @@ pub fn run() {
             commands::inspect_backup,
             commands::import_backup,
             commands::delete_all_data,
+            commands::list_chats,
+            commands::get_chat,
+            commands::send_chat,
+            commands::answer_chat,
+            commands::stop_chat,
+            commands::delete_chat,
+            commands::set_chat_mode,
             commands::restart_app,
             commands::group_items,
             commands::create_group,
@@ -189,6 +203,8 @@ pub fn run() {
             commands::ebay_cancel,
             commands::ebay_job,
             commands::ebay_listing_url,
+            commands::save_column_widths,
+            commands::preview_description,
             commands::set_imgbb_key,
             commands::export_preview,
             commands::export_tcgplayer,
@@ -205,8 +221,10 @@ pub fn run() {
         });
 }
 
-/// Stops the runs (their cards in flight go back to the queue on the next launch) and removes the MCP endpoint.
+/// Stops the runs (their cards in flight go back to the queue on the next launch) and the Chat page's answers, and
+/// removes the MCP endpoint.
 fn before_exit(app: &AppHandle) {
     app.state::<AppState>().runner.stop_all();
+    app.state::<Arc<chat::Chats>>().stop_all();
     app.state::<Arc<mcp::McpServer>>().forget_endpoint();
 }

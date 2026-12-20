@@ -3,6 +3,7 @@
 // sessions are real ones the app made (`db::tests::snapshot_for_the_browser_ui`), for screenshots of real results.
 
 import { emit } from "@tauri-apps/api/event";
+import { demoChat, demoChatCount } from "./demoChat";
 import { mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
 import type {
   BulkEdit,
@@ -163,6 +164,7 @@ const settings: SettingsView = {
     allowWeb: false,
     instructions: "",
   },
+  chat: { mode: "ask", service: "", model: "" },
   tokenSet: true,
   tokenStorage: "keychain",
   ebayCertSet: true,
@@ -186,6 +188,13 @@ const llmModels: Record<LlmService, LlmModel[]> = {
     { id: "anthropic/claude-opus-5.5", name: "Anthropic: Claude Opus 5.5" },
     { id: "anthropic/claude-haiku-5.5", name: "Anthropic: Claude Haiku 5.5" },
   ],
+};
+
+/** What the demo's assistant (the Chat page) answers from. */
+const chatData = {
+  settings,
+  sessions: () => sessions.map((s) => session(s.id)),
+  cards: () => [...items.values()].flat().map(summary),
 };
 
 let mcpToken = "cl_demo0a1b2c3d4e5f60718293a4b5c6d7e8f9";
@@ -1060,6 +1069,8 @@ function seed() {
   // As the app does when eBay says a listing sold: the card is sold there and waits to be pulled.
   binder[3].sold = { at: now(), price: 12, currency: "USD", via: "eBay", picked: false };
   binder[4].ebay = listing(null, null, "Invalid category. (25005)");
+  // eBay has each under the label it was prepared with.
+  for (const i of binder) if (i.ebay?.status) i.ebaySku = skuOf(i);
   items.set("demo-2", []);
   // Four cards the agent identified and priced from eBay's listings, the last of them waiting for its grade, and two
   // waiting to be identified.
@@ -1732,6 +1743,7 @@ function ebayPreview(i: ItemDetail): EbayPreview {
     price,
     site: site.id,
     currency,
+    sku: skuOf(i),
     ebay: i.ebay,
     changed: onEbay && ebaySent.has(i.id) && ebaySent.get(i.id) !== listingPrint(i),
     ungraded: slabbed(i) ? null : (i.listingPlan?.condition ?? ""),
@@ -1739,11 +1751,93 @@ function ebayPreview(i: ItemDetail): EbayPreview {
   };
 }
 
+/** A listing's description as text, roughly as `listing::described_text` writes it: Cardloader's own, or the
+ * seller's wording with the card's parts, lines that would say nothing left out. */
+function describeListing(i: ItemDetail, wording: string): string {
+  const comic = kindOf(i) === "comics";
+  const facts: [string, string][] = comic
+    ? [
+        ["Publisher", i.setName],
+        ["Issue", i.cardNumber],
+        ["Cover date", i.year],
+      ]
+    : [
+        ["Set", i.setName],
+        ["Number", i.cardNumber],
+        ["Year", i.year],
+      ];
+  if (slabbed(i)) {
+    const cert = i.slab!.certificate ? `, certificate ${i.slab!.certificate}` : "";
+    facts.push(["Graded", `${i.slab!.company} ${i.slab!.grade}${cert}`]);
+  }
+  const details = [
+    ebayTitle(i),
+    ...facts.filter(([, fact]) => fact).map(([label, fact]) => `• ${label}: ${fact}`),
+    `The pictures show the ${comic ? "comic" : "card"} you will receive.`,
+  ].join("\n");
+  const parts: Record<string, string> = {
+    title: ebayTitle(i),
+    name: i.name,
+    set: i.setName,
+    setcode: i.setCode,
+    number: i.cardNumber,
+    year: i.year,
+    game: i.subcategory,
+    brand: i.brand,
+    series: i.series,
+    team: i.team,
+    serial: i.serial,
+    features: i.features,
+    grade: slabbed(i) ? `${i.slab!.company} ${i.slab!.grade}` : "",
+    certificate: i.slab?.certificate ?? "",
+  };
+  const paragraphs = wording
+    .replace(/\{\{/g, "{")
+    .replace(/\}\}/g, "}")
+    .split(/\n\s*\n/)
+    .map((paragraph) =>
+      paragraph
+        .split("\n")
+        .flatMap((line) => {
+          let named = 0;
+          let said = 0;
+          const text = line.replace(/\{([A-Za-z]+)\}/g, (whole, key: string) => {
+            if (key.toLowerCase() === "details") return whole;
+            named += 1;
+            const part = parts[key.toLowerCase()] ?? "";
+            if (part) said += 1;
+            return part;
+          });
+          return named === 0 || said > 0 ? [text.replace(/\s+/g, " ").trim()] : [];
+        })
+        .filter(Boolean)
+        .join("\n")
+        .replace(/\s*\{details\}\s*/gi, `\n\n${details}\n\n`)
+        .trim(),
+    )
+    .filter(Boolean);
+  return paragraphs.length ? paragraphs.join("\n\n") : details;
+}
+
+/** The label (SKU) a card's listing has on eBay or would get, as `listing::sku_of` says it. */
+function skuOf(i: ItemDetail): string {
+  const onEbay = !!i.ebay?.status && ["draft", "scheduled", "listed"].includes(i.ebay.status);
+  if (onEbay && i.ebaySku) return i.ebaySku;
+  const own = i.listingPlan?.sku?.trim();
+  if (own) return own;
+  const alnum = (s: string) => s.replace(/[^A-Za-z0-9]/g, "");
+  const site = (i.ebay?.status && i.ebay.marketplace) || sellingSite().id;
+  const on = site === "EBAY_US" ? "" : `${site.replace(/^EBAY_/, "").toLowerCase()}-`;
+  return `cl-${alnum(i.sessionId).slice(0, 8)}-${on}${alnum(i.eventId)}`.slice(0, 50);
+}
+
 /** eBay has the card's listing at `price`: that is the price asked now, and what it was sent is kept. */
 function offered(i: ItemDetail, price: number, condition?: string | null) {
   const plan: ListingPlan = { ...i.listingPlan, price: undefined, currency: undefined };
   if (!slabbed(i)) plan.condition = (condition ?? plan.condition ?? "near_mint") as CardCondition;
   i.listingPlan = plan;
+  // An offer keeps the label it was made under.
+  i.ebaySku = skuOf(i);
   i.ebay = { ...i.ebay!, price };
   ebaySent.set(i.id, listingPrint(i));
 }
@@ -2036,6 +2130,18 @@ export function installDemo(snapshot?: Snapshot) {
             if (vintage !== undefined) plan.vintage = yesNo(vintage);
             if (plan.language === "") plan.language = undefined;
             if (plan.country === "") plan.country = undefined;
+            plan.sku = plan.sku?.trim() || undefined;
+            plan.description = plan.description?.trim() || undefined;
+            if (plan.sku && plan.sku !== i.listingPlan?.sku) {
+              if (!/^[A-Za-z0-9._-]{1,50}$/.test(plan.sku) || /^cl-/i.test(plan.sku))
+                throw "a custom label (SKU) is made of letters, digits, - _ and .";
+              if (i.ebay?.status)
+                throw "this card's listing is on eBay under its label: remove the listing to give it another";
+              const taken = all.some(
+                (x) => x.id !== i.id && x.listingPlan?.sku?.toLowerCase() === plan.sku!.toLowerCase(),
+              );
+              if (taken) throw `another card has the label ${plan.sku}`;
+            }
             const currency = i.ebay?.status ? i.ebay.currency : sellingSite().currency;
             if (price !== undefined) {
               const own = price > 0 && !(i.ebay?.currency === currency && i.ebay.price === price);
@@ -2122,7 +2228,8 @@ export function installDemo(snapshot?: Snapshot) {
           const onEbay = cards.filter((i) => ["draft", "scheduled", "listed"].includes(i.ebay?.status ?? "")).length;
           if (onEbay && !a.leaveListings)
             throw `${onEbay} card(s) have a listing on eBay: remove them from eBay first, or say that their listings stay there`;
-          const deleted = { sessions: sessions.length, cards: cards.length };
+          const deleted = { sessions: sessions.length, cards: cards.length, chats: demoChatCount() };
+          demoChat(cmd, a, chatData);
           items.clear();
           for (const s of sessions.splice(0)) void emit("session-deleted", s.id);
           if (a.groups) {
@@ -2135,6 +2242,14 @@ export function installDemo(snapshot?: Snapshot) {
           }
           return deleted;
         }
+        case "list_chats":
+        case "get_chat":
+        case "send_chat":
+        case "answer_chat":
+        case "stop_chat":
+        case "delete_chat":
+        case "set_chat_mode":
+          return demoChat(cmd, a, chatData);
         case "set_llm_key": {
           const service = a.service as unknown as LlmService;
           const kept = settings.llmKeys.filter((s) => s !== service);
@@ -2213,8 +2328,20 @@ export function installDemo(snapshot?: Snapshot) {
         }
         case "ebay_job":
           return ebayJobs.get(a.sessionId) ?? null;
-        case "ebay_listing_url":
-          return `https://sandbox.ebay.com/itm/${a.listingId}`;
+        case "ebay_listing_url": {
+          const site = EBAY_SITES.find((s) => s.id === a.marketplace) ?? EBAY_SITES[0];
+          return `https://www.${site.site}/itm/${a.listingId}`;
+        }
+        case "preview_description": {
+          const all = [...items.values()].flat();
+          const card = all.find((x) => x.id === a.itemId) ?? all.find((x) => x.status === "done" && x.name);
+          if (!card) throw "no card to describe";
+          const wording = String(a.wording ?? settings.ebay.description ?? "");
+          const own = String(a.own ?? card.listingPlan?.description ?? "");
+          const text = describeListing(card, own.trim() || wording.trim());
+          // The markup eBay is sent: roughly a tag pair per line.
+          return { text, length: text.length + 9 * text.split("\n").length, limit: 4000 };
+        }
         case "dashboard_activity":
           return snapshotMode ? activityOfCards(a.days) : activity(a.days);
         case "mcp_status":
@@ -2543,6 +2670,13 @@ export function installDemo(snapshot?: Snapshot) {
           if (a.listings) settings.listingColumns = a.columns ?? null;
           else settings.cardColumns = a.columns ?? null;
           return a.columns ?? null;
+        case "save_column_widths": {
+          const tables = { ...settings.columnWidths };
+          if (Object.keys(a.widths).length) tables[a.table] = a.widths;
+          else delete tables[a.table];
+          settings.columnWidths = tables;
+          return a.widths;
+        }
         case "sell_items": {
           const sale = a.sale as SaleInput;
           const at = sale.at ? (sale.at.length === 10 ? `${sale.at}T12:00:00.000Z` : sale.at) : now();

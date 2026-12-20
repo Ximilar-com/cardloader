@@ -119,6 +119,29 @@ const messages: Messages<typeof en> = {
       byFeatures: "Según las características de la carta",
       hint: "Para cartas coleccionables y cartas deportivas; eBay las recibe en el idioma de su sitio. El fabricante es la Marca de la carta, y una carta cuyas Características dicen «Auto» se anuncia como firmada: Editar… cambia ambas.",
     },
+    description: {
+      label: "Descripción del anuncio",
+      own: "Dar a estos anuncios una descripción propia",
+      kept: "Cada anuncio conserva su descripción.",
+      placeholder: "Déjalo vacío para la descripción que recibe cada anuncio (Ajustes › Ventas)",
+    },
+    sku: {
+      label: "Etiqueta personalizada (SKU)",
+      automatic: "Automática",
+      hint: "eBay guarda esta etiqueta con el anuncio y solo te la muestra a ti. Un anuncio necesita una, así que Cardloader la forma con la sesión y la carta cuando esto está vacío. Hasta 50 letras, dígitos, - _ y . (sin empezar por cl-), y sin que dos cartas tengan la misma.",
+      locked: "Un anuncio conserva su etiqueta mientras está en eBay. Quita el anuncio de eBay para darle otra.",
+      last: "Preparado por última vez como {sku}",
+    },
+  },
+  description: {
+    insert: "Insertar:",
+    details:
+      "La descripción de Cardloader: el título, lo que se sabe de la carta y que las fotos muestran la carta que se vende",
+    hint: "Texto sin formato; una línea vacía empieza un párrafo nuevo. Una parte entre llaves se rellena con cada carta, y una línea cuyas partes la carta no tiene se omite. {details} representa la descripción de Cardloader.",
+    preview: "Vista previa",
+    noPreview: "Sin vista previa: {error}",
+    tooLong:
+      "eBay admite {limit} caracteres, y esta descripción tiene {length} con su formato. Acórtala o el anuncio será rechazado.",
   },
 };
 export default messages;

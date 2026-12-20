@@ -289,16 +289,33 @@ async fn search_once(
             None,
         )
         .await?;
-    let listings: Vec<MarketListing> = body["itemSummaries"]
+    let mut listings: Vec<MarketListing> = body["itemSummaries"]
         .as_array()
         .map(|items| items.iter().filter_map(listing).collect())
         .unwrap_or_default();
+    for listing in &mut listings {
+        listing.url = on_site(&listing.url, s.market);
+    }
     // eBay's total is an estimate, at times below what it just returned.
     let total = body["total"]
         .as_i64()
         .unwrap_or_default()
         .max(listings.len() as i64);
     Ok((total, listings))
+}
+
+/// A listing's address on the site that was searched. eBay shows a listing on every site of its own, and a
+/// seller on ebay.de wants to see one as buyers there do, whichever site's address a search answered with.
+/// An address that isn't one of eBay's sites stays as it is.
+fn on_site(url: &str, site: &Site) -> String {
+    let moved = url.strip_prefix("https://www.").and_then(|rest| {
+        let (host, path) = rest.split_once('/')?;
+        super::sites::SITES
+            .iter()
+            .any(|known| known.site == host)
+            .then(|| format!("https://www.{}/{path}", site.site))
+    });
+    moved.unwrap_or_else(|| url.to_string())
 }
 
 /// One item summary; none without a price. Its seller is left where it is (see `MarketListing`).
@@ -498,6 +515,29 @@ mod tests {
             site_of("EBAY_US")
         )
         .is_none());
+    }
+
+    /// A found listing opens on the site that was searched; an address that isn't eBay's is left alone.
+    #[test]
+    fn a_listing_opens_on_the_site_searched() {
+        let de = site_of("EBAY_DE");
+        assert_eq!(
+            on_site("https://www.ebay.com/itm/12?hash=item1&amp=2", de),
+            "https://www.ebay.de/itm/12?hash=item1&amp=2"
+        );
+        assert_eq!(
+            on_site("https://www.ebay.co.uk/itm/12", site_of("EBAY_US")),
+            "https://www.ebay.com/itm/12"
+        );
+        for kept in [
+            "https://www.ebay.de/itm/12",
+            "https://www.ebay.com.evil.example/itm/12",
+            "https://example.com/www.ebay.com/itm/12",
+            "http://www.ebay.com/itm/12",
+            "",
+        ] {
+            assert_eq!(on_site(kept, de), kept);
+        }
     }
 
     #[test]

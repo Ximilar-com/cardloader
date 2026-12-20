@@ -245,10 +245,11 @@ const messages: Messages<typeof en> = {
     },
     clear: {
       title: "すべてのデータを削除",
-      text: "このコンピューターのCardloaderから、すべてのセッションとカードを、Cardloaderが作成した画像ごと削除します。設定、APIトークン、その他のキーは残ります。",
+      text: "このコンピューターのCardloaderから、すべてのセッションとカードを、Cardloaderが作成した画像ごと削除します。チャットの会話も削除されます。設定、APIトークン、その他のキーは残ります。",
       choose: "すべてのデータを削除…",
       confirmTitle: "すべてのデータを削除しますか？",
       groups: "コレクションと箱",
+      chats: "会話",
       onEbay: "eBayに出品があるカード",
       alsoGroups: "コレクションと箱も削除する",
       groupsKept: "カードのない状態で残ります。",
@@ -364,6 +365,14 @@ const messages: Messages<typeof en> = {
       addLocation: "発送元を追加",
       reload: "ポリシーを再読み込み",
       reloadHint: "eBayでポリシーを変更しましたか？ここで再読み込みしてから保存してください。",
+    },
+    description: {
+      title: "出品の説明",
+      text: "すべてのeBay出品の説明に書かれる内容です。空欄の場合はCardloaderが書きます（タイトル、カードについて分かっていること、画像が実際に販売するカードであること）。配送、返品、あいさつなどを加えるには独自の説明を書いてください。個別の出品には、「マーケット」ページの出品オプションで独自の説明を付けられます。",
+      placeholder:
+        "空欄にするとCardloaderの説明になります。例：\n\nスリーブとトップローダーに入れて1営業日以内に発送します。\n\n{details}",
+      changed:
+        "保存後も、すでにeBayにある出品の説明は、「マーケット」ページで更新するまで変わりません。そこでは「変更あり」と表示されます。",
     },
     hosting: {
       title: "画像のホスティング",

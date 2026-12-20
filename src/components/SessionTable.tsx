@@ -1,10 +1,18 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, Cloud, ImageOff } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent as ReactFocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useT } from "../i18n";
 import { NO_GROUP, type EbayPreview, type ListingEdit, type PriceRange, type SlabLabel } from "../lib/api";
-import type { CardColumn } from "../lib/cardColumns";
+import { cardColumnLabel, type CardColumn } from "../lib/cardColumns";
 import { listPrice, type Row, type Sort, type SortKey } from "../lib/cardview";
 import { day, grade, price, shortPrice } from "../lib/format";
 import { EbayBadge, EbayState } from "./Ebay";
@@ -30,40 +38,75 @@ export interface TableEdit {
   policies?: Map<string, string>;
 }
 
-/** Card and set take the spare width, unless conditions or slabs need it: they are words, not a number. */
-function gridColumns(shown: CardColumn[], wordy: boolean, checks: boolean): string {
-  const width: Record<CardColumn, string> = {
+/** What a table lets the user make wider or narrower: its columns, and the card's name before them. */
+export type Sized = CardColumn | "card";
+
+/** A column's room: at least `min` pixels, and with `flex` that share of the width the table has to spare. */
+interface Track {
+  min: number;
+  flex?: number;
+}
+
+/** Card and set take the spare width, unless conditions or slabs need it: they are words, not a number.
+ * `listed`: beside a listing's price the card's own is headed "Card price", which is longer in every language. */
+function tracksOf(wordy: boolean, listed: boolean): Record<Sized, Track> {
+  return {
+    card: wordy ? { min: 110, flex: 1.2 } : { min: 130, flex: 1.5 },
     // A listing's title is read whole: 80 characters on two lines.
-    title: "minmax(260px,2.4fr)",
-    set: wordy ? "minmax(100px,1fr)" : "minmax(110px,1.2fr)",
-    year: "72px",
-    collection: "minmax(84px,0.7fr)",
-    location: "minmax(84px,0.7fr)",
-    session: "minmax(96px,0.9fr)",
-    category: "minmax(150px,1fr)",
-    specifics: "minmax(180px,1.6fr)",
-    condition: "minmax(140px,0.9fr)",
-    match: "76px",
-    price: "84px",
-    ebay: "124px",
-    listPrice: "104px",
-    offers: "148px",
-    shipping: "minmax(104px,0.8fr)",
-    grade: wordy ? "minmax(68px,0.6fr)" : "52px",
-    slab: "minmax(72px,0.7fr)",
-    sold: "104px",
-    listing: "132px",
-    status: "136px",
+    title: { min: 260, flex: 2.4 },
+    set: wordy ? { min: 100, flex: 1 } : { min: 110, flex: 1.2 },
+    year: { min: 72 },
+    collection: { min: 84, flex: 0.7 },
+    location: { min: 84, flex: 0.7 },
+    session: { min: 96, flex: 0.9 },
+    category: { min: 150, flex: 1 },
+    specifics: { min: 180, flex: 1.6 },
+    condition: { min: 140, flex: 0.9 },
+    match: { min: 76 },
+    price: { min: listed ? 116 : 84 },
+    ebay: { min: 124 },
+    listPrice: { min: 124 },
+    offers: { min: 148 },
+    shipping: { min: 104, flex: 0.8 },
+    sku: { min: 164, flex: 0.8 },
+    grade: wordy ? { min: 68, flex: 0.6 } : { min: 52 },
+    slab: { min: 72, flex: 0.7 },
+    sold: { min: 104 },
+    listing: { min: 132 },
+    status: { min: 136 },
   };
-  return [
-    ...(checks ? ["16px"] : []),
-    "44px",
-    "32px",
-    wordy ? "minmax(110px,1.2fr)" : "minmax(130px,1.5fr)",
-    ...shown.map((c) => width[c]),
-  ].join(" ");
+}
+
+/** The checkbox, the thumbnail and the card's number in its session, which stay as they are. */
+const CHECK = 16;
+const LEAD = [44, 32];
+/** The room between columns (`gap-3`) and beside the first and the last (`px-4`). */
+const GAP = 12;
+const SIDES = 32;
+/** The narrowest and the widest a column is dragged to. */
+const NARROWEST = 48;
+const WIDEST = 1200;
+
+/** The grid of the header and of every row, and the width under which the table scrolls sideways instead of
+ * squeezing its columns. A column the user dragged is that wide; the others share what is left. */
+function gridOf(shown: CardColumn[], wordy: boolean, checks: boolean, widths: Record<string, number>) {
+  const tracks = tracksOf(wordy, shown.includes("listPrice"));
+  const sized: Sized[] = ["card", ...shown];
+  const lead = [...(checks ? [CHECK] : []), ...LEAD];
+  const template = sized.map((column) => {
+    const { min, flex } = tracks[column];
+    const own = widths[column];
+    return own ? `${own}px` : flex ? `minmax(${min}px,${flex}fr)` : `${min}px`;
+  });
+  const least = [...lead, ...sized.map((column) => widths[column] || tracks[column].min)];
+  return {
+    gridTemplateColumns: [...lead.map((px) => `${px}px`), ...template].join(" "),
+    minWidth: least.reduce((sum, px) => sum + px, 0) + GAP * (least.length - 1) + SIDES,
+  };
 }
 const ROW_HEIGHT = 56;
+/** The header's height (`h-9`): it scrolls sideways with the rows and stays on top, so the rows begin under it. */
+const HEAD_HEIGHT = 36;
 
 export default function SessionTable({
   rows,
@@ -74,6 +117,8 @@ export default function SessionTable({
   showStatus = true,
   showSlab = false,
   columns: chosen,
+  widths: kept,
+  onResize,
   collectionColors,
   locationColors,
   cropping = false,
@@ -97,6 +142,11 @@ export default function SessionTable({
   /** The columns to show, where the user chooses them (the Cards page). Without: a session's own, where the
    * slab column is `showSlab` and the eBay range has one once a card has a range. */
   columns?: CardColumn[];
+  /** The widths the user dragged columns to, in pixels by column (`Sized`). With `onResize`, which gets them
+   * all when one changes, every column's header has an edge to drag; a double click gives a column back the
+   * width the table makes it. */
+  widths?: Record<string, number>;
+  onResize?: (widths: Record<string, number>) => void;
   /** The colours of the collections' badges, by the collection's name in lower case. */
   collectionColors?: Map<number, string>;
   /** The same for the boxes (locations): one with a colour is shown as its badge. */
@@ -134,7 +184,59 @@ export default function SessionTable({
     () => shown.includes("slab") || (shown.includes("grade") && rows.some((r) => r.grade == null && r.condition)),
     [shown, rows],
   );
-  const columns = { gridTemplateColumns: gridColumns(shown, wordy, checks) };
+  // The width a column is being dragged to, until it is let go and kept.
+  const [dragged, setDragged] = useState<{ column: Sized; width: number } | null>(null);
+  const grid = useMemo(
+    () => gridOf(shown, wordy, checks, { ...kept, ...(dragged && { [dragged.column]: dragged.width }) }),
+    [shown, wordy, checks, kept, dragged],
+  );
+  const columns = { gridTemplateColumns: grid.gridTemplateColumns };
+  const edge = (column: Sized, name: string) =>
+    onResize && (
+      <Resizer
+        label={t("sessions.table.resize", { column: name })}
+        onDrag={(width) => setDragged({ column, width })}
+        onDone={(width) => {
+          setDragged(null);
+          const next = { ...kept };
+          if (width == null) delete next[column];
+          else next[column] = width;
+          onResize(next);
+        }}
+      />
+    );
+  // A table with a listing's price shows two prices: the card's own is called so.
+  const listed = shown.includes("listPrice");
+  const heads: Record<CardColumn, Head> = {
+    title: { label: t("inventory.columns.listingTitle"), k: "title" },
+    set: { label: t("sessions.table.setNo"), k: "set" },
+    year: { label: t("inventory.columns.year") },
+    collection: { label: t("inventory.collection.label"), k: "collection" },
+    location: { label: t("inventory.location.label"), k: "location" },
+    session: { label: t("inventory.columns.session") },
+    category: { label: t("inventory.columns.category"), k: "category" },
+    specifics: { label: t("inventory.columns.specifics") },
+    condition: { label: t("inventory.columns.condition"), k: "condition" },
+    match: { label: t("sessions.table.match"), k: "confidence" },
+    price: listed
+      ? { label: t("inventory.columns.cardPrice"), k: "price", right: true, tip: t("inventory.columns.cardPriceTip") }
+      : { label: t("sessions.table.price"), k: "price", right: true },
+    ebay: { label: t("sessions.table.ebayRange"), right: true },
+    listPrice: {
+      label: t("inventory.columns.listPrice"),
+      k: "listPrice",
+      right: true,
+      tip: t("inventory.columns.listPriceTip"),
+    },
+    offers: { label: t("inventory.columns.offers") },
+    shipping: { label: t("inventory.columns.shipping") },
+    sku: { label: t("inventory.columns.sku"), tip: t("inventory.columns.skuTip") },
+    grade: { label: t("sessions.table.grade"), k: "grade", right: true },
+    slab: { label: t("sessions.table.slab"), className: "pl-2" },
+    sold: { label: t("inventory.columns.sold"), right: true },
+    listing: { label: t("inventory.columns.listing"), k: "listing" },
+    status: { label: showStatus ? t("sessions.table.status") : "" },
+  };
   const allChecked = !!checked && rows.length > 0 && rows.every((r) => checked.has(r.key));
   const parent = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -143,6 +245,8 @@ export default function SessionTable({
     getScrollElement: () => parent.current,
     estimateSize: () => ROW_HEIGHT,
     overscan: 12,
+    scrollMargin: HEAD_HEIGHT,
+    scrollPaddingStart: HEAD_HEIGHT,
   });
 
   useEffect(() => {
@@ -167,129 +271,43 @@ export default function SessionTable({
   }, [rows, selected, onSelect, virtualizer]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div
-        style={columns}
-        className="grid shrink-0 items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-2xs font-medium tracking-wide text-faint uppercase dark:border-slate-800 dark:bg-slate-900"
-      >
-        {checks && (
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-[var(--color-accent)]"
-            checked={allChecked}
-            onChange={() => onCheckAll?.()}
-            aria-label={t("sessions.table.selectAll")}
-          />
-        )}
-        <span />
-        <Header k="seq" sort={sort} onSort={onSort}>
-          #
-        </Header>
-        <Header k="name" sort={sort} onSort={onSort}>
-          {t("sessions.table.card")}
-        </Header>
-        {shown.map((column) => {
-          switch (column) {
-            case "title":
-              return (
-                <Header key={column} k="title" sort={sort} onSort={onSort}>
-                  {t("inventory.columns.listingTitle")}
+    <div ref={parent} className="h-full min-h-0 overflow-auto">
+      <div style={{ minWidth: grid.minWidth }}>
+        <div
+          style={columns}
+          className="sticky top-0 z-10 grid h-9 items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 text-2xs font-medium tracking-wide text-faint uppercase dark:border-slate-800 dark:bg-slate-900"
+        >
+          {checks && (
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-[var(--color-accent)]"
+              checked={allChecked}
+              onChange={() => onCheckAll?.()}
+              aria-label={t("sessions.table.selectAll")}
+            />
+          )}
+          <span />
+          <Header k="seq" sort={sort} onSort={onSort}>
+            #
+          </Header>
+          <span className="relative block min-w-0">
+            <Header k="name" sort={sort} onSort={onSort}>
+              {t("sessions.table.card")}
+            </Header>
+            {edge("card", t("sessions.table.card"))}
+          </span>
+          {shown.map((column) => {
+            const { label, ...head } = heads[column];
+            return (
+              <span key={column} className="relative block min-w-0">
+                <Header sort={sort} onSort={onSort} {...head}>
+                  {label}
                 </Header>
-              );
-            case "category":
-              return (
-                <Header key={column} k="category" sort={sort} onSort={onSort}>
-                  {t("inventory.columns.category")}
-                </Header>
-              );
-            case "specifics":
-              return <span key={column}>{t("inventory.columns.specifics")}</span>;
-            case "condition":
-              return (
-                <Header key={column} k="condition" sort={sort} onSort={onSort}>
-                  {t("inventory.columns.condition")}
-                </Header>
-              );
-            case "listPrice":
-              return (
-                <Header key={column} k="listPrice" sort={sort} onSort={onSort} right>
-                  {t("inventory.columns.listPrice")}
-                </Header>
-              );
-            case "listing":
-              return (
-                <Header key={column} k="listing" sort={sort} onSort={onSort}>
-                  {t("inventory.columns.listing")}
-                </Header>
-              );
-            case "set":
-              return (
-                <Header key={column} k="set" sort={sort} onSort={onSort}>
-                  {t("sessions.table.setNo")}
-                </Header>
-              );
-            case "year":
-              return <span key={column}>{t("inventory.columns.year")}</span>;
-            case "offers":
-              return <span key={column}>{t("inventory.columns.offers")}</span>;
-            case "shipping":
-              return <span key={column}>{t("inventory.columns.shipping")}</span>;
-            case "collection":
-              return (
-                <Header key={column} k="collection" sort={sort} onSort={onSort}>
-                  {t("inventory.collection.label")}
-                </Header>
-              );
-            case "location":
-              return (
-                <Header key={column} k="location" sort={sort} onSort={onSort}>
-                  {t("inventory.location.label")}
-                </Header>
-              );
-            case "session":
-              return <span key={column}>{t("inventory.columns.session")}</span>;
-            case "match":
-              return (
-                <Header key={column} k="confidence" sort={sort} onSort={onSort}>
-                  {t("sessions.table.match")}
-                </Header>
-              );
-            case "price":
-              return (
-                <Header key={column} k="price" sort={sort} onSort={onSort} right>
-                  {t("sessions.table.price")}
-                </Header>
-              );
-            case "ebay":
-              return (
-                <span key={column} className="text-right">
-                  {t("sessions.table.ebayRange")}
-                </span>
-              );
-            case "grade":
-              return (
-                <Header key={column} k="grade" sort={sort} onSort={onSort} right>
-                  {t("sessions.table.grade")}
-                </Header>
-              );
-            case "slab":
-              return (
-                <span key={column} className="pl-2">
-                  {t("sessions.table.slab")}
-                </span>
-              );
-            case "sold":
-              return (
-                <span key={column} className="text-right">
-                  {t("inventory.columns.sold")}
-                </span>
-              );
-            case "status":
-              return <span key={column}>{showStatus ? t("sessions.table.status") : ""}</span>;
-          }
-        })}
-      </div>
-      <div ref={parent} className="min-h-0 flex-1 overflow-y-auto">
+                {edge(column, label || cardColumnLabel(column))}
+              </span>
+            );
+          })}
+        </div>
         <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
           {virtualizer.getVirtualItems().map((v) => {
             const r = rows[v.index];
@@ -303,7 +321,7 @@ export default function SessionTable({
                   left: 0,
                   right: 0,
                   height: v.size,
-                  transform: `translateY(${v.start}px)`,
+                  transform: `translateY(${v.start - HEAD_HEIGHT}px)`,
                   ...columns,
                 }}
                 className={clsx(
@@ -415,6 +433,25 @@ export default function SessionTable({
                             <span className="truncate">{edit?.policies?.get(own) ?? own}</span>
                           ) : (
                             <span className="truncate text-faint">{t("ebay.options.shipping.usual")}</span>
+                          )}
+                        </Opens>
+                      );
+                    }
+                    case "sku": {
+                      // The label eBay has the listing under, else the one it would get; Cardloader's own are
+                      // the faint ones.
+                      const label = r.listing?.sku || r.plan?.sku;
+                      return (
+                        <Opens key={column} onOpen={edit && (() => edit.options(r))}>
+                          {label ? (
+                            <span
+                              className={/^cl-/i.test(label) ? "truncate font-mono text-xs text-faint" : "truncate"}
+                              title={label}
+                            >
+                              {label}
+                            </span>
+                          ) : (
+                            <span className="truncate text-faint">{t("ebay.options.sku.automatic")}</span>
                           )}
                         </Opens>
                       );
@@ -585,35 +622,112 @@ export default function SessionTable({
   );
 }
 
+/** A column's header: its name, what its rows are sorted by where they can be, and how it is set. */
+interface Head {
+  label: string;
+  k?: SortKey;
+  right?: boolean;
+  /** What the column is, where its name doesn't say. */
+  tip?: string;
+  className?: string;
+}
+
+/** The edge of a column's header: dragged, it makes the column wider or narrower (the arrow keys do too), and a
+ * double click gives the column back the width the table makes it. */
+function Resizer({
+  label,
+  onDrag,
+  onDone,
+}: {
+  label: string;
+  onDrag: (width: number) => void;
+  /** The width to keep; null = the table's own again. */
+  onDone: (width: number | null) => void;
+}) {
+  // Where the drag began and the width it has reached: none until the pointer moves, so a click keeps nothing.
+  const drag = useRef<{ x: number; from: number; width: number | null } | null>(null);
+  const widthOf = (el: HTMLElement) => el.parentElement?.getBoundingClientRect().width ?? 0;
+  const within = (width: number) => Math.round(Math.min(WIDEST, Math.max(NARROWEST, width)));
+  const end = () => {
+    const width = drag.current?.width;
+    drag.current = null;
+    if (width != null) onDone(width);
+  };
+  return (
+    <span
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      title={label}
+      tabIndex={0}
+      className="group/edge absolute inset-y-0 -right-2.5 z-10 flex w-2 cursor-col-resize touch-none items-center justify-center outline-none"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        // No text is selected while the column follows the pointer.
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { x: e.clientX, from: widthOf(e.currentTarget), width: null };
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d) return;
+        const width = within(d.from + e.clientX - d.x);
+        if (width === d.width) return;
+        d.width = width;
+        onDrag(width);
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onDoubleClick={() => onDone(null)}
+      onKeyDown={(e) => {
+        const step = e.key === "ArrowRight" ? 16 : e.key === "ArrowLeft" ? -16 : 0;
+        if (!step) return;
+        e.preventDefault();
+        onDone(within(widthOf(e.currentTarget) + step));
+      }}
+    >
+      <span className="h-4 w-px bg-slate-300 group-hover/edge:h-full group-hover/edge:w-0.5 group-hover/edge:bg-accent group-focus-visible/edge:h-full group-focus-visible/edge:w-0.5 group-focus-visible/edge:bg-accent dark:bg-slate-700" />
+    </span>
+  );
+}
+
 function Header({
   k,
   sort,
   onSort,
   right,
+  tip,
+  className,
   children,
-}: {
-  k: SortKey;
+}: Omit<Head, "label"> & {
   sort?: Sort | null;
   onSort?: (key: SortKey) => void;
-  right?: boolean;
   children: ReactNode;
 }) {
   const t = useT();
-  if (!onSort) return <span className={clsx(right && "text-right")}>{children}</span>;
+  const name = (
+    <Tip text={tip} className="min-w-0 truncate">
+      {children}
+    </Tip>
+  );
+  if (!k || !onSort) return <span className={clsx("flex min-w-0", right && "justify-end", className)}>{name}</span>;
   const active = sort?.key === k;
   const Arrow = sort?.desc ? ArrowDown : ArrowUp;
   return (
     <button
       className={clsx(
-        "flex items-center gap-0.5 uppercase hover:text-slate-800 dark:hover:text-slate-200",
+        "flex w-full min-w-0 items-center gap-0.5 uppercase hover:text-slate-800 dark:hover:text-slate-200",
         right && "justify-end",
         active && "text-slate-800 dark:text-slate-200",
+        className,
       )}
       onClick={() => onSort(k)}
-      title={t("sessions.table.sort")}
+      // A header with a tip says what it is; the others, that a click sorts.
+      title={tip ? undefined : t("sessions.table.sort")}
     >
-      {children}
-      {active && <Arrow className="h-3 w-3" />}
+      {name}
+      {active && <Arrow className="h-3 w-3 shrink-0" />}
     </button>
   );
 }
@@ -630,8 +744,8 @@ function EditText({
   onSave,
   className,
   right,
-  counted,
   clamp,
+  after,
 }: {
   value: string;
   /** What the cell shows while it isn't typed in, where that isn't the value itself. */
@@ -640,16 +754,43 @@ function EditText({
   onSave: (value: string) => Promise<unknown>;
   className?: string;
   right?: boolean;
-  /** A listing title: its length is counted while it is typed. */
-  counted?: boolean;
-  /** Shown on two lines instead of cut on one. */
+  /** Shown on two lines instead of cut on one, and typed on two: the row looks the same while it is edited. */
   clamp?: boolean;
+  /** What stands beside the text, typed in or not (a title's marks and its length): it gets what is being
+   * typed, null while nothing is. */
+  after?: (draft: string | null) => ReactNode;
 }) {
   const t = useT();
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  if (draft === null)
-    return (
+  const commit = () => {
+    if (draft === null) return;
+    const next = draft.trim().replace(/\s+/g, " ");
+    if (next === value.trim()) return setDraft(null);
+    setSaving(true);
+    onSave(next)
+      .then(() => setDraft(null))
+      .catch(toastError)
+      .finally(() => setSaving(false));
+  };
+  const typed = {
+    autoFocus: true,
+    value: draft ?? "",
+    disabled: saving,
+    onFocus: (e: ReactFocusEvent<HTMLInputElement | HTMLTextAreaElement>) => e.target.select(),
+    onBlur: commit,
+    onKeyDown: (e: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      e.stopPropagation();
+      if (e.key === "Enter") {
+        // In the two lines of a title too: a title has no line breaks.
+        e.preventDefault();
+        commit();
+      } else if (e.key === "Escape") setDraft(null);
+    },
+    "aria-label": label,
+  };
+  const field =
+    draft === null ? (
       <button
         type="button"
         className={clsx(
@@ -667,34 +808,34 @@ function EditText({
       >
         {shown ?? (value || <span className="text-faint">—</span>)}
       </button>
-    );
-  const commit = () => {
-    const next = draft.trim().replace(/\s+/g, " ");
-    if (next === value.trim()) return setDraft(null);
-    setSaving(true);
-    onSave(next)
-      .then(() => setDraft(null))
-      .catch(toastError)
-      .finally(() => setSaving(false));
-  };
-  return (
-    <span className="flex min-w-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-      <input
-        autoFocus
-        className={clsx("input min-w-0 flex-1 px-1.5 py-0.5 text-sm", right && "text-right tabular-nums")}
-        value={draft}
-        disabled={saving}
-        onChange={(e) => setDraft(e.target.value)}
-        onFocus={(e) => e.target.select()}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === "Enter") commit();
-          else if (e.key === "Escape") setDraft(null);
-        }}
-        aria-label={label}
+    ) : clamp ? (
+      // As wide as the text it replaces, so the words break where they did.
+      <textarea
+        {...typed}
+        rows={2}
+        className={clsx("input -mx-1 block w-[calc(100%+0.5rem)] resize-none px-[3px] py-0 text-sm", className)}
+        onChange={(e) => setDraft(e.target.value.replace(/\n/g, " "))}
       />
-      {counted && <TitleCount text={draft} />}
+    ) : (
+      <input
+        {...typed}
+        className={clsx("input min-w-0 flex-1 px-1.5 py-0.5 text-sm", right && "text-right tabular-nums")}
+        onChange={(e) => setDraft(e.target.value)}
+      />
+    );
+  const typing = draft !== null;
+  if (!after)
+    return typing ? (
+      <span className="flex min-w-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+        {field}
+      </span>
+    ) : (
+      field
+    );
+  return (
+    <span className="flex min-w-0 items-center gap-2" onClick={typing ? (e) => e.stopPropagation() : undefined}>
+      <span className="min-w-0 flex-1">{field}</span>
+      {after(draft)}
     </span>
   );
 }
@@ -730,20 +871,19 @@ function ListingTitle({ listing, onSave }: { listing?: EbayPreview; onSave?: (ti
     );
   if (onSave)
     return (
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 flex-1">
-          <EditText
-            value={listing.title}
-            label={t("inventory.columns.listingTitle")}
-            onSave={onSave}
-            className="leading-snug"
-            counted
-            clamp
-          />
-        </span>
-        {listing.customTitle && <CustomTitleMark />}
-        <TitleCount text={listing.title} />
-      </span>
+      <EditText
+        value={listing.title}
+        label={t("inventory.columns.listingTitle")}
+        onSave={onSave}
+        className="leading-snug"
+        clamp
+        after={(draft) => (
+          <>
+            {listing.customTitle && <CustomTitleMark />}
+            <TitleCount text={draft ?? listing.title} />
+          </>
+        )}
+      />
     );
   return (
     <span className="flex min-w-0 items-center gap-2">

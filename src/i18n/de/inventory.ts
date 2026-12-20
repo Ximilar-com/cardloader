@@ -110,6 +110,17 @@ const messages: Messages<typeof en> = {
     condition: "Zustand",
     listPrice: "Angebotspreis",
     listPriceHint: "Der eigene Preis der Karte: Damit startet ihr Angebot",
+    listPriceTip:
+      "Der Preis, den das Angebot auf eBay verlangt. Er ist blasser, solange es nur der Preis der Karte ist, mit dem ein neues Angebot startet; tippe einen Preis ein, um dem Angebot einen eigenen zu geben.",
+    cardPrice: "Kartenpreis",
+    cardPriceTip:
+      "Was die Karte wert ist: aus ihrer Erkennung, einer eBay-Preissuche oder von dir eingetippt. Ein neues Angebot startet mit diesem Preis.",
+    sku: "Bestandseinheit (SKU)",
+    skuTip:
+      "Die Kennung, die eBay mit dem Angebot speichert und nur dir zeigt (im Verkäufer-Cockpit „Bestandseinheit (SKU)“). Cardloader vergibt für jedes Angebot eine, außer du gibst dem Angebot in seinen Optionen eine eigene.",
+    widths:
+      "Um eine Spalte breiter oder schmaler zu machen, ziehe am Rand ihrer Überschrift. Ein Doppelklick auf den Rand stellt die übliche Breite wieder her.",
+    resetWidths: "Übliche Breiten",
     listing: "eBay-Status",
     year: "Jahr",
     number: "Kartennummer",

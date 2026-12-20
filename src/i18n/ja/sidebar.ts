@@ -4,6 +4,7 @@ import type en from "../en/sidebar";
 const messages: Messages<typeof en> = {
   nav: {
     home: "ホーム",
+    chat: "チャット",
     sessions: "セッション",
     cards: "カード",
     settings: "設定",

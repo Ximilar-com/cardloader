@@ -233,7 +233,13 @@ fn print_run(serial: &str) -> String {
     }
 }
 
-fn text_of(field: TitleField, card: &CardFields, kind: Kind, graded: Option<&Graded>) -> String {
+/// What a part says of a card: a title's, and a description's of the seller's own wording.
+pub(crate) fn text_of(
+    field: TitleField,
+    card: &CardFields,
+    kind: Kind,
+    graded: Option<&Graded>,
+) -> String {
     let text = match field {
         Year if kind == Kind::Comic => year_of(&card.year),
         Year => card.year.clone(),

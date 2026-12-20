@@ -246,10 +246,11 @@ const messages: Messages<typeof en> = {
     },
     clear: {
       title: "Alle Daten löschen",
-      text: "Löscht alle Sitzungen und Karten aus Cardloader auf diesem Computer, samt den Bildern, die Cardloader davon gemacht hat. Deine Einstellungen, das API-Token und andere Schlüssel bleiben.",
+      text: "Löscht alle Sitzungen und Karten aus Cardloader auf diesem Computer, samt den Bildern, die Cardloader davon gemacht hat, und die Unterhaltungen im Chat. Deine Einstellungen, das API-Token und andere Schlüssel bleiben.",
       choose: "Alle Daten löschen…",
       confirmTitle: "Alle Daten löschen?",
       groups: "Sammlungen und Boxen",
+      chats: "Unterhaltungen",
       onEbay: "Mit Angebot bei eBay",
       alsoGroups: "Auch Sammlungen und Boxen löschen",
       groupsKept: "Sie bleiben, ohne Karten.",
@@ -367,6 +368,14 @@ const messages: Messages<typeof en> = {
       addLocation: "Standort hinzufügen",
       reload: "Richtlinien neu laden",
       reloadHint: "Richtlinien auf eBay geändert? Lade sie hier neu und klicke dann auf Speichern.",
+    },
+    description: {
+      title: "Angebotsbeschreibung",
+      text: "Was in der Beschreibung jedes eBay-Angebots steht. Bleibt das Feld leer, schreibt Cardloader sie: den Titel, was über die Karte bekannt ist, und dass die Bilder die verkaufte Karte zeigen. Schreib deine eigene, um Versand, Rücknahme oder eine Begrüßung zu ergänzen. Ein einzelnes Angebot kann in seinen Optionen auf der Seite „Marktplätze“ eine eigene bekommen.",
+      placeholder:
+        "Leer lassen für Cardloaders Beschreibung, oder zum Beispiel:\n\nVersand in Hülle und Toploader innerhalb eines Werktags.\n\n{details}",
+      changed:
+        "Nach dem Speichern behalten Angebote, die schon auf eBay sind, ihre Beschreibung, bis du sie auf der Seite „Marktplätze“ aktualisierst; dort erscheinen sie als geändert.",
     },
     hosting: {
       title: "Bild-Hosting",

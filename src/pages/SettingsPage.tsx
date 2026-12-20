@@ -36,6 +36,7 @@ import { useLocation } from "react-router-dom";
 import { create } from "zustand";
 import Backup from "../components/Backup";
 import { ebayReady } from "../components/Ebay";
+import { DescriptionField } from "../components/ListingDescription";
 import { LlmModelInput, useLlmServiceOptions } from "../components/LlmFields";
 import { DevicePicker, ModelPicker, useModels } from "../components/LocalModels";
 import { InfoTip } from "../components/Tip";
@@ -1863,8 +1864,15 @@ function EbayTab({
               value={sellOn}
               options={ebaySiteOptions()}
               onChange={(v) =>
-                // Policies belong to one site: the new site's are chosen anew.
-                setEbay({ marketplace: v, fulfillmentPolicyId: "", paymentPolicyId: "", returnPolicyId: "" })
+                setEbay({
+                  marketplace: v,
+                  // Policies belong to one site: the new site's are chosen anew.
+                  fulfillmentPolicyId: "",
+                  paymentPolicyId: "",
+                  returnPolicyId: "",
+                  // Prices are looked up where the cards are sold, unless another site was chosen for them.
+                  ...((ebay.searchMarketplace || "EBAY_US") === sellOn && { searchMarketplace: v }),
+                })
               }
             />
             <p className="self-end pb-2 text-xs text-faint">{t("settings.ebay.listings.siteHint")}</p>
@@ -1962,6 +1970,19 @@ function EbayTab({
               </>
             )
           )}
+        </Section>
+      )}
+
+      {view.ebayConnected && (
+        <Section title={t("settings.ebay.description.title")} text={t("settings.ebay.description.text")}>
+          <DescriptionField
+            everyListing
+            value={ebay.description ?? ""}
+            onChange={(text) => setEbay({ description: text || undefined })}
+            label={t("settings.ebay.description.title")}
+            placeholder={t("settings.ebay.description.placeholder")}
+          />
+          <p className="text-xs text-faint">{t("settings.ebay.description.changed")}</p>
         </Section>
       )}
 

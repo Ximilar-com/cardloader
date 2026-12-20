@@ -111,6 +111,17 @@ const messages: Messages<typeof en> = {
     condition: "État",
     listPrice: "Prix de l’annonce",
     listPriceHint: "Le prix de la carte : son annonce part de là",
+    listPriceTip:
+      "Ce que l’annonce demande sur eBay. Il est plus pâle tant que ce n’est que le prix de la carte, d’où part une nouvelle annonce ; saisissez un prix pour donner à l’annonce le sien.",
+    cardPrice: "Prix de la carte",
+    cardPriceTip:
+      "Ce que vaut la carte : d’après son identification, une recherche de prix sur eBay, ou saisi par vous. Une nouvelle annonce part de ce prix.",
+    sku: "Étiquette personnalisée (SKU)",
+    skuTip:
+      "L’étiquette qu’eBay conserve avec l’annonce et ne montre qu’à vous (« Étiquette personnalisée (SKU) » dans l’Espace vendeur). Cardloader en crée une pour chaque annonce, sauf si vous donnez la vôtre dans les options de l’annonce.",
+    widths:
+      "Pour élargir ou rétrécir une colonne, faites glisser le bord de son en-tête. Un double-clic sur le bord lui rend sa largeur habituelle.",
+    resetWidths: "Largeurs habituelles",
     listing: "Statut eBay",
     year: "Année",
     number: "Numéro de carte",

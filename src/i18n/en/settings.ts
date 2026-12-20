@@ -244,10 +244,11 @@ export default {
     },
     clear: {
       title: "Delete all data",
-      text: "Deletes every session and card from Cardloader on this computer, with the pictures it made of them. Your settings, the API token and other keys stay.",
+      text: "Deletes every session and card from Cardloader on this computer, with the pictures it made of them, and the Chat page’s conversations. Your settings, the API token and other keys stay.",
       choose: "Delete all data…",
       confirmTitle: "Delete all data?",
       groups: "Collections and boxes",
+      chats: "Conversations",
       onEbay: "With a listing on eBay",
       alsoGroups: "Also delete collections and boxes",
       groupsKept: "They stay, without cards.",
@@ -362,6 +363,14 @@ export default {
       addLocation: "Add location",
       reload: "Reload policies",
       reloadHint: "Changed policies on eBay? Reload them here, then Save.",
+    },
+    description: {
+      title: "Listing description",
+      text: "What the description of every eBay listing says. Left empty, Cardloader writes it: the title, what is known of the card, and that the pictures show the card sold. Write your own to add shipping, returns or a greeting. One listing can have its own in its options on the Marketplaces page.",
+      placeholder:
+        "Leave empty for Cardloader’s description, or write for example:\n\nShipped in a sleeve and toploader within one working day.\n\n{details}",
+      changed:
+        "After Save, listings that are already on eBay keep their description until you update them on the Marketplaces page, where they show as changed.",
     },
     hosting: {
       title: "Picture hosting",

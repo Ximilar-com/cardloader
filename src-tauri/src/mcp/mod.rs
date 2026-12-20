@@ -8,7 +8,7 @@
 pub mod bridge;
 pub mod claude_desktop;
 mod prompts;
-mod tools;
+pub(crate) mod tools;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};

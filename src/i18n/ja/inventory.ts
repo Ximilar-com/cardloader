@@ -107,6 +107,16 @@ const messages: Messages<typeof en> = {
     condition: "状態",
     listPrice: "出品価格",
     listPriceHint: "カードの価格です。出品はこの価格から始まります",
+    listPriceTip:
+      "eBayでの出品価格です。新しい出品の開始価格になるカードの価格にすぎない間は薄く表示されます。価格を入力すると、その出品だけの価格になります。",
+    cardPrice: "カード価格",
+    cardPriceTip:
+      "カードの価値です。識別結果、eBayの価格検索、または手入力によるものです。新しい出品はこの価格から始まります。",
+    sku: "カスタムラベル（SKU）",
+    skuTip:
+      "eBayが出品と一緒に保存し、出品者だけに表示するラベルです（セラーハブの「カスタムラベル（SKU）」）。出品オプションで独自のラベルを指定しない限り、Cardloaderが出品ごとに作成します。",
+    widths: "列の幅を変えるには、見出しの端をドラッグします。端をダブルクリックすると標準の幅に戻ります。",
+    resetWidths: "標準の幅",
     listing: "eBayの状況",
     year: "年",
     number: "カード番号",

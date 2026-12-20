@@ -63,7 +63,7 @@ src-tauri/src/
   ximilar/        http.rs (client, retry, error classes), recognition.rs, grading.rs, cards_cloud.rs
   ebay/           selling on eBay with the user's keyset: mod.rs (OAuth: consent window, tokens, account setup),
                   client.rs (REST calls, errors[]), listing.rs (card → category, condition descriptors, title,
-                  item specifics, inventory item + offer), title.rs (listing titles: the user's templates, fitting
+                  item specifics, description, SKU, inventory item + offer), title.rs (listing titles: the user's templates, fitting
                   into 80 characters, one text for many cards), sync.rs (jobs: drafts, publish, refresh, remove),
                   sites.rs (the 16 sites: currency, language, item specifics in that language), lists.rs (eBay's
                   card languages and countries of origin by ISO code, in each site's words)
@@ -82,18 +82,25 @@ src-tauri/src/
                   (LocalModels: status, downloads, the loaded model and the device it runs on)
   llm/            LLM services over their APIs with the user's key (OpenAI, Claude, OpenRouter): mod.rs (`LlmClient`:
                   requests, replies, tokens, errors, the services' models), schema.rs (the JSON an answer must be in,
-                  fields in order), tasks.rs (what is asked to identify, grade and crop, and reading the answers)
+                  fields in order), tasks.rs (what is asked to identify, grade and crop, and reading the answers),
+                  talk.rs (`converse`: a conversation in which the model asks for tools, for the Chat page)
+  chat/           the Chat page's assistant: mod.rs (`Chats`: conversations, the loop of requests and tool calls,
+                  the user's yes before a change), tests.rs (scripted replies against wiremock)
 src/
   lib/api.ts      TypeScript types + wrappers for every command and event
   lib/cardview.ts one Row/CardView shape for local items and Cards Cloud rows
   lib/llm.ts      the LLM services' models, asked once per service and filtered as one is typed
   lib/demo.ts     mockIPC answers for `npm run dev` outside Tauri
+  lib/demoChat.ts a scripted assistant for the Chat page there
+  lib/markdown.ts the assistant's Markdown as blocks (`components/Markdown` renders them): no HTML, no pictures,
+                  links only to http(s) addresses
   lib/setup.ts    first-run setup answers ↔ the default settings they become (only the settings are stored): one
                   kind of collectible (TCG, sport, comics) is the default "Identify as", several are Auto
   i18n/           the app's languages: index.ts (`t`, `useT`, `rich`, plurals, `locale()`), languages.ts (codes,
                   native names, flags), en/<area>.ts (the English source) and one folder per language mirroring it
   pages/          DashboardPage (home: totals, needs attention, 7-day bars, activity heatmap, last sessions,
-                  defaults), SessionsPage (local + Cards Cloud tabs), SessionPage, RemoteSessionPage, CardsPage
+                  defaults), ChatPage (the assistant: a new conversation's input over the table of conversations,
+                  or one conversation), SessionsPage (local + Cards Cloud tabs), SessionPage, RemoteSessionPage, CardsPage
                   (identified cards of all sessions: `search_cards`; its `CardsView` is also MarketplacesPage,
                   each card as its eBay listing), CollectionsPage ("Collections & Boxes":
                   two tables to make, name and delete collections, coloured, and locations), PickListPage (sold cards to pull, by location), SettingsPage
@@ -103,7 +110,8 @@ src/
 
 Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-updated` (ItemSummary), `model-updated`
 (ModelStatus, download progress), `compare-progress` and `ebay-progress` (EbayProgress), `update-progress` (UpdateProgress), `backup-progress`
-(files done of total); pages patch their state from them.
+(files done of total), `chat-updated` (a conversation as the list shows it, `ChatSummary`; the open conversation
+is read again); pages patch their state from them.
 
 ## Rules for changes
 
@@ -122,7 +130,10 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
 - **Operations with logic beyond one `Db`/`Runner` call** (create/delete/import a session, exports, eBay jobs,
   Cards Cloud) are `AppState` methods in `commands.rs`, so the Tauri command and the MCP tool do the same thing; keep
   the `#[tauri::command]` fns thin. A new capability agents should have is a tool in `mcp/tools.rs` (`specs()` +
-  `call()`) in the right `Group`; extend `mcp::tests::agent_runs_and_reviews_a_folder`.
+  `call()`) in the right `Group`; extend `mcp::tests::agent_runs_and_reviews_a_folder`. The Chat page's assistant
+  gets every such tool too (all but `AGENT_ONLY`), and the group decides whether the user is asked there: one that
+  reaches outside Cardloader or can't be undone must be in a group that always asks (`chat::group_here` moves a
+  tool whose agents' group doesn't fit).
 - New Tauri plugin APIs need a permission in `src-tauri/capabilities/default.json`. A permission that only enables a
   command isn't enough where the plugin checks a scope: the opener refuses every URL and path without one
   (`opener:allow-default-urls`, and the `allow-open-path` scope: `$HOME`, the app's folders, external drives). Open
@@ -443,6 +454,57 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   New session and Add dialogs), its `LlmModelInput` (any id may be typed; `lib/llm.ts` reads the service's list once,
   which is also Settings' "Test key"), and `Select`'s `useList`, the floating list both use. Keys typed in Settings wait
   in `useUnsavedSettings.llmKeys` for the page's Save, like its other secrets.
+- **Chat** (`crate::chat`, `pages/ChatPage.tsx`; the user's wish: a page in the left bar to ask about and manage
+  everything Cardloader keeps, with an LLM service first and a local model later). The assistant is a model of an
+  LLM service (`llm/talk.rs`, `LlmClient::converse`) with the agents' tools called in-process
+  (`mcp::tools::Handler::for_chat` + `Handler::run`): every tool but `AGENT_ONLY` (those of an agent that is a
+  session's engine), whatever `settings.mcp` allows (`Handler::may`) and whether or not the MCP server runs. So a
+  new MCP tool is the assistant's too. `Chats` is managed state beside `AppState` (`lib.rs`), its commands
+  `list_chats`, `get_chat`, `send_chat`, `answer_chat`, `stop_chat`, `delete_chat`, `set_chat_mode`. **An answer
+  is a loop** (`Chats::answer`, one background task per conversation, `Chats::live`): the stored conversation goes
+  to the service, the calls of its reply are run in order, their results go back, until a reply has none or
+  `MAX_STEPS` (30) requests were made ("go on" continues). **Asking first** (`asks_first`, read at each call):
+  `Group::Read` runs at once; `Run` waits for the user's yes (`Chats::decide` → the call's oneshot) unless
+  `settings.chat.mode` is `run`; `Delete`, `Market` and `Settings` always wait. `chat::group_here` moves three
+  tools: `ebay_preview` and `ebay_status` only read, `mark_sold` is `Market` (it ends an eBay listing). The two
+  modes are the user's ("ask before every change" and "run and review"); that the second is exactly the Run group
+  is this code's reading. `set_chat_mode` is a command only: no tool changes the mode, and none restores a backup,
+  deletes all data or reads a secret. The yes is what protects against instructions in card names, CSV rows and
+  eBay titles, which the model reads (`INSTRUCTIONS` tells it they are data; nothing enforces that). **Stop**
+  (the conversation's `CancellationToken`) gives up a request, a wait for the user's yes, a `Read` tool and
+  `wait_for_session`; another tool that has begun is finished. Every call of a reply gets a result, also one never
+  run (`not_run`: `STOPPED`, `DECLINED`, or a tool's error; `state_of` tells them apart for the page by those
+  texts, so a changed text must still be known there), because the next request needs them all; `close_calls`
+  does the same before the next message for an answer the app quit in. **Nothing is rewritten** (`chat_messages`,
+  migration 026: `user` `{text, at}`, `model` `{raw, text, calls}`, `results` `{results}`, the one row that grows,
+  while a reply's calls run, and `note` `{code, text}`, the app's own word, never sent): a reply goes back as it
+  came (`raw`: Claude's thinking blocks and OpenAI's reasoning items are only good unchanged, and Claude's newer
+  models refuse a history edited behind them), the instructions and the tool list are the ones the conversation
+  began with (`chats.setup`; a tool removed since answers "no tool named …"), and a user's message carries its own
+  time (`stamped`), so every request begins as the one before it did and the services' caches hold. A reply that
+  can't be used (declined, cut off, empty) isn't kept: a note says why, and its tokens count (`chats.input_tokens`
+  / `output_tokens`, every request's). There is no compaction: a conversation too long for its model is refused by
+  the service and that is the note. A conversation keeps its service and model; `settings.chat.service` / `model`
+  remember the last choice ("" = Settings › LLM services'). **What is sent** is more than a session's LLM tasks
+  send (README › "Chat" tells users: names, prices, notes, paths, eBay data, a card's pictures through `get_card`;
+  a tool that returns something else changes that), and results are stored with their pictures (base64 in
+  `chat_messages.body`), so a conversation that looked at many cards is large in the database and in a backup. A
+  tool's text over `RESULT_MAX` is cut for the model with a line saying so; the page gets `RESULT_SHOWN` of it and
+  the number of pictures. **`talk.rs`**: Claude's Messages API (`tools`, `tool_use` / `tool_result` with the
+  pictures inside, top-level `cache_control`, `fallbacks: "default"` for `FALLBACK_MODELS`, where only the text of
+  what the declining model wrote before the `fallback` block goes back: `claude_echo`) and the Responses API
+  (`function_call` / `function_call_output`; a result is text there, so a step's pictures follow as a user message;
+  OpenAI gets `store: false` and, for a model that thinks, `include: ["reasoning.encrypted_content"]`, which
+  `reasons` reads off the model's id and a 400 turns around once; OpenRouter gets `provider.require_parameters`).
+  How hard a model thinks is its own default, and nothing is streamed: a step shows when its reply is whole.
+  **The page**: `Start` (input, service, model, mode, the conversations table) and `Conversation` (`/chat/:id`).
+  A step shows its tool's MCP title, which stays English like every MCP text, and its arguments and result on a
+  click. The assistant's Markdown is parsed by `lib/markdown.ts` (no lookbehind: older WKWebViews) and rendered
+  by `components/Markdown`: no HTML, no pictures, links only to `http(s)` addresses, opened through `open.ts` with
+  the address as their `title`, since an answer may repeat what a listing's title planted. `demoChat.ts` scripts an
+  assistant for the browser demo (keywords → a tool and an answer); nothing checks it against the real one.
+  Deleting a conversation stops its answer; `delete_all_data` stops all and deletes them (`DeletedData.chats`),
+  quitting stops all (`before_exit`), and conversations are in a backup as part of the database.
 - **Titles written by who identifies** (`options.write_titles`; `SessionOptions::writes_titles` / `writesTitlesOf`:
   agent, LLM or local identification only): the title becomes the card's own (`items.title`, `Db::save_title` right
   after `save_recognition`, which clears it) without touching review, `edited` or `picks`. **Agent**: a card in
@@ -546,7 +608,15 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   `save_card_columns`): `SessionTable` takes them as `columns`, and without that prop shows a session's own (the
   slab column by `showSlab`, the eBay range once a card has one). What has no column (session, collection,
   location) is said under the card's name. Export dialogs can set the chosen cards' prices from the market price
-  (`PricedCards::adjustPrice`); nothing about pricing is stored.
+  (`PricedCards::adjustPrice`); nothing about pricing is stored. **Column widths** (a user's wish):
+  `settings.column_widths` is a map per table (`cards`, `listings`, `session`; `RemoteSessionPage` keeps none)
+  of column name → pixels, plain names again, kept by `save_column_widths` (one table's, clamped).
+  `SessionTable` takes them as `widths` with `onResize`: a heading's right edge is a `Resizer` (drag, double
+  click = the usual width, arrow keys), `gridOf` gives a dragged column its pixels and the others
+  `minmax(min, flex)` (`tracksOf`), and the sum is the table's `minWidth`, under which it scrolls sideways
+  instead of squeezing. So the heading and the rows are in one scroller: the heading is `sticky top-0` in it, and
+  the virtualizer gets `scrollMargin` and `scrollPaddingStart` of `HEAD_HEIGHT` (rows sit at
+  `start - HEAD_HEIGHT`), or following and the arrow keys would leave a row under the heading.
 - **Inventory** (migrations 015 to 020; `components/Inventory.tsx`, `i18n/<lang>/inventory.ts`; the user chose locations,
   collections, sales, the pick list and the filters above, and left cost and profit out). **Collections and
   locations are rows a card refers to by id** (the user's decision, after renames by name had to rewrite every
@@ -618,8 +688,9 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
 - **Delete all data** (Settings › Backup, the user's wish: no deleting sessions one by one, the keys stay;
   `DeleteAll` in `Backup.tsx`, command `delete_all_data`, `AppState::delete_all_data`): every session with its
   cards, jobs and `removed_files` (`Db::delete_everything`: they follow their session by `ON DELETE CASCADE`,
-  then `VACUUM`), the whole `<data>/sessions` folder, and with `groups` the collections and locations (saved
-  views of them then show any, as when one is deleted). The settings, the secrets, `models/`, `twain/` and
+  then `VACUUM`), the Chat page's conversations (`chats`, their `chat_messages` by cascade; the command stops
+  their answers first, `Chats::stop_all`), the whole `<data>/sessions` folder, and with `groups` the collections
+  and locations (saved views of them then show any, as when one is deleted). The settings, the secrets, `models/`, `twain/` and
   `mcp.json` stay, and nothing restarts: each session gets its `session-deleted`, which `useInventory` now
   follows too (the sidebar's count of cards to pull). Sessions are stopped first and it refuses while
   `Runner::busy` after that. **Cards on eBay**: a deleted card's listing can never be changed or ended from here,
@@ -734,8 +805,8 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   `settings::Secret`s like the API token; changing the keyset or environment disconnects). eBay redirects only to
   https pages, so consent opens in a webview window (`ebay-login`, in no capability) and the code is read from its
   navigation (`consent_result`); pasting the final address is the fallback. Access tokens live in memory
-  (`EbayAuth`). A card becomes an inventory item (SKU `cl-<session[..8]>-<event_id>`) plus an **unpublished offer =
-  a draft**; publishing is a separate job. Such a draft exists only through the API: eBay's site shows it nowhere
+  (`EbayAuth`). A card becomes an inventory item (SKU `cl-<session[..8]>-<event_id>`, or the seller's own label: see "A
+  listing's description and label") plus an **unpublished offer = a draft**; publishing is a separate job. Such a draft exists only through the API: eBay's site shows it nowhere
   (not among Seller Hub's drafts) until it is published. So "draft" is a word of the code only (`EbayStatus::Draft`,
   `Job::Drafts`, `ebay_create_drafts`, the i18n keys): the UI, the README and the agents' tool texts say
   "unpublished" listings that are "prepared" (**Prepare N listings**), after a user looked for his drafts on
@@ -785,7 +856,9 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   `session_id: None`) goes through `AppState::ebay_start_each`: one job per session, none started unless every
   session is free (`Runner::ebay_free`); `ebay_jobs` lists what runs. **Typed in the row** (`TableEdit`,
   `EditText` in `SessionTable.tsx`): title, name, set, number and year are `update_item` (so a typed card field
-  accepts the card and is PATCHed as ever; a title is the card's own); the price is the listing's.
+  accepts the card and is PATCHed as ever; a title is the card's own); the price is the listing's. What shows on
+  two lines (`clamp`: the title) is typed in a two-row textarea of the same size, where Enter saves and a line
+  break becomes a space: as an input it jumped to one line, which a user reported.
   **A listing's own settings** are `items.ebay_plan` (migration 023, JSON `model::ListingPlan`, every part
   optional so a newer version's still reads; `plan_listings` / MCP `edit_listings`, all or none, nothing sent to
   eBay): the price asked (`listing::asking`: the plan's, else the offer's, else the card's, each only in the
@@ -814,6 +887,47 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   notes. Listings of before 023 have none: `AppState::baseline_listings` (at every start, `lib.rs`) gives them
   the one they read as then, so eBay is taken to have them as they were at the first start of this version; the
   condition they were prepared in isn't known, and an update sends Near Mint unless one is chosen.
+- **A listing's description and label** (asked for by a user selling on ebay.de, with the column widths, the
+  two-line title and the links below). **Description**: `settings.ebay.description` is the seller's wording for
+  every listing and `ListingPlan.description` one listing's (`listing::description_template`: the plan's, else
+  Settings'; both kept through `own_description`, at most `MAX_DESCRIPTION_TEMPLATE` 3000 characters).
+  `listing::described` writes what is sent: plain text, HTML-escaped, a blank line starts a `<p>` and a line
+  break is a `<br>`; `{parts}` are a title template's (`TitleField` keys through `title::text_of`) plus
+  `{title}` and `{certificate}`, `{{x}}` reads as `{x}`, a line naming parts of which the card has none is left
+  out, and `{details}` is Cardloader's own description (`description`: what every listing got before, and what
+  Shopify's products still get). **Without a wording it is byte for byte what was sent before**, so fingerprints
+  change only for a seller who writes one, and then every listing reads as changed, which is meant: Update on
+  eBay sends it. `sync::prepare` refuses a card whose description is over `MAX_DESCRIPTION` (4000: eBay's limit
+  for `product.description`; the offer's `listingDescription` gets the same text, and its limit wasn't found).
+  `preview_description` (`AppState::describe(item_id, wording, own)`: the card given, else the newest, else
+  `title::samples`; `wording` and `own` are the unsaved text of Settings and of the dialog) is what
+  `components/ListingDescription.tsx` (`DescriptionField`: Settings › Selling and the listing options) shows
+  under the field; `describeListing` in `demo.ts` does it roughly and in English only. **Label**: eBay's
+  Inventory API keeps every item under a SKU, so a listing can't be without one. `listing::sku` is Cardloader's,
+  `cl-<session 8>-<site->` and the event id's 32 characters: the "very long combination" a seller finds as the
+  custom label (Bestandseinheit on ebay.de). `ListingPlan.sku` is the seller's own for one listing
+  (`listing::own_sku`: at most 50 ASCII letters, digits, `-`, `_`, `.`, never starting `cl-`, so the two kinds
+  can't meet; eBay documents only the length, the characters are this code's caution). `plan_listings` /
+  `edit_listings` refuse it while the card has an offer (eBay keeps an offer under its SKU; `clear_ebay` leaves
+  `ebay_sku`, which the dialog shows as "last prepared as") and when another card has it (`Db::sku_taken`:
+  another's `ebay_sku` or plan, letters' case aside). `listing::sku_of` / `label` choose: the SKU of the offer
+  the card has, else the plan's, else Cardloader's. Before a card first goes out under a label of the seller's,
+  `sync::prepare` asks eBay for that inventory item (`GET inventory_item/{sku}`): a 404 goes on, an item found
+  refuses the card, since `bulk_create_or_replace_inventory_item` would replace one the seller made elsewhere.
+  A card sent under one SKU, never offered (eBay refused the offer) and then given another label leaves the
+  first inventory item on eBay: it isn't deleted, as deleting an inventory item deletes its offers and nothing
+  here can see what else hangs on it. `Preview.sku` is the label a row shows (`AppState::listing_previews`
+  fills it from `Db::labels`, since a row carries neither the event id nor `ebay_sku`; the previews of other
+  marketplaces' files have none), faint in the table when it is Cardloader's. **Two prices**: on the Marketplaces
+  page the card's own price is headed "Card price" (`cardColumnLabel(column, layout)`) and both headings have a
+  tip, since "Price" beside "Listing price" didn't say which was which. **Quantity** is still 1: the same user
+  asked for more, mildly, and the earlier decision stands until the user says otherwise (a row is one scanned
+  card, and sales, the pick list and the SKU are per card). **Links**: `ebay::listing_url(cfg, id,
+  marketplace)` opens a listing on the site its offer is on (`ebay_listing_url` takes the marketplace; the
+  sandbox has one site): it was always ebay.com, which is what the user saw for a listing on ebay.de.
+  `browse::on_site` also moves a found listing's `itemWebUrl` onto the site searched, in case the Browse API
+  answers with another site's address (not seen), and Settings' "Sell on" takes "Search prices on" along when the
+  two were the same, since that one stays ebay.com otherwise.
 - **Selling on other sites** (`ebay/sites.rs`, `settings.ebay.marketplace`, Settings › Selling › "Sell on"; the
   16 sites of price searches). Every site has EBAY_US's categories (183454, 261328, 259104) and condition
   descriptor ids (only "Ace" is missing from sports graders outside the US; it is a TCG grader here anyway); what
@@ -872,6 +986,12 @@ browser demo with the computer set light and dark), printing the pick list from 
 ending a real eBay listing when a card is marked sold (the job is `Job::Remove`, as for "Remove listing"),
 Best Offer (`bestOfferTerms`), a condition description on an ungraded card and a listing's own shipping policy on
 real eBay (sent as eBay's documentation describes them; the tests check the requests against a mock), a
+listing under a label of the seller's own (the `GET inventory_item` check and its 404 for a label eBay doesn't
+have, whether eBay takes `-`, `_` and `.` in a SKU and tells letters' case apart) and one with a description of
+the seller's wording (how eBay shows its `<p>` and `<br>`, the limit of an offer's `listingDescription`), the
+link of a real listing on ebay.de and whether the Browse API's links ever need `on_site`, dragging a column's
+edge and typing a title in its two-line field in the real window (both were tried in the browser demo, English
+light and German dark; the seven translations of these texts were read by no speaker), a
 listing with Manufacturer, Language, Country of Origin, Autographed or Vintage (their names and every value were
 checked against eBay's taxonomy on all 16 sites, but no listing with them was sent), whether an
 update of a live or scheduled listing's offer takes them, jobs of several sessions running against real eBay at
@@ -887,7 +1007,15 @@ grade any; nothing measures its ratings, and neither whether it asks for close-u
 picture now was seen), LLM services (no request was sent to OpenAI, Claude or OpenRouter with a key: requests, answers
 and errors are as their documentation shows them, and the tests check them against a mock; whether each default model
 takes the schemas, how well any of them identifies, grades or finds corners, and the tokens they report, are unseen;
-the UI was looked at in the browser demo, in English light and partly in German dark), the `company`, `team` and `serial_number` keys of Ximilar's sports matches (seen in stored answers, in no documentation;
+the UI was looked at in the browser demo, in English light and partly in German dark), the Chat page's assistant
+(no request was sent with a key here either: requests with tools, replies sent back as they came, `fallbacks`,
+`cache_control`, OpenAI's `store: false` with encrypted reasoning and the 400 that turns it around, OpenRouter's
+`require_parameters` and pictures after tool results on the Responses API are as the services' documentation shows
+them, and the tests check them against a mock; whether any model picks the right ones of 52 tools, counts and sums
+what they return correctly, or follows an instruction planted in a card's name was never seen, nor what a long
+conversation costs or when a service calls one too long; the page was looked at in the browser demo with a
+scripted assistant, English light and German dark, never in the real window, and its seven translations were read
+by no speaker), the `company`, `team` and `serial_number` keys of Ximilar's sports matches (seen in stored answers, in no documentation;
 whether TCG matches have any is unknown), how well a local model tells a card's eBay listings from others (twelve
 made-up listings, see above), the listing titles agents write (a real Claude wrote three, before the rules gave an order and a chosen template was
 followed exactly; none has sent a `slab`) and

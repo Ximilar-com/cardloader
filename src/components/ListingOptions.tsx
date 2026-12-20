@@ -1,13 +1,15 @@
 // What a card's eBay listing asks apart from the card itself: its price, an ungraded card's condition, Best
-// Offer, the shipping policy and what it says of the card (language, country of origin, autograph, vintage).
+// Offer, the shipping policy, what it says of the card (language, country of origin, autograph, vintage), a
+// description of its own and, for one listing, the seller's own label (SKU).
 // One dialog for one listing or for all the ticked ones, where every part starts as "leave as it is".
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { rich, useT } from "../i18n";
-import { api, errorText, type CardCondition, type ListingEdit, type Named, type YesNo } from "../lib/api";
+import { api, errorText, MAX_SKU, type CardCondition, type ListingEdit, type Named, type YesNo } from "../lib/api";
 import { listPrice, type Row } from "../lib/cardview";
 import { ebayCountries, ebayLanguages } from "../lib/ebayLists";
 import { currencySymbol, parseAmount } from "../lib/format";
+import { DescriptionField } from "./ListingDescription";
 import Modal, { ErrorNote } from "./Modal";
 import { Check } from "./NewSessionDialog";
 import { adjustPrice, conditions, parsePrice } from "./PricedCards";
@@ -66,6 +68,14 @@ export default function ListingOptionsDialog({
   const [country, setCountry] = useState<string>(one ? (plan?.country ?? "") : KEEP);
   const [signed, setSigned] = useState<YesNo | typeof KEEP>(one ? said(plan?.autographed) : KEEP);
   const [vintage, setVintage] = useState<YesNo | typeof KEEP>(one ? said(plan?.vintage) : KEEP);
+  /** The listings' own description; null = left as it is (many listings start so). */
+  const [description, setDescription] = useState<string | null>(one ? (plan?.description ?? "") : null);
+  const [label, setLabel] = useState(plan?.sku ?? "");
+  /** The label one listing has on eBay, or had when it was last prepared: read with the card. */
+  const [sku, setSku] = useState<string | null>(null);
+  // eBay keeps an offer under the label it was made with.
+  const onEbay = !!one?.ebay?.status && ["draft", "scheduled", "listed"].includes(one.ebay.status);
+  const labelOk = /^[A-Za-z0-9._-]*$/.test(label.trim()) && !/^cl-/i.test(label.trim());
   // Named in the app's language when the dialog opens.
   const languages = useMemo(() => ebayLanguages(), []);
   const countries = useMemo(() => ebayCountries(), []);
@@ -86,6 +96,19 @@ export default function ListingOptionsDialog({
     // Once: the callback is the page's and changes with every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const oneId = one ? Number(one.key) : null;
+  useEffect(() => {
+    if (oneId == null) return;
+    let live = true;
+    api
+      .getItem(oneId)
+      .then((card) => live && setSku(card.ebaySku ?? null))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [oneId]);
 
   const [a, d] = [share(accept), share(decline)];
   const sharesOk = a !== undefined && d !== undefined && (a == null || d == null || d < a);
@@ -141,6 +164,10 @@ export default function ListingOptionsDialog({
         if (signed !== KEEP) edit.autographed = signed;
         if (vintage !== KEEP) edit.vintage = vintage;
       }
+      if (description != null && !(one && description.trim() === (plan?.description ?? ""))) {
+        edit.description = description;
+      }
+      if (one && !onEbay && label.trim() !== (plan?.sku ?? "")) edit.sku = label.trim();
       return edit;
     });
     setSaving(true);
@@ -189,7 +216,7 @@ export default function ListingOptionsDialog({
           <button className="btn" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button className="btn btn-primary" onClick={save} disabled={saving || !priceOk || !sharesOk}>
+          <button className="btn btn-primary" onClick={save} disabled={saving || !priceOk || !sharesOk || !labelOk}>
             {t("common.save")}
           </button>
         </>
@@ -373,6 +400,48 @@ export default function ListingOptionsDialog({
               />
             </Specific>
             <p className="text-xs text-faint">{t("ebay.options.specifics.hint")}</p>
+          </Part>
+        )}
+
+        <Part label={t("ebay.options.description.label")}>
+          {!one && (
+            <Check
+              label={t("ebay.options.description.own")}
+              checked={description != null}
+              onChange={(on) => setDescription(on ? "" : null)}
+            />
+          )}
+          {description != null ? (
+            <DescriptionField
+              value={description}
+              onChange={setDescription}
+              itemId={Number(rows[0].key)}
+              label={t("ebay.options.description.label")}
+              placeholder={t("ebay.options.description.placeholder")}
+            />
+          ) : (
+            <p className="text-xs text-faint">{t("ebay.options.description.kept")}</p>
+          )}
+        </Part>
+
+        {one && (
+          <Part label={t("ebay.options.sku.label")}>
+            <input
+              className="input w-72 py-1 font-mono text-sm"
+              maxLength={MAX_SKU}
+              value={onEbay ? (sku ?? "") : label}
+              onChange={(e) => setLabel(e.target.value)}
+              disabled={onEbay}
+              placeholder={t("ebay.options.sku.automatic")}
+              spellCheck={false}
+              aria-label={t("ebay.options.sku.label")}
+            />
+            <p className={labelOk ? "text-xs text-faint" : "text-xs text-red-600 dark:text-red-400"}>
+              {onEbay ? t("ebay.options.sku.locked") : t("ebay.options.sku.hint")}
+            </p>
+            {!onEbay && !label.trim() && sku && (
+              <p className="text-xs text-faint">{t("ebay.options.sku.last", { sku })}</p>
+            )}
           </Part>
         )}
       </div>

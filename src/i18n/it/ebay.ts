@@ -119,6 +119,30 @@ const messages: Messages<typeof en> = {
       byFeatures: "Secondo le caratteristiche della carta",
       hint: "Per carte collezionabili e carte sportive; eBay le riceve nella lingua del suo sito. Il produttore è la Marca della carta, e una carta le cui Caratteristiche dicono «Auto» è messa in vendita come autografata: Modifica… cambia entrambe.",
     },
+    description: {
+      label: "Descrizione dell’inserzione",
+      own: "Dai a queste inserzioni una descrizione propria",
+      kept: "Ogni inserzione mantiene la sua descrizione.",
+      placeholder: "Lascia vuoto per la descrizione che riceve ogni inserzione (Impostazioni › Vendita)",
+    },
+    sku: {
+      label: "Etichetta personalizzata (SKU)",
+      automatic: "Automatica",
+      hint: "eBay conserva questa etichetta con l’inserzione e la mostra solo a te. Un’inserzione ne ha bisogno, quindi Cardloader la compone dalla sessione e dalla carta quando il campo è vuoto. Fino a 50 lettere, cifre, - _ e . (senza iniziare con cl-), e mai la stessa per due carte.",
+      locked:
+        "Un’inserzione mantiene la sua etichetta finché è su eBay. Rimuovi l’inserzione da eBay per dargliene un’altra.",
+      last: "Preparata l’ultima volta come {sku}",
+    },
+  },
+  description: {
+    insert: "Inserisci:",
+    details:
+      "La descrizione di Cardloader: il titolo, ciò che si sa della carta e che le foto mostrano la carta venduta",
+    hint: "Testo semplice; una riga vuota inizia un nuovo paragrafo. Una parte tra parentesi graffe viene compilata per ogni carta, e una riga le cui parti la carta non ha viene omessa. {details} indica la descrizione di Cardloader.",
+    preview: "Anteprima",
+    noPreview: "Nessuna anteprima: {error}",
+    tooLong:
+      "eBay accetta {limit} caratteri, e questa descrizione ne ha {length} con la sua formattazione. Accorciala, o l’inserzione sarà rifiutata.",
   },
 };
 export default messages;

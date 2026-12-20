@@ -1,5 +1,15 @@
 import clsx from "clsx";
-import { ClipboardList, Download, Folders, LayoutDashboard, Layers, Settings, Store, WalletCards } from "lucide-react";
+import {
+  ClipboardList,
+  Download,
+  Folders,
+  LayoutDashboard,
+  Layers,
+  MessageSquare,
+  Settings,
+  Store,
+  WalletCards,
+} from "lucide-react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { openLink, ximilarWebsite } from "../lib/open";
 import ximilarLogo from "../assets/ximilar.svg";
@@ -12,6 +22,7 @@ import Tip from "./Tip";
 
 const NAV = [
   { to: "/", label: "sidebar.nav.home" as Key, icon: LayoutDashboard, match: [] as string[] },
+  { to: "/chat", label: "sidebar.nav.chat" as Key, icon: MessageSquare, match: ["/chat"] },
   { to: "/sessions", label: "sidebar.nav.sessions" as Key, icon: Layers, match: ["/sessions", "/remote"] },
   { to: "/cards", label: "sidebar.nav.cards" as Key, icon: WalletCards, match: ["/cards"] },
   { to: "/marketplaces", label: "sidebar.nav.marketplaces" as Key, icon: Store, match: ["/marketplaces"] },

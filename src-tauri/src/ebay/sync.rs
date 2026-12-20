@@ -338,6 +338,7 @@ impl Work {
                         &r.item.summary,
                         &r.listing,
                         &r.sku,
+                        &cfg,
                         site,
                         r.condition,
                         &r.images,
@@ -437,8 +438,39 @@ impl Work {
                 return Ok(None);
             }
         };
-        let sku = listing::sku(&self.session_id, &item.event_id, site);
+        let template = listing::description_template(&item.summary, cfg);
+        let described = listing::described(&item.summary, &listing, site.words, template);
+        if described.chars().count() > listing::MAX_DESCRIPTION {
+            self.item_error(
+                id,
+                "the description is longer than eBay takes (4000 characters with its markup)",
+            );
+            return Ok(None);
+        }
+        let sku = listing::sku_of(item, &self.session_id, site);
         if item.ebay_sku.as_deref() != Some(sku.as_str()) {
+            // A label of the seller's, new to this card: eBay would take it for the item it has under that
+            // label, and the card's listing would replace another one.
+            if sku == item.summary.listing_plan.sku {
+                let path = format!("sell/inventory/v1/inventory_item/{sku}");
+                match self.call(Method::GET, &path, None).await {
+                    Err(e) if e.status() == Some(404) => {}
+                    Err(e) if fatal(&e) => return Err(e),
+                    Err(e) => {
+                        self.item_error(id, &e.to_string());
+                        return Ok(None);
+                    }
+                    Ok(_) => {
+                        self.item_error(
+                            id,
+                            &format!(
+                                "eBay already has an item with the label {sku}: give this card another"
+                            ),
+                        );
+                        return Ok(None);
+                    }
+                }
+            }
             let _ = self.runner.db.set_ebay_sku(id, &sku);
         }
         let images = if item.ebay_images.is_empty() {

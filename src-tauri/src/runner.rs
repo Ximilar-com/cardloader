@@ -4479,16 +4479,21 @@ pub(crate) mod tests {
         }
     }
 
-    /// A finished session's cards become eBay drafts, one is repriced, published, and read back as sold; the
-    /// other is published to go live later.
-    #[tokio::test(flavor = "multi_thread")]
-    async fn ebay_listing_end_to_end() {
-        use crate::ebay::listing::CardCondition;
-        use crate::ebay::sync::{DraftItem, Job};
+    /// A finished session of two slabbed cards, and the app connected to the mock eBay.
+    struct ToSell {
+        runner: Arc<Runner>,
+        db: Db,
+        session: Session,
+        first: i64,
+        second: i64,
+        _ximilar: MockServer,
+        _dir: tempfile::TempDir,
+    }
+
+    async fn to_sell(ebay: &MockServer) -> ToSell {
         use crate::settings::{EbaySettings, Secret};
 
         let ximilar = mock_ximilar().await;
-        let ebay = mock_ebay().await;
         let dir = tempfile::tempdir().unwrap();
         let cards = dir.path().join("cards");
         std::fs::create_dir_all(&cards).unwrap();
@@ -4543,7 +4548,151 @@ pub(crate) mod tests {
         }
         let items = db.items(&session.id).unwrap();
         assert_eq!(items.len(), 2);
-        let (first, second) = (items[0].id, items[1].id);
+        ToSell {
+            runner,
+            db,
+            session,
+            first: items[0].id,
+            second: items[1].id,
+            _ximilar: ximilar,
+            _dir: dir,
+        }
+    }
+
+    /// A listing goes to eBay under the seller's own label and with a description in their wording; a label
+    /// eBay already has an item under is never taken over, and a description eBay wouldn't take isn't sent.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_listing_takes_the_sellers_label_and_wording() {
+        use crate::ebay::listing::CardCondition;
+        use crate::ebay::sync::{DraftItem, Job};
+        use crate::model::ListingPlan;
+
+        let ebay = mock_ebay().await;
+        Mock::given(method("GET"))
+            .and(path("/sell/inventory/v1/inventory_item/TAKEN-1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"sku": "TAKEN-1"})))
+            .mount(&ebay)
+            .await;
+        let sale = to_sell(&ebay).await;
+        let (runner, db, session) = (&sale.runner, &sale.db, &sale.session);
+        let (first, second) = (sale.first, sale.second);
+        let mut settings = runner.settings.get();
+        settings.ebay.description = "Ships in a toploader & sleeve.\n\n{details}".into();
+        runner.settings.update(settings).unwrap();
+        let plan = |id: i64, plan: ListingPlan| db.set_ebay_plan(id, &plan, None).unwrap();
+        let label = |sku: &str| ListingPlan {
+            sku: sku.into(),
+            ..Default::default()
+        };
+        plan(first, label("BOX1-001"));
+        plan(second, label("TAKEN-1"));
+        let drafts = |ids: &[i64]| Job::Drafts {
+            items: ids
+                .iter()
+                .map(|&item_id| DraftItem {
+                    item_id,
+                    price: 10.0,
+                })
+                .collect(),
+            condition: Some(CardCondition::NearMint),
+        };
+        let asked = |requests: &[Request], sku: &str| {
+            let item = format!("/sell/inventory/v1/inventory_item/{sku}");
+            requests.iter().filter(|r| r.url.path() == item).count()
+        };
+        let inventory = "/sell/inventory/v1/bulk_create_or_replace_inventory_item";
+
+        runner
+            .ebay_start(&session.id, drafts(&[first, second]))
+            .unwrap();
+        wait_ebay(runner, &session.id).await;
+        let requests = ebay.received_requests().await.unwrap();
+        assert_eq!(asked(&requests, "BOX1-001"), 1, "eBay is asked first");
+        let sent = bodies(&requests, inventory);
+        let entries = sent[0]["requests"].as_array().unwrap();
+        assert_eq!(entries.len(), 1, "the other card's label is taken");
+        assert_eq!(entries[0]["sku"], "BOX1-001");
+        let description = entries[0]["product"]["description"].as_str().unwrap();
+        assert!(
+            description.starts_with("<p>Ships in a toploader &amp; sleeve.</p><p><b>2023 Pokemon"),
+            "{description}"
+        );
+        let offers = bodies(&requests, "/sell/inventory/v1/bulk_create_offer");
+        assert_eq!(offers[0]["requests"][0]["sku"], "BOX1-001");
+        assert_eq!(offers[0]["requests"][0]["listingDescription"], description);
+        assert_eq!(
+            db.item(first).unwrap().ebay_sku.as_deref(),
+            Some("BOX1-001")
+        );
+        let refused = db.item(second).unwrap();
+        assert_eq!(refused.ebay_sku, None, "nothing of it went to eBay");
+        assert_eq!(
+            refused.summary.ebay.unwrap().error.as_deref(),
+            Some("eBay already has an item with the label TAKEN-1: give this card another")
+        );
+
+        // Its listing keeps the label it was made under, whatever is asked for it since, and eBay isn't asked
+        // again; the other card has a wording of its own now, which is too long once it is written out.
+        plan(first, label("BOX1-009"));
+        plan(
+            second,
+            ListingPlan {
+                description: "&".repeat(1000),
+                ..Default::default()
+            },
+        );
+        runner
+            .ebay_start(&session.id, drafts(&[first, second]))
+            .unwrap();
+        wait_ebay(runner, &session.id).await;
+        let requests = ebay.received_requests().await.unwrap();
+        assert_eq!(asked(&requests, "BOX1-001"), 1);
+        assert_eq!(asked(&requests, "BOX1-009"), 0);
+        let sent = bodies(&requests, inventory);
+        let entries = sent[1]["requests"].as_array().unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0]["sku"], "BOX1-001");
+        assert_eq!(
+            db.item_summary(second)
+                .unwrap()
+                .ebay
+                .unwrap()
+                .error
+                .as_deref(),
+            Some("the description is longer than eBay takes (4000 characters with its markup)")
+        );
+
+        // With a wording that fits it is listed under Cardloader's own label, as a card without one is.
+        plan(
+            second,
+            ListingPlan {
+                description: "Only {name}, {set}".into(),
+                ..Default::default()
+            },
+        );
+        runner.ebay_start(&session.id, drafts(&[second])).unwrap();
+        wait_ebay(runner, &session.id).await;
+        let requests = ebay.received_requests().await.unwrap();
+        let sent = bodies(&requests, inventory);
+        let entry = &sent[2]["requests"][0];
+        assert!(entry["sku"].as_str().unwrap().starts_with("cl-"));
+        assert_eq!(
+            entry["product"]["description"],
+            "<p>Only Charizard ex, Obsidian Flames</p>"
+        );
+    }
+
+    /// A finished session's cards become eBay drafts, one is repriced, published, and read back as sold; the
+    /// other is published to go live later.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ebay_listing_end_to_end() {
+        use crate::ebay::listing::CardCondition;
+        use crate::ebay::sync::{DraftItem, Job};
+
+        let ebay = mock_ebay().await;
+        let sale = to_sell(&ebay).await;
+        let (runner, db, session) = (sale.runner.clone(), sale.db.clone(), sale.session.clone());
+        let (first, second) = (sale.first, sale.second);
 
         let drafts = |prices: &[(i64, f64)]| Job::Drafts {
             items: prices

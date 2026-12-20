@@ -22,6 +22,7 @@ export const CARD_COLUMNS = [
   "listPrice",
   "offers",
   "shipping",
+  "sku",
   "grade",
   "slab",
   "sold",
@@ -55,8 +56,9 @@ export function cardColumns(stored: string[] | null | undefined, layout: CardLay
   return COLUMNS_OF[layout].filter((c) => stored.includes(c));
 }
 
-/** A column's name in the chooser. A function: the language is read when it is shown. */
-export function cardColumnLabel(column: CardColumn): string {
+/** A column's name in the chooser. A function: the language is read when it is shown. The table of listings has
+ * two prices, so the card's own is called that there. */
+export function cardColumnLabel(column: CardColumn, layout: CardLayout = "cards"): string {
   switch (column) {
     case "title":
       return t("inventory.columns.listingTitle");
@@ -79,7 +81,7 @@ export function cardColumnLabel(column: CardColumn): string {
     case "match":
       return t("sessions.table.match");
     case "price":
-      return t("sessions.table.price");
+      return layout === "listings" ? t("inventory.columns.cardPrice") : t("sessions.table.price");
     case "ebay":
       return t("inventory.columns.ebay");
     case "listPrice":
@@ -88,6 +90,8 @@ export function cardColumnLabel(column: CardColumn): string {
       return t("inventory.columns.offers");
     case "shipping":
       return t("inventory.columns.shipping");
+    case "sku":
+      return t("inventory.columns.sku");
     case "grade":
       return t("sessions.table.grade");
     case "slab":

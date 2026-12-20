@@ -103,6 +103,7 @@ pub fn preview(item: &ItemSummary, grading: Option<&Value>) -> Preview {
         specifics: Vec::new(),
         site: US.id.into(),
         currency: "USD".into(),
+        sku: String::new(),
         ebay: None,
         changed: false,
         ungraded: None,

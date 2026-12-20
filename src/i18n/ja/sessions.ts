@@ -76,6 +76,7 @@ const messages: Messages<typeof en> = {
     status: "ステータス",
     copies: "このカード（名前・セット・番号が同じ）を{count}枚持っています",
     synced: "同期済み",
+    resize: "{column}：ドラッグして幅を変更、ダブルクリックで標準の幅",
     sort: "並べ替え",
     certificate: "証明書 {number}",
     ebayRange: "eBay",

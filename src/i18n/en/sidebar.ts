@@ -3,6 +3,7 @@
 export default {
   nav: {
     home: "Home",
+    chat: "Chat",
     sessions: "Sessions",
     cards: "Cards",
     settings: "Settings",

@@ -159,6 +159,12 @@ export function CardsView({ layout }: { layout: CardLayout }) {
   /** The table's columns as the settings keep them, and whether they are being chosen. */
   const [columns, setColumns] = useState<CardColumn[]>(USUAL_COLUMNS[layout]);
   const [choosing, setChoosing] = useState(false);
+  /** The widths its columns were dragged to: each table's own. */
+  const [widths, setWidths] = useState<Record<string, number>>({});
+  const resize = (next: Record<string, number>) => {
+    setWidths(next);
+    api.saveColumnWidths(layout, next).catch(toastError);
+  };
   const [savingView, setSavingView] = useState(false);
   /** The cards as their eBay listings, read while a column shows one. */
   const [listings, setListings] = useState<Map<number, EbayPreview>>(new Map());
@@ -194,6 +200,7 @@ export function CardsView({ layout }: { layout: CardLayout }) {
       .then((s) => {
         setViews(s.cardViews ?? []);
         setColumns(cardColumns(listed ? s.listingColumns : s.cardColumns, layout));
+        setWidths(s.columnWidths?.[layout] ?? {});
       })
       .catch(() => {});
   }, [layout, listed]);
@@ -674,6 +681,8 @@ export function CardsView({ layout }: { layout: CardLayout }) {
               onSelect={select}
               showStatus={false}
               columns={columns}
+              widths={widths}
+              onResize={resize}
               collectionColors={collectionColors}
               locationColors={locationColors}
               checked={checked}
@@ -842,6 +851,9 @@ export function CardsView({ layout }: { layout: CardLayout }) {
           shown={columns}
           all={COLUMNS_OF[layout]}
           usual={USUAL_COLUMNS[layout]}
+          layout={layout}
+          sized={Object.keys(widths).length > 0}
+          onWidths={() => resize({})}
           onClose={() => setChoosing(false)}
           onSave={(next) => api.saveCardColumns(next, listed).then((kept) => setColumns(cardColumns(kept, layout)))}
         />
@@ -884,6 +896,9 @@ function ColumnsDialog({
   shown,
   all,
   usual: usualColumns,
+  layout,
+  sized,
+  onWidths,
   onClose,
   onSave,
 }: {
@@ -892,6 +907,10 @@ function ColumnsDialog({
   all: CardColumn[];
   /** What this table shows until the user chooses. */
   usual: CardColumn[];
+  layout: CardLayout;
+  /** A column was dragged to a width of the user's; `onWidths` gives them all the table's own back. */
+  sized: boolean;
+  onWidths: () => void;
   onClose: () => void;
   /** The chosen columns; null = the usual ones again. */
   onSave: (columns: CardColumn[] | null) => Promise<unknown>;
@@ -945,11 +964,17 @@ function ColumnsDialog({
                   })
                 }
               />
-              {cardColumnLabel(column)}
+              {cardColumnLabel(column, layout)}
             </label>
           </li>
         ))}
       </ul>
+      <div className="mt-4 flex items-center gap-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+        <p className="flex-1 text-xs text-faint">{t("inventory.columns.widths")}</p>
+        <button className="btn shrink-0" onClick={onWidths} disabled={!sized}>
+          {t("inventory.columns.resetWidths")}
+        </button>
+      </div>
       <ErrorNote>{error}</ErrorNote>
     </Modal>
   );

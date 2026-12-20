@@ -110,6 +110,17 @@ const messages: Messages<typeof en> = {
     condition: "Estado",
     listPrice: "Precio del anuncio",
     listPriceHint: "El precio de la carta: de él parte su anuncio",
+    listPriceTip:
+      "Lo que pide el anuncio en eBay. Se ve más tenue mientras es solo el precio de la carta, del que parte un anuncio nuevo; escribe un precio para darle al anuncio el suyo.",
+    cardPrice: "Precio de la carta",
+    cardPriceTip:
+      "Lo que vale la carta: según su identificación, una búsqueda de precios en eBay o lo que hayas escrito. Un anuncio nuevo parte de este precio.",
+    sku: "Etiqueta personalizada (SKU)",
+    skuTip:
+      "La etiqueta que eBay guarda con el anuncio y solo te muestra a ti («Etiqueta personalizada (SKU)» en el Centro de vendedores). Cardloader crea una para cada anuncio, salvo que le des la tuya en sus opciones.",
+    widths:
+      "Para hacer una columna más ancha o más estrecha, arrastra el borde de su encabezado. Un doble clic en el borde le devuelve su ancho habitual.",
+    resetWidths: "Anchos habituales",
     listing: "Estado en eBay",
     year: "Año",
     number: "Número de carta",

@@ -246,10 +246,11 @@ const messages: Messages<typeof en> = {
     },
     clear: {
       title: "Excluir todos os dados",
-      text: "Exclui todas as sessões e cartas do Cardloader neste computador, com as imagens que ele fez delas. Suas configurações, o token de API e as outras chaves permanecem.",
+      text: "Exclui todas as sessões e cartas do Cardloader neste computador, com as imagens que ele fez delas, e as conversas do chat. Suas configurações, o token de API e as outras chaves permanecem.",
       choose: "Excluir todos os dados…",
       confirmTitle: "Excluir todos os dados?",
       groups: "Coleções e caixas",
+      chats: "Conversas",
       onEbay: "Com anúncio no eBay",
       alsoGroups: "Excluir também as coleções e as caixas",
       groupsKept: "Elas permanecem, sem cartas.",
@@ -366,6 +367,14 @@ const messages: Messages<typeof en> = {
       addLocation: "Adicionar local",
       reload: "Recarregar políticas",
       reloadHint: "Mudou as políticas no eBay? Recarregue-as aqui e depois Salve.",
+    },
+    description: {
+      title: "Descrição do anúncio",
+      text: "O que diz a descrição de cada anúncio do eBay. Se ficar vazio, o Cardloader a escreve: o título, o que se sabe da carta e que as fotos mostram a carta vendida. Escreva a sua para acrescentar envio, devoluções ou uma saudação. Um anúncio pode ter a própria nas opções dele, na página Marketplaces.",
+      placeholder:
+        "Deixe vazio para a descrição do Cardloader, ou escreva por exemplo:\n\nEnviada em sleeve e toploader em um dia útil.\n\n{details}",
+      changed:
+        "Depois de salvar, os anúncios que já estão no eBay mantêm a descrição até você atualizá-los na página Marketplaces, onde aparecem como alterados.",
     },
     hosting: {
       title: "Hospedagem de fotos",

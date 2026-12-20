@@ -244,10 +244,11 @@ const messages: Messages<typeof en> = {
     },
     clear: {
       title: "Elimina tutti i dati",
-      text: "Elimina tutte le sessioni e le carte da Cardloader su questo computer, con le immagini che ne ha fatto. Le tue impostazioni, il token API e le altre chiavi restano.",
+      text: "Elimina tutte le sessioni e le carte da Cardloader su questo computer, con le immagini che ne ha fatto, e le conversazioni della chat. Le tue impostazioni, il token API e le altre chiavi restano.",
       choose: "Elimina tutti i dati…",
       confirmTitle: "Eliminare tutti i dati?",
       groups: "Collezioni e scatole",
+      chats: "Conversazioni",
       onEbay: "Con un’inserzione su eBay",
       alsoGroups: "Elimina anche collezioni e scatole",
       groupsKept: "Restano, senza carte.",
@@ -364,6 +365,14 @@ const messages: Messages<typeof en> = {
       addLocation: "Aggiungi sede",
       reload: "Ricarica regole",
       reloadHint: "Hai cambiato le regole su eBay? Ricaricale qui, poi Salva.",
+    },
+    description: {
+      title: "Descrizione dell’inserzione",
+      text: "Cosa dice la descrizione di ogni inserzione eBay. Se resta vuoto, la scrive Cardloader: il titolo, ciò che si sa della carta e che le foto mostrano la carta venduta. Scrivi la tua per aggiungere spedizione, resi o un saluto. Una singola inserzione può avere la sua nelle sue opzioni, nella pagina Marketplace.",
+      placeholder:
+        "Lascia vuoto per la descrizione di Cardloader, oppure scrivi ad esempio:\n\nSpedita in bustina e toploader entro un giorno lavorativo.\n\n{details}",
+      changed:
+        "Dopo il salvataggio, le inserzioni già su eBay mantengono la loro descrizione finché non le aggiorni nella pagina Marketplace, dove risultano modificate.",
     },
     hosting: {
       title: "Hosting delle foto",

@@ -120,6 +120,30 @@ const messages: Messages<typeof en> = {
       byFeatures: "Nach den Merkmalen der Karte",
       hint: "Für Sammelkarten und Sportkarten; eBay erhält sie in der Sprache der jeweiligen Seite. Der Hersteller ist die Marke der Karte, und eine Karte, deren Merkmale „Auto“ nennen, wird als signiert angeboten: Beides änderst du mit „Bearbeiten…“.",
     },
+    description: {
+      label: "Angebotsbeschreibung",
+      own: "Diesen Angeboten eine eigene Beschreibung geben",
+      kept: "Jedes Angebot behält seine Beschreibung.",
+      placeholder: "Leer lassen für die Beschreibung, die jedes Angebot bekommt (Einstellungen › Verkaufen)",
+    },
+    sku: {
+      label: "Bestandseinheit (SKU)",
+      automatic: "Automatisch",
+      hint: "eBay speichert diese Kennung mit dem Angebot und zeigt sie nur dir. Ein Angebot braucht eine, deshalb bildet Cardloader sie aus Sitzung und Karte, wenn das Feld leer ist. Bis zu 50 Buchstaben, Ziffern, - _ und . (nicht mit cl- beginnend), und keine zwei Karten mit derselben.",
+      locked:
+        "Ein Angebot behält seine Kennung, solange es auf eBay ist. Entferne das Angebot von eBay, um ihm eine andere zu geben.",
+      last: "Zuletzt vorbereitet als {sku}",
+    },
+  },
+  description: {
+    insert: "Einfügen:",
+    details:
+      "Cardloaders eigene Beschreibung: der Titel, was über die Karte bekannt ist, und dass die Bilder die verkaufte Karte zeigen",
+    hint: "Einfacher Text; eine leere Zeile beginnt einen neuen Absatz. Ein Teil in geschweiften Klammern wird aus jeder Karte ausgefüllt, und eine Zeile, deren Teile die Karte nicht hat, entfällt. {details} steht für Cardloaders eigene Beschreibung.",
+    preview: "Vorschau",
+    noPreview: "Keine Vorschau: {error}",
+    tooLong:
+      "eBay nimmt {limit} Zeichen an, und diese Beschreibung hat mit ihrer Formatierung {length}. Kürze sie, sonst wird das Angebot abgelehnt.",
   },
 };
 export default messages;

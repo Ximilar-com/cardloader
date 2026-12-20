@@ -97,6 +97,17 @@ export default {
     condition: "Condition",
     listPrice: "Listing price",
     listPriceHint: "The card’s own price: its listing starts from it",
+    listPriceTip:
+      "What the listing asks on eBay. It is fainter while it is only the card’s price, where a new listing starts; type a price to give the listing its own.",
+    cardPrice: "Card price",
+    cardPriceTip:
+      "What the card is worth: from its identification, an eBay price search, or typed in. A new listing starts at this price.",
+    sku: "Custom label (SKU)",
+    skuTip:
+      "The label eBay keeps with a listing and shows only to you (Seller Hub’s “Custom label (SKU)”). Cardloader makes one for every listing unless you give the listing your own in its options.",
+    widths:
+      "To make a column wider or narrower, drag the edge of its header. A double click on the edge gives it its usual width back.",
+    resetWidths: "Usual widths",
     listing: "eBay status",
     year: "Year",
     number: "Card number",

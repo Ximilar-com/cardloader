@@ -110,6 +110,17 @@ const messages: Messages<typeof en> = {
     condition: "Condição",
     listPrice: "Preço do anúncio",
     listPriceHint: "O preço da carta: o anúncio parte dele",
+    listPriceTip:
+      "O que o anúncio pede no eBay. Fica mais claro enquanto é só o preço da carta, de onde parte um anúncio novo; digite um preço para dar ao anúncio o seu.",
+    cardPrice: "Preço da carta",
+    cardPriceTip:
+      "Quanto vale a carta: pela identificação, por uma busca de preços no eBay ou digitado por você. Um anúncio novo parte desse preço.",
+    sku: "Rótulo personalizado (SKU)",
+    skuTip:
+      "O rótulo que o eBay guarda com o anúncio e mostra só a você (“Rótulo personalizado (SKU)” na Central do vendedor). O Cardloader cria um para cada anúncio, a menos que você dê o seu nas opções do anúncio.",
+    widths:
+      "Para deixar uma coluna mais larga ou mais estreita, arraste a borda do cabeçalho dela. Um clique duplo na borda devolve a largura habitual.",
+    resetWidths: "Larguras habituais",
     listing: "Status no eBay",
     year: "Ano",
     number: "Número da carta",

@@ -76,6 +76,7 @@ const messages: Messages<typeof en> = {
     status: "Status",
     copies: "Você tem {count} desta carta (mesmo nome, coleção e número)",
     synced: "Sincronizada",
+    resize: "{column}: arraste para mudar a largura, clique duplo para a largura habitual",
     sort: "Ordenar",
     certificate: "certificado {number}",
     ebayRange: "eBay",

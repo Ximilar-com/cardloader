@@ -322,7 +322,24 @@ export interface ListingPlan {
   autographed?: boolean | null;
   /** eBay's "Vintage"; none = not said. */
   vintage?: boolean | null;
+  /** The seller's own label for the listing (eBay's SKU, its "custom label"); none = Cardloader's own. */
+  sku?: string;
+  /** This listing's own description (plain text with `{parts}`); none = the wording in Settings. */
+  description?: string;
 }
+
+/** A listing's description as a dialog shows it: as text, and how long it is as eBay is sent it (its markup
+ * included) beside the most eBay takes. */
+export interface DescriptionPreview {
+  text: string;
+  length: number;
+  limit: number;
+}
+
+/** The most a description of the seller's own may be as it is typed (`listing::MAX_DESCRIPTION_TEMPLATE`). */
+export const MAX_DESCRIPTION = 3000;
+/** The most a label of the seller's own may be (`listing::MAX_SKU`). */
+export const MAX_SKU = 50;
 
 /** A yes or no that may be left unsaid (""). */
 export type YesNo = "" | "yes" | "no";
@@ -345,6 +362,10 @@ export interface ListingEdit {
   autographed?: YesNo;
   /** "" = not said. */
   vintage?: YesNo;
+  /** The seller's own label (SKU), only for a card with no listing on eBay; "" = Cardloader's own. */
+  sku?: string;
+  /** The listing's own description; "" = the wording in Settings. */
+  description?: string;
 }
 
 /** What a card's active eBay listings ask, over those that are the card. */
@@ -588,7 +609,22 @@ export interface Settings {
   cardColumns: string[] | null;
   /** The same for the page's other table, the cards as their eBay listings. */
   listingColumns: string[] | null;
+  /** The widths the user dragged a table's columns to, in pixels, by table (`cards`, `listings`, `session`)
+   * and column. A column without one is as wide as the table makes it. */
+  columnWidths?: Record<string, Record<string, number>>;
   mcp: McpSettings;
+  chat: ChatSettings;
+}
+
+/** The Chat page: how its assistant treats changes, and what a new conversation starts with. */
+export interface ChatSettings {
+  /** "ask": every change waits for the user's yes. "run": the "Run & review" tools run without asking;
+   * marketplaces, deleting and the defaults still ask. */
+  mode: string;
+  /** The service the last conversation began with; "" = the one of LLM services. */
+  service: string;
+  /** Its model, if one was typed; "" = the service's model of Settings. */
+  model: string;
 }
 
 /** The LLM service new sessions start with, and the model each service is asked for unless a session names another. The
@@ -654,6 +690,9 @@ export interface EbaySettings {
   paymentPolicyId: string;
   returnPolicyId: string;
   locationKey: string;
+  /** The seller's own wording of every listing's description: plain text with `{parts}` of the card and
+   * `{details}` for Cardloader's own description. None = Cardloader's description alone. */
+  description?: string;
   /** The connected seller; set when connecting. */
   username: string | null;
 }
@@ -807,6 +846,8 @@ export interface EbayPreview {
   site: string;
   /** That site's currency: the price's. */
   currency: string;
+  /** The label (SKU) its listing has on eBay, or would get there: the seller's own for it, else Cardloader's. */
+  sku?: string;
   ebay: EbayListing | null;
   /** Its listing on eBay says something else than it would now: publishing or updating it sends the changes. */
   changed?: boolean;
@@ -1001,6 +1042,63 @@ export interface AppInfo {
 export interface DeletedData {
   sessions: number;
   cards: number;
+  /** Conversations of the Chat page. */
+  chats: number;
+}
+
+/** A conversation of the Chat page with the assistant, which keeps the service and model it began with. */
+export interface Chat {
+  id: string;
+  /** How it began: the first line of the first message. */
+  title: string;
+  service: LlmService;
+  model: string;
+  createdAt: string;
+  updatedAt: string;
+  inputTokens: number;
+  outputTokens: number;
+  /** The user's messages in it. */
+  questions: number;
+  /** The assistant is answering. */
+  running: boolean;
+  /** The id of the call that waits for the user's yes or no. */
+  asks: string | null;
+}
+
+/** What decides whether the user is asked before a tool runs: "read" never, "run" by the mode, the others always. */
+export type ChatGroup = "read" | "run" | "delete" | "market" | "settings";
+
+/** A tool the assistant asked for. */
+export interface ChatCall {
+  id: string;
+  name: string;
+  /** The tool's name for people (English, as agents see it); empty for a tool there isn't. */
+  title: string;
+  group: ChatGroup | "";
+  arguments: unknown;
+}
+
+/** What a tool answered, the text cut to what a page can show. */
+export interface ChatResult {
+  id: string;
+  text: string;
+  /** "failed": the tool's error. "declined": the user said no. "stopped": the answer was stopped before it ran. */
+  state: "done" | "failed" | "declined" | "stopped";
+  /** How many pictures came with it. */
+  pictures: number;
+}
+
+export type ChatMessage =
+  | { kind: "user"; id: number; text: string; at: string }
+  /** A reply: what the model wrote and the tools it asked for. */
+  | { kind: "model"; id: number; text: string; calls: ChatCall[] }
+  /** What the tools of the reply before answered, as far as they have. */
+  | { kind: "results"; id: number; results: ChatResult[] }
+  /** The app's own word: "stopped", "steps" (too many), "empty" (the model said nothing), "error" with why. */
+  | { kind: "note"; id: number; code: string; text: string };
+
+export interface ChatView extends Chat {
+  messages: ChatMessage[];
 }
 
 /** A backup file: everything Cardloader keeps (`backup.rs`). */
@@ -1177,6 +1275,19 @@ export const api = {
    *  with a listing on eBay are refused unless `leaveListings` says the listings stay there. */
   deleteAllData: (groups: boolean, leaveListings: boolean) =>
     invoke<DeletedData>("delete_all_data", { groups, leaveListings }),
+  /** The Chat page's conversations, the one last written in first. */
+  listChats: () => invoke<Chat[]>("list_chats"),
+  getChat: (id: string) => invoke<ChatView>("get_chat", { id }),
+  /** The user's message: in a conversation, or with `id` null as the start of a new one with a service's model
+   * (none = the ones of Settings). The answer comes through `onChatUpdated`. */
+  sendChat: (id: string | null, text: string, service?: LlmService, model?: string) =>
+    invoke<ChatView>("send_chat", { id, text, service, model }),
+  /** The user's yes or no to the tool that waits for it. */
+  answerChat: (id: string, call: string, allow: boolean) => invoke<void>("answer_chat", { id, call, allow }),
+  stopChat: (id: string) => invoke<void>("stop_chat", { id }),
+  deleteChat: (id: string) => invoke<void>("delete_chat", { id }),
+  /** "ask" or "run" (`ChatSettings.mode`); resolves what is kept. */
+  setChatMode: (mode: string) => invoke<string>("set_chat_mode", { mode }),
   getInventory: () => invoke<Inventory>("get_inventory"),
   /** Puts the cards into a collection, or where they are kept; null takes them out of theirs. */
   groupItems: (kind: GroupKind, itemIds: number[], group: number | null) =>
@@ -1195,6 +1306,9 @@ export const api = {
    * listings. */
   saveCardColumns: (columns: string[] | null, listings = false) =>
     invoke<string[] | null>("save_card_columns", { columns, listings }),
+  /** Keeps the widths the user dragged a table's columns to (none = every column as the table makes it). */
+  saveColumnWidths: (table: string, widths: Record<string, number>) =>
+    invoke<Record<string, number>>("save_column_widths", { table, widths }),
   /** Marks the cards sold; one that is a draft or live on eBay is taken off eBay. */
   sellItems: (itemIds: number[], sale: SaleInput) => invoke<SoldItems>("sell_items", { itemIds, sale }),
   /** Takes the cards' sales back: they are in stock again. */
@@ -1295,7 +1409,20 @@ export const api = {
   ebayJob: (sessionId: string) => invoke<EbayProgress | null>("ebay_job", { sessionId }),
   /** Every session's running eBay job. */
   ebayJobs: () => invoke<EbayProgress[]>("ebay_jobs"),
-  ebayListingUrl: (listingId: string) => invoke<string>("ebay_listing_url", { listingId }),
+  /** A listing's address on the eBay site it is on (`marketplace`; none = ebay.com). */
+  ebayListingUrl: (listingId: string, marketplace?: string | null) =>
+    invoke<string>("ebay_listing_url", { listingId, marketplace: marketplace || null }),
+  /**
+   * How a listing's description reads: the card's, or without one the newest card's. `wording`: the wording
+   * for every listing, when it isn't saved yet; `own`: the listing's own, when it isn't saved yet ("" = none,
+   * so the wording for every listing shows).
+   */
+  previewDescription: (query: { itemId?: number; wording?: string; own?: string }) =>
+    invoke<DescriptionPreview>("preview_description", {
+      itemId: query.itemId ?? null,
+      wording: query.wording ?? null,
+      own: query.own ?? null,
+    }),
 
   setImgbbKey: (key: string) => invoke<SettingsView>("set_imgbb_key", { key }),
   /** The session's identified cards as the marketplace would get them. */
@@ -1362,6 +1489,11 @@ export function onBackupProgress(cb: (p: BackupProgress) => void): Promise<Unlis
 
 export function onUpdateProgress(cb: (p: UpdateProgress) => void): Promise<UnlistenFn> {
   return listen<UpdateProgress>("update-progress", (e) => cb(e.payload));
+}
+
+/** A conversation went on: a reply, a tool's result, a question to the user, the end of an answer. */
+export function onChatUpdated(cb: (c: Chat) => void): Promise<UnlistenFn> {
+  return listen<Chat>("chat-updated", (e) => cb(e.payload));
 }
 
 export function onItemUpdated(cb: (i: ItemSummary) => void): Promise<UnlistenFn> {

@@ -106,11 +106,13 @@ pub(super) const WAIT_MAX: u64 = 120;
 pub struct Handler {
     state: AppState,
     last_used: Arc<Mutex<Option<String>>>,
+    /// Called by the Chat page's assistant from inside the app, not by an agent over MCP.
+    chat: bool,
 }
 
 /// What a tool needs the user to allow; reading is always allowed.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Group {
+pub(crate) enum Group {
     Read,
     Run,
     Delete,
@@ -126,6 +128,17 @@ impl Group {
             Group::Delete => mcp.allow_delete,
             Group::Market => mcp.allow_market,
             Group::Settings => mcp.allow_settings,
+        }
+    }
+
+    /// As the UI names it (`ChatGroup` in `api.ts`).
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Group::Read => "read",
+            Group::Run => "run",
+            Group::Delete => "delete",
+            Group::Market => "market",
+            Group::Settings => "settings",
         }
     }
 
@@ -1006,7 +1019,7 @@ fn specs() -> Vec<Spec> {
         spec::<RemoteSession>(Delete, "delete_cards_cloud_session", "Delete a Cards Cloud session", "Deletes a session in Cards Cloud; local sessions linked to it keep their cards."),
         spec::<SessionArg>(Market, "ebay_preview", "Preview eBay listings", "How each identified card of the session would be listed on eBay, on the site the user sells on (Settings), with the price in that site's currency."),
         spec::<EbayDrafts>(Market, "ebay_create_drafts", "Prepare eBay listings", "Saves the cards on eBay as unpublished listings at the given prices. eBay shows those nowhere on its site, also not among Seller Hub's drafts, until ebay_publish: say \"unpublished listings\" to the user, not \"drafts\". The job runs in the background: see ebay_status."),
-        spec::<EditListings>(Market, "edit_listings", "Edit eBay listings", "Sets what cards' eBay listings ask apart from the card itself: the price, an ungraded card's condition and a note on it, Best Offer (with the shares of the price at which offers are accepted or declined at once), the shipping policy, and four item specifics of trading and sports cards: the language the card is printed in and the country it was made in (ISO codes; eBay gets its site's word), whether it is signed and whether it is vintage. Nothing is sent to eBay: a listing that is on eBay reads as changed in ebay_preview until ebay_update, and ebay_publish updates an unpublished one first."),
+        spec::<EditListings>(Market, "edit_listings", "Edit eBay listings", "Sets what cards' eBay listings ask apart from the card itself: the price, an ungraded card's condition and a note on it, Best Offer (with the shares of the price at which offers are accepted or declined at once), the shipping policy, and four item specifics of trading and sports cards: the language the card is printed in and the country it was made in (ISO codes; eBay gets its site's word), whether it is signed and whether it is vintage; and, for one card at a time, the seller's own label (SKU) for a listing not prepared yet and a description of its own. Nothing is sent to eBay: a listing that is on eBay reads as changed in ebay_preview until ebay_update, and ebay_publish updates an unpublished one first."),
         spec::<DeleteCards>(Market, "ebay_update", "Update eBay listings", "Sends eBay the given cards' listings as they read now (title, item specifics, price, condition, Best Offer, shipping policy), onto the listings they have there: unpublished, scheduled or live. The job runs in the background: see ebay_status."),
         spec::<EbayPublish>(Market, "ebay_publish", "Publish on eBay", "Publishes the session's unpublished eBay listings (or the given cards'): they go live, now or at the start given (scheduled). eBay doesn't let a listing made here be edited on its site: to change one, scheduled or live, prepare it again with ebay_create_drafts; ebay_remove takes it off."),
         spec::<EbayRefresh>(Market, "ebay_refresh", "Refresh eBay listings", "Reads the session's listings back from eBay (live, sold, ended)."),
@@ -1016,6 +1029,54 @@ fn specs() -> Vec<Spec> {
         spec::<ExportShopify>(Market, "export_shopify", "Export for Shopify", "Uploads the pictures (ImgBB) and writes Shopify's product CSV, or its inventory CSV."),
         spec::<UpdateDefaults>(Settings, "update_defaults", "Change defaults", "Changes the defaults new sessions get; given fields change, others stay."),
     ]
+}
+
+// ---- the Chat page ------------------------------------------------------------------------------
+
+/// The tools of an agent that is a session's engine: cards wait for it over MCP, and the Chat page's assistant
+/// isn't one.
+const AGENT_ONLY: &[&str] = &[
+    "next_cards_to_identify",
+    "identify_cards",
+    "next_cards_to_grade",
+    "card_closeups",
+    "grade_cards",
+    "next_cards_to_crop",
+    "preview_crop",
+    "crop_cards",
+    "next_cards_to_price",
+    "price_cards",
+    "listing_pictures",
+];
+
+/// A tool as the Chat page's assistant gets it.
+pub(crate) struct ChatTool {
+    pub group: Group,
+    /// Its name for the user ("List sessions").
+    pub title: String,
+    pub tool: crate::llm::Tool,
+}
+
+/// Every tool but those of an agent that is a session's engine, whatever Settings → AI agents allows: in the
+/// Chat page the user is asked before a change.
+pub(crate) fn chat_tools() -> Vec<ChatTool> {
+    specs()
+        .into_iter()
+        .filter(|spec| !AGENT_ONLY.iter().any(|name| spec.tool.name == *name))
+        .map(|spec| {
+            let tool = serde_json::to_value(&spec.tool).unwrap_or_default();
+            let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+            ChatTool {
+                group: spec.group,
+                title: text(&tool["annotations"]["title"]),
+                tool: crate::llm::Tool {
+                    name: text(&tool["name"]),
+                    description: text(&tool["description"]),
+                    schema: tool["inputSchema"].clone(),
+                },
+            }
+        })
+        .collect()
 }
 
 // ---- the server ---------------------------------------------------------------------------------
@@ -1138,7 +1199,50 @@ fn is_empty(v: &Value) -> bool {
 
 impl Handler {
     pub fn new(state: AppState, last_used: Arc<Mutex<Option<String>>>) -> Self {
-        Handler { state, last_used }
+        Handler {
+            state,
+            last_used,
+            chat: false,
+        }
+    }
+
+    /// The tools for the Chat page's assistant (`crate::chat`), which calls them with `run`.
+    pub(crate) fn for_chat(state: AppState) -> Self {
+        Handler {
+            state,
+            last_used: Arc::default(),
+            chat: true,
+        }
+    }
+
+    /// A tool called from inside the app instead of over MCP: its text, and its pictures as base64 JPEGs. Whether
+    /// it may be called is the caller's to decide (`ChatTool::group`).
+    pub(crate) async fn run(&self, name: &str, arguments: Value) -> Result<(String, Vec<String>)> {
+        let mut text = Vec::new();
+        let mut pictures = Vec::new();
+        for block in self.call(name, arguments).await? {
+            // As a client reads a block off the wire, whatever the type is in this version of rmcp.
+            let block = serde_json::to_value(&block)?;
+            let part = |name: &str| block[name].as_str().unwrap_or_default().to_string();
+            match block["type"].as_str() {
+                Some("text") => text.push(part("text")),
+                Some("image") => pictures.push(part("data")),
+                _ => {}
+            }
+        }
+        Ok((text.join("\n"), pictures))
+    }
+
+    /// What the caller may do: an agent what Settings → AI agents allows; the Chat page's assistant everything it
+    /// has a tool for, since the user is asked there before a change.
+    fn may(&self, mcp: &McpSettings) -> Value {
+        match self.chat {
+            true => {
+                json!({"read": true, "runAndReview": true, "delete": true, "marketplaces": true,
+                           "settings": true})
+            }
+            false => allowed(mcp),
+        }
     }
 
     async fn call(&self, name: &str, a: Value) -> Result<Vec<ContentBlock>> {
@@ -1189,7 +1293,7 @@ impl Handler {
                     .map(|m| json!({"id": m.id, "name": m.name, "writesTitles": m.writes_titles}))
                     .collect();
                 out(
-                    json!({"defaults": defaults(&s), "agentsMay": allowed(&s.mcp), "localModels": models,
+                    json!({"defaults": defaults(&s), "agentsMay": self.may(&s.mcp), "localModels": models,
                            "llm": {"services": self.state.settings.view().llm_keys, "models": llm_models},
                            "titleTemplates": s.titles.iter().map(|t| &t.name).collect::<Vec<_>>()}),
                 )
@@ -1681,7 +1785,7 @@ impl Handler {
             "cardsToReview": sessions.iter().map(|s| s.counts.to_review).sum::<i64>(),
             "cardsWaitingForAgent": self.state.runner.agent_waiting_count(None),
             "defaults": defaults(&settings),
-            "agentsMay": allowed(&settings.mcp),
+            "agentsMay": self.may(&settings.mcp),
         }))
     }
 

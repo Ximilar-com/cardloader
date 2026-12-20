@@ -3,9 +3,11 @@
 //! (`schema`); what is asked of a card, and how an answer becomes its identification, grade or corners, is `tasks`.
 //!
 //! Two formats serve the three: Claude's Messages API, and OpenAI's Responses API, which OpenRouter speaks too.
-//! Every reply says what it took in tokens, also one that can't be used.
+//! Every reply says what it took in tokens, also one that can't be used. A conversation in which the model asks for
+//! tools (the Chat page) is `talk`.
 
 mod schema;
+mod talk;
 pub mod tasks;
 
 use std::time::Duration;
@@ -21,6 +23,7 @@ use crate::model::LlmService;
 use crate::ximilar::http::{retry, truncate, ApiError, Failure, USER_AGENT};
 
 pub use schema::Schema;
+pub use talk::{Call, Outcome, Said, Talk, Tool};
 
 /// Claude's API version, and the beta that answers a declined request with the model Anthropic recommends for it.
 const CLAUDE_VERSION: &str = "2026-10-21";
@@ -338,7 +341,9 @@ fn claude_body(model: &str, q: &Question) -> serde_json::Result<String> {
     })
 }
 
-fn claude_reply(reply: &Value) -> Reply {
+/// What a reply of Claude's took. One that another model answered after the first declined counts every attempt:
+/// each is billed, and the usage itself only counts the last.
+fn claude_usage(reply: &Value) -> Usage {
     let usage = &reply["usage"];
     let tokens = |of: &Value| {
         let n = |name: &str| of[name].as_i64().unwrap_or_default();
@@ -349,9 +354,7 @@ fn claude_reply(reply: &Value) -> Reply {
             output: n("output_tokens"),
         }
     };
-    // A request another model answered after the first declined: each attempt is billed, and the usage itself only
-    // counts the last.
-    let usage = match usage["iterations"].as_array() {
+    match usage["iterations"].as_array() {
         Some(attempts) if !attempts.is_empty() => {
             attempts
                 .iter()
@@ -362,7 +365,11 @@ fn claude_reply(reply: &Value) -> Reply {
                 })
         }
         _ => tokens(usage),
-    };
+    }
+}
+
+fn claude_reply(reply: &Value) -> Reply {
+    let usage = claude_usage(reply);
     let answer = match reply["stop_reason"].as_str().unwrap_or_default() {
         "refusal" => Err(declined(
             reply["stop_details"]["explanation"]

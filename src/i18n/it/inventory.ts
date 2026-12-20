@@ -111,6 +111,17 @@ const messages: Messages<typeof en> = {
     condition: "Condizione",
     listPrice: "Prezzo dell’inserzione",
     listPriceHint: "Il prezzo della carta: da lì parte la sua inserzione",
+    listPriceTip:
+      "Quanto chiede l’inserzione su eBay. È più tenue finché è solo il prezzo della carta, da cui parte una nuova inserzione; scrivi un prezzo per dare all’inserzione il suo.",
+    cardPrice: "Prezzo della carta",
+    cardPriceTip:
+      "Quanto vale la carta: dalla sua identificazione, da una ricerca dei prezzi su eBay o scritto da te. Una nuova inserzione parte da questo prezzo.",
+    sku: "Etichetta personalizzata (SKU)",
+    skuTip:
+      "L’etichetta che eBay conserva con l’inserzione e mostra solo a te («Etichetta personalizzata (SKU)» nell’Hub venditori). Cardloader ne crea una per ogni inserzione, a meno che tu non le dia la tua nelle sue opzioni.",
+    widths:
+      "Per allargare o restringere una colonna, trascina il bordo della sua intestazione. Un doppio clic sul bordo le restituisce la larghezza abituale.",
+    resetWidths: "Larghezze abituali",
     listing: "Stato su eBay",
     year: "Anno",
     number: "Numero della carta",

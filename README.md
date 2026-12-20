@@ -44,6 +44,10 @@ Cardloader is an open-source desktop app for Windows, macOS and Linux, built wit
 - **LLM services (optional).** A large model of OpenAI, Claude or OpenRouter can identify, grade and crop the cards,
   called over the service's API with your own key. The session shows how many tokens it took. See
   [LLM services](#llm-services-openai-claude-openrouter).
+- **Chat (optional).** Ask about your sessions, cards, prices, listings and boxes in your own words, or have
+  something done (“analyse the folder …”, “grade the cards of my last session”): an assistant on a model of OpenAI,
+  Claude or OpenRouter, called with your own key, looks it up and makes the changes, asking you first. See
+  [Chat](#chat).
 - **Grading.** [Card Grading](https://docs.ximilar.com/collectibles/card-grading) can grade each card in full
   (corners, edges, surface, centering, final grade) using both sides, check its condition, or measure centering
   only. The grading overlays are saved alongside the session.
@@ -380,14 +384,65 @@ LLM tasks. **Settings → New sessions → Identification** makes it the default
   look it up at the service, and try a few cards before a large batch. An answer that couldn't be used counts too.
 - **What is sent, and where.** The previews of the cards' front and back, what is asked about them, the kind of cards
   you chose and, for titles, your title templates go to the service you chose, under its own terms; OpenRouter passes
-  them on to the company whose model it is. No file names, prices or notes are sent. OpenAI is asked not to store the
-  answers. The key is kept in the system keychain and only ever sent to its own service.
+  them on to the company whose model it is. No file names, prices or notes are sent ([Chat](#chat) sends more: see
+  there). OpenAI is asked not to store the answers. The key is kept in the system keychain and only ever sent to its
+  own service.
 - **When it fails.** Without internet, or when the service is overloaded or limits your requests, the session pauses
   and **Resume** goes on where it stopped. A refused key, missing credit or an unknown model stops the run and says so.
   Claude's newest models can decline a picture; the request is then answered by the model Anthropic recommends in its
   place, which is billed as well.
 
 How well each model reads, grades and crops cards hasn't been measured: check the first cards before relying on it.
+
+## Chat
+
+**Chat**, in the left bar, is an assistant inside Cardloader. Write what you want to know or have done, in your own
+language, and it looks it up in what Cardloader keeps, or does it:
+
+- “Analyse the folder ~/Cards/pokemon-en.”
+- “Which card of my last session is worth the most?”
+- “Run grading on the session Binder #3.”
+- “How many listings of my last session are live on eBay?”
+- “How many cards are in each box?”
+
+It runs on a model of OpenAI, Claude or OpenRouter, called with your own key
+([LLM services](#llm-services-openai-claude-openrouter)). Starting a conversation, choose the **Service** and, if you
+want another than Settings' default, the **Model**; a conversation keeps the two it began with. The model has to call
+tools, which the large models of each service do. Your conversations are listed under the input: open one to go on
+with it.
+
+- **What it can do.** The assistant has the tools your AI agents have over MCP ([AI agents](#ai-agents-mcp)), called
+  inside the app, so the MCP server needn't be on and Settings → AI agents doesn't limit it: sessions, cards and their
+  review, prices, grading and crops, collections and boxes, sales and the pick list, eBay listings and the marketplace
+  files, Cards Cloud. Each step shows in the conversation; click one to see what was asked and what came back. It
+  can't restore a backup, delete all data, or read or change your keys. It doesn't identify, grade or price cards
+  itself: it starts a session that does, with Ximilar, the local model or an LLM service.
+- **It asks before it changes something.** Looking things up runs at once. With **Ask before every change**, the
+  default, whatever changes something waits for your **Allow** or **Decline**, and shows what it is about to do and
+  with what. With **Run and review without asking**, creating and running sessions, reviewing and editing cards,
+  collections and boxes, eBay price searches, sync and CSV exports run at once (what Settings → AI agents calls Run &
+  review); it still asks before it prepares, changes, publishes or removes an eBay listing, writes a Whatnot or
+  Shopify file, marks a card sold (which ends its eBay listing), deletes anything, or changes the defaults. **Stop** ends an answer; a change that has begun is finished
+  first.
+- **What is sent, and where.** Your messages, and what the assistant looks up to answer them, go to the service you
+  chose, under its own terms; OpenRouter passes them on to the company whose model it is. That is more than a
+  session's LLM tasks send: card and session names, prices, notes, boxes and collections, the folder paths and file
+  names you write or the tools return, what eBay says of your listings, and a card's pictures when the assistant looks
+  at one. Each step sends the conversation so far again. OpenAI is asked not to store the answers. Your keys and
+  tokens are never part of it.
+- **Card names are other people's text.** The model reads card names, CSV rows and eBay listing titles, and such a
+  text can be written to give it instructions. It is told to take them as data, and the question before a change is
+  what keeps a planted instruction from publishing or deleting anything. **Run and review without asking** gives that
+  question up for sessions and edits: choose it for data you trust.
+- **Tokens.** Every step is a request with the whole conversation, so a long conversation costs more per message than
+  a short one. The page shows each conversation's tokens; start a new one for a new subject. An answer stops after 30
+  steps, and “go on” continues it. A conversation that has grown too long for the model is refused by the service:
+  start a new one.
+- **Where conversations are kept.** In Cardloader's database on this computer, with what the tools returned (pictures
+  too). They are part of a backup, and **Delete all data** deletes them. One is deleted from its ⋯ menu.
+
+What the assistant says hasn't been measured for any model: check sums and counts against the tables before relying
+on them.
 
 ## Selling on eBay
 
@@ -421,11 +476,19 @@ ship eBay's client secret, and nothing runs on a server in between.
 **Marketplaces** in the left menu is every card as its eBay listing, in one table, whatever sessions the cards
 are from: the whole title with its length against eBay's 80 characters, category, condition, price, Best Offer and
 where the listing is on eBay (not on eBay, unpublished, scheduled, listed, ended, refused), with a filter for each
-and columns for the item specifics, set and number, year and shipping policy. It is where unpublished listings are
-managed, since eBay's site doesn't show them:
+and columns for the item specifics, set and number, year, the card's own price, the shipping policy and the
+listing's custom label (SKU). It is where unpublished listings are managed, since eBay's site doesn't show them:
 
 - **Type in the table.** Click a listing's title, its price, or the card's name, set, number or year, type, and
-  press Enter. A title typed here is the card's own; an empty one is the automatic title again.
+  press Enter. A title typed here is the card's own; an empty one is the automatic title again. A title stays on
+  its two lines while it is typed.
+- **Two prices.** *Listing price* is what the listing asks on eBay, and the one to type. *Card price* is what the
+  card is worth: from its identification, an eBay price search, or typed in when the card is edited. A new listing
+  starts from the card's price, which the Listing price column shows paler until the listing has its own.
+- **Column widths.** Drag the edge of a column's heading to make the column wider or narrower; a double click on
+  the edge gives it its usual width back, and **Columns → Usual widths** does so for all. A table too narrow for
+  its columns scrolls sideways. The Cards page and a session's table work the same, and each remembers its
+  widths.
 - **Listing options** (click a condition, Best Offer or shipping cell, or tick cards and press **Listing
   options…**) set, for one listing or many: the price (one price, a percentage of each card's own price, or a raise
   or cut in percent), an ungraded card's condition with a few words describing it, Best Offer (on or off, with the
@@ -436,15 +499,36 @@ managed, since eBay's site doesn't show them:
   **manufacturer** is the card's *Brand*, and a card whose *Features* say "Auto" is listed as autographed unless
   you say otherwise (**Edit…** sets Brand and Features for many cards). eBay gets each in the words of the site
   the card is listed on (*Sprache: Japanisch*, *Ursprungsland: USA* on ebay.de); what nobody gave is left out.
+- **Description.** eBay's description of a listing is Cardloader's own (the title, what is known of the card,
+  and that the pictures show the card sold, in the site's language) unless you write it: in **Settings → Selling →
+  Listing description** for every listing, or in a listing's options for that one. It is plain text, and an empty
+  line starts a new paragraph. `{title}`, `{name}`, `{set}`, `{number}`, `{year}`, `{grade}`,
+  `{certificate}` and the other parts of [listing titles](#listing-titles) are filled in from each card, a line
+  whose parts the card doesn't have is left out, and `{details}` stands for Cardloader's own description, so
+  *Ships in a sleeve and toploader within one working day.*, an empty line and `{details}` adds a sentence
+  above it. The preview under the field shows a card's. eBay takes 4,000 characters including the markup; a
+  longer one is refused when the listing is prepared.
+- **Custom label (SKU).** eBay keeps every listing made through an app under a label that only the seller sees
+  (*Custom label (SKU)* in Seller Hub, *Bestandseinheit* on ebay.de), and a listing can't be without one.
+  Cardloader makes it of the session, the site and the card (`cl-1a2b3c4d-de-…`: unique, but long). A listing's
+  options take your own instead, such as `BOX3-006`: up to 50 letters, digits, `-`, `_` and `.`, not starting
+  with `cl-`, and no two cards with the same. eBay keeps a listing under the label it was made with, so give it
+  before the listing is prepared, or after it was removed from eBay; a label eBay already has an item under is
+  refused, so a card never takes over another listing.
 - **Changed listings.** All of this is kept in Cardloader. A listing that is already on eBay is marked **Changed**
-  until **Update on eBay** sends it; publishing an unpublished listing sends its changes first.
+  until **Update on eBay** sends it; publishing an unpublished listing sends its changes first. Writing or
+  changing the description in Settings changes every listing that uses it.
 - Tick cards to **Prepare listings**, **Publish** (now or later), **Change start** or **Remove from eBay** for all
   of them at once.
 
 One card is one listing with a quantity of one, and its category follows from what the card is. Best Offer, the
 condition description and a listing's own shipping policy are sent as eBay's documentation describes them, and
 the item specifics' names and values are the ones eBay lists for each of its sites; none of them has been tried
-on a real listing yet.
+on a real listing yet, and neither has a listing with a description or a label of your own.
+
+A listing's link opens it on the site it is on (ebay.de for a listing there), and the listings a price search
+found open on the site that was searched. Price searches have their own site, **Settings → Selling → Search
+prices on**: it follows *Sell on* when the two were the same, and is otherwise changed there.
 
 Listings are written in the site's language: on ebay.de a card's item specifics are *Spiel*, *Kartenname*,
 *Edition*, *Kartennummer*, and the description is German; titles stay as the card's names are. A card on one site
@@ -466,11 +550,11 @@ application stores no eBay data. This is what Cardloader stores, all of it on yo
 ([Where data lives](#where-data-lives)) and in the backups you make of it:
 
 - **Your connection.** The App ID, the RuName, the sites you chose, the ids of your business policies and
-  location and your own eBay username are in `settings.json`; the Cert ID and the login are in the system
-  keychain. **Disconnect** removes the login and the username.
-- **Your listings.** With each card: its SKU, offer and listing ids, status, price, start time, the addresses of
-  its pictures on eBay, what eBay last refused it for, and a sale's date and price. Cardloader reads no orders, so
-  it stores nothing about a buyer.
+  location, the description you wrote for your listings and your own eBay username are in `settings.json`; the
+  Cert ID and the login are in the system keychain. **Disconnect** removes the login and the username.
+- **Your listings.** With each card: its SKU (Cardloader's, or the label you gave it), offer and listing ids,
+  status, price, start time, the addresses of its pictures on eBay, what eBay last refused it for, and a sale's
+  date and price. Cardloader reads no orders, so it stores nothing about a buyer.
 - **Price searches.** With each card, the listings its last search found (up to 50; an agent can ask for up to
   200): item id, title, price, link, picture link, condition, how it is sold and the country the item is in, and
   the range of their prices. **No seller:** no eBay user's name or id is kept with a listing. A new search
@@ -798,7 +882,7 @@ Cardloader created.
 ### Backup, and moving to another computer
 
 **Settings › Backup** writes everything Cardloader keeps into one `.zip` file: the database (sessions, cards,
-collections, boxes, sales), the settings, and the files Cardloader made (thumbnails, previews, scans from a scanner,
+collections, boxes, sales, the Chat page's conversations), the settings, and the files Cardloader made (thumbnails, previews, scans from a scanner,
 grading overlays, crops kept in a session's folder). Tick **Include my own pictures** to add the files in your own
 folders that the cards were read from; another computer needs them for crops, exports and eBay pictures.
 
@@ -815,8 +899,8 @@ still where the card says is used from there; one that isn't comes out of the ba
 
 **Delete all data**, on the same page, starts Cardloader over without deleting the sessions one by one: every
 session and card goes, with their sales and the files Cardloader made for them (thumbnails, previews, scans from a
-scanner, grading overlays, crops kept in a session's folder), and the collections and boxes too unless you untick
-them. It asks first and shows what there is.
+scanner, grading overlays, crops kept in a session's folder), the Chat page's conversations, and the collections and
+boxes too unless you untick them. It asks first and shows what there is.
 
 - What stays: your settings (title templates, defaults, saved views, the eBay connection), the API token and the
   other keys (also the LLM services'), downloaded local models, your own picture folders and the crops saved to them, and the copies of
@@ -875,6 +959,7 @@ src-tauri/src/
   ximilar/                HTTP client, recognition, grading, Cards Cloud API
   local/                  on-device models: catalog, downloads, llama.cpp engine, prompts, comparison
   llm/                    LLM services over their APIs (OpenAI, Claude, OpenRouter): one client, what is asked
+  chat/                   the Chat page's assistant: a model of an LLM service calling the agents' tools in-process
   mcp/                    MCP server for AI agents (tools, prompts), and the `cardloader mcp` stdio bridge
   source/                 folder, watch folder, CSV file, scanners (SANE CLI, TWAIN sidecar)
   export.rs               CSV export

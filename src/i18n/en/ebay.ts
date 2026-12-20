@@ -118,5 +118,28 @@ export default {
       byFeatures: "As the card’s features say",
       hint: "For trading cards and sports cards; eBay gets each in its site’s language. The manufacturer is the card’s Brand, and a card whose Features say “Auto” is listed as autographed: Edit… changes both.",
     },
+    description: {
+      label: "Listing description",
+      own: "Give these listings a description of their own",
+      kept: "Each listing keeps the description it has.",
+      placeholder: "Leave empty for the description every listing gets (Settings › Selling)",
+    },
+    sku: {
+      label: "Custom label (SKU)",
+      automatic: "Automatic",
+      hint: "eBay keeps this label with the listing and shows it only to you. A listing needs one, so Cardloader makes it from the session and the card when this is empty. Up to 50 letters, digits, - _ and . (not starting with cl-), and no two cards the same.",
+      locked: "A listing keeps its label while it is on eBay. Remove the listing from eBay to give it another.",
+      last: "Last prepared as {sku}",
+    },
+  },
+  description: {
+    insert: "Insert:",
+    details:
+      "Cardloader’s own description: the title, what is known of the card, and that the pictures show the card sold",
+    hint: "Plain text; an empty line starts a new paragraph. A part in braces is filled in from each card, and a line whose parts the card doesn’t have is left out. {details} stands for Cardloader’s own description.",
+    preview: "Preview",
+    noPreview: "No preview: {error}",
+    tooLong:
+      "eBay takes {limit} characters, and this description is {length} with its markup. Shorten it, or the listing is refused.",
   },
 };

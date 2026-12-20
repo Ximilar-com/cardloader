@@ -8,6 +8,7 @@ import { useI18n } from "./i18n";
 import { api } from "./lib/api";
 import { useUpdate } from "./lib/update";
 import CardsPage from "./pages/CardsPage";
+import ChatPage from "./pages/ChatPage";
 import CollectionsPage from "./pages/CollectionsPage";
 import DashboardPage from "./pages/DashboardPage";
 import MarketplacesPage from "./pages/MarketplacesPage";
@@ -41,6 +42,8 @@ export default function App() {
           <Route path="/sessions" element={<SessionsPage />} />
           <Route path="/sessions/:id" element={<SessionPage />} />
           <Route path="/remote/:id" element={<RemoteSessionPage />} />
+          <Route path="/chat" element={<ChatPage />} />
+          <Route path="/chat/:id" element={<ChatPage />} />
           <Route path="/cards" element={<CardsPage />} />
           <Route path="/marketplaces" element={<MarketplacesPage />} />
           <Route path="/collections" element={<CollectionsPage />} />

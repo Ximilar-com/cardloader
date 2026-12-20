@@ -260,13 +260,16 @@ interface Held {
   running: boolean;
   onEbay: number;
   groups: number;
+  /** Conversations of the Chat page. */
+  chats: number;
 }
 
 async function held(): Promise<Held> {
-  const [sessions, listed, inventory] = await Promise.all([
+  const [sessions, listed, inventory, chats] = await Promise.all([
     api.listSessions(),
     api.searchCards(ON_EBAY, 1),
     api.getInventory(),
+    api.listChats(),
   ]);
   return {
     sessions: sessions.length,
@@ -274,6 +277,7 @@ async function held(): Promise<Held> {
     running: sessions.some((s) => s.status === "running"),
     onEbay: listed.total,
     groups: inventory.collections.length + inventory.locations.length,
+    chats: chats.length,
   };
 }
 
@@ -308,13 +312,14 @@ function DeleteAll({ onClose, onDone }: { onClose: () => void; onDone: () => voi
     }
   };
 
-  const nothing = !!data && !data.sessions && !data.groups;
+  const nothing = !!data && !data.sessions && !data.groups && !data.chats;
   const rows: [string, number][] = data
     ? [
         [t("settings.backup.restore.sessions"), data.sessions],
         [t("settings.backup.restore.cards"), data.cards],
         ...(data.onEbay ? ([[t("settings.backup.clear.onEbay"), data.onEbay]] as [string, number][]) : []),
         [t("settings.backup.clear.groups"), data.groups],
+        [t("settings.backup.clear.chats"), data.chats],
       ]
     : [];
 

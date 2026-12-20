@@ -245,10 +245,11 @@ const messages: Messages<typeof en> = {
     },
     clear: {
       title: "Supprimer toutes les données",
-      text: "Supprime toutes les sessions et cartes de Cardloader sur cet ordinateur, avec les images qu’il en a faites. Vos réglages, le jeton API et les autres clés restent.",
+      text: "Supprime toutes les sessions et cartes de Cardloader sur cet ordinateur, avec les images qu’il en a faites, ainsi que les conversations du chat. Vos réglages, le jeton API et les autres clés restent.",
       choose: "Supprimer toutes les données…",
       confirmTitle: "Supprimer toutes les données ?",
       groups: "Collections et boîtes",
+      chats: "Conversations",
       onEbay: "Avec une annonce sur eBay",
       alsoGroups: "Supprimer aussi les collections et les boîtes",
       groupsKept: "Elles restent, sans cartes.",
@@ -366,6 +367,14 @@ const messages: Messages<typeof en> = {
       addLocation: "Ajouter le lieu",
       reload: "Recharger les politiques",
       reloadHint: "Politiques modifiées sur eBay ? Rechargez-les ici, puis enregistrez.",
+    },
+    description: {
+      title: "Description des annonces",
+      text: "Ce que dit la description de chaque annonce eBay. Laissée vide, Cardloader l’écrit : le titre, ce que l’on sait de la carte, et le fait que les images montrent la carte vendue. Écrivez la vôtre pour ajouter la livraison, les retours ou un mot d’accueil. Une annonce peut avoir la sienne dans ses options, sur la page Places de marché.",
+      placeholder:
+        "Laissez vide pour la description de Cardloader, ou écrivez par exemple :\n\nExpédiée sous pochette et toploader sous un jour ouvré.\n\n{details}",
+      changed:
+        "Après l’enregistrement, les annonces déjà sur eBay gardent leur description jusqu’à ce que vous les mettiez à jour sur la page Places de marché, où elles apparaissent comme modifiées.",
     },
     hosting: {
       title: "Hébergement d’images",

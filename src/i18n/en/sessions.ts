@@ -75,6 +75,7 @@ export default {
     status: "Status",
     copies: "You have {count} of this card (same name, set and number)",
     synced: "Synced",
+    resize: "{column}: drag to change the width, double-click for the usual width",
     sort: "Sort",
     certificate: "certificate {number}",
     ebayRange: "eBay",

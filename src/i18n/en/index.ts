@@ -1,4 +1,5 @@
 import cards from "./cards";
+import chat from "./chat";
 import common from "./common";
 import dashboard from "./dashboard";
 import detail from "./detail";
@@ -32,4 +33,5 @@ export default {
   ebay,
   models,
   titles,
+  chat,
 };

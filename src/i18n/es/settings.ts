@@ -243,10 +243,11 @@ const messages: Messages<typeof en> = {
     },
     clear: {
       title: "Borrar todos los datos",
-      text: "Borra todas las sesiones y cartas de Cardloader en este ordenador, con las imágenes que hizo de ellas. Tus ajustes, el token de API y las demás claves se conservan.",
+      text: "Borra todas las sesiones y cartas de Cardloader en este ordenador, con las imágenes que hizo de ellas, y las conversaciones del chat. Tus ajustes, el token de API y las demás claves se conservan.",
       choose: "Borrar todos los datos…",
       confirmTitle: "¿Borrar todos los datos?",
       groups: "Colecciones y cajas",
+      chats: "Conversaciones",
       onEbay: "Con anuncio en eBay",
       alsoGroups: "Borrar también las colecciones y las cajas",
       groupsKept: "Se conservan, sin cartas.",
@@ -364,6 +365,14 @@ const messages: Messages<typeof en> = {
       addLocation: "Añadir ubicación",
       reload: "Recargar políticas",
       reloadHint: "¿Cambiaste las políticas en eBay? Recárgalas aquí y luego guarda.",
+    },
+    description: {
+      title: "Descripción del anuncio",
+      text: "Lo que dice la descripción de cada anuncio de eBay. Si se deja vacío, la escribe Cardloader: el título, lo que se sabe de la carta y que las fotos muestran la carta que se vende. Escribe la tuya para añadir el envío, las devoluciones o un saludo. Un anuncio puede tener la suya en sus opciones, en la página Mercados.",
+      placeholder:
+        "Déjalo vacío para la descripción de Cardloader, o escribe por ejemplo:\n\nEnvío en funda y toploader en un día laborable.\n\n{details}",
+      changed:
+        "Después de guardar, los anuncios que ya están en eBay conservan su descripción hasta que los actualices en la página Mercados, donde aparecen como cambiados.",
     },
     hosting: {
       title: "Alojamiento de fotos",

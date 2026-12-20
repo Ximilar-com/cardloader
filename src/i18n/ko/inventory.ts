@@ -106,6 +106,17 @@ const messages: Messages<typeof en> = {
     condition: "상태",
     listPrice: "리스팅 가격",
     listPriceHint: "카드의 가격입니다. 리스팅은 이 가격에서 시작합니다",
+    listPriceTip:
+      "eBay에서 리스팅이 요구하는 가격입니다. 새 리스팅이 시작하는 카드의 가격일 뿐인 동안에는 흐리게 표시됩니다. 가격을 입력하면 리스팅만의 가격이 됩니다.",
+    cardPrice: "카드 가격",
+    cardPriceTip:
+      "카드의 가치입니다. 식별 결과, eBay 가격 검색 또는 직접 입력한 값입니다. 새 리스팅은 이 가격에서 시작합니다.",
+    sku: "사용자 지정 라벨(SKU)",
+    skuTip:
+      "eBay가 리스팅과 함께 보관하고 판매자에게만 보여 주는 라벨입니다(셀러 허브의 “사용자 지정 라벨(SKU)”). 리스팅 옵션에서 직접 지정하지 않으면 Cardloader가 리스팅마다 하나씩 만듭니다.",
+    widths:
+      "열을 넓히거나 좁히려면 머리글의 가장자리를 드래그하세요. 가장자리를 두 번 클릭하면 기본 너비로 돌아갑니다.",
+    resetWidths: "기본 너비",
     listing: "eBay 상태",
     year: "연도",
     number: "카드 번호",

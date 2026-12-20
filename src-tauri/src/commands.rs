@@ -1,6 +1,6 @@
 //! Everything the UI can call. Errors reach the UI as strings.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -10,6 +10,7 @@ use serde_json::Value;
 use tauri::{AppHandle, State};
 
 use crate::backup;
+use crate::chat::{ChatSummary, ChatView, Chats};
 use crate::db::Db;
 use crate::ebay::listing::{self as ebay_listing, CardCondition};
 use crate::ebay::sites::site_of;
@@ -854,16 +855,79 @@ pub async fn import_backup(
 pub struct DeletedData {
     pub sessions: usize,
     pub cards: i64,
+    /// Conversations of the Chat page.
+    pub chats: i64,
 }
 
-/// Deletes every session and card, and with `groups` the collections and boxes. The settings and keys stay.
+/// Deletes every session and card and the Chat page's conversations, and with `groups` the collections and boxes.
+/// The settings and keys stay.
 #[tauri::command]
 pub async fn delete_all_data(
     state: S<'_>,
+    chats: State<'_, Arc<Chats>>,
     groups: bool,
     leave_listings: bool,
 ) -> Result<DeletedData> {
+    // An answer being written would go on calling tools on what is being deleted.
+    chats.stop_all();
     state.delete_all_data(groups, leave_listings).await
+}
+
+// ---- the Chat page -------------------------------------------------------------------------------
+
+/// The conversations, the one last written in first.
+#[tauri::command]
+pub fn list_chats(chats: State<Arc<Chats>>) -> Result<Vec<ChatSummary>> {
+    chats.list()
+}
+
+#[tauri::command]
+pub fn get_chat(chats: State<Arc<Chats>>, id: String) -> Result<ChatView> {
+    chats.get(&id)
+}
+
+/// The user's message: in a conversation, or without `id` as the start of a new one with a model of a service.
+/// The answer comes through `chat-updated`.
+#[tauri::command]
+pub fn send_chat(
+    chats: State<Arc<Chats>>,
+    id: Option<String>,
+    text: String,
+    service: Option<LlmService>,
+    model: Option<String>,
+) -> Result<ChatView> {
+    chats.send(id.as_deref(), &text, service, model.as_deref())
+}
+
+/// The user's yes or no to a tool that waits for it.
+#[tauri::command]
+pub fn answer_chat(chats: State<Arc<Chats>>, id: String, call: String, allow: bool) -> Result<()> {
+    chats.decide(&id, &call, allow)
+}
+
+#[tauri::command]
+pub fn stop_chat(chats: State<Arc<Chats>>, id: String) {
+    chats.stop(&id);
+}
+
+#[tauri::command]
+pub fn delete_chat(chats: State<Arc<Chats>>, id: String) -> Result<()> {
+    chats.delete(&id)
+}
+
+/// Whether the assistant asks before every change ("ask") or runs the "Run & review" tools without asking
+/// ("run"); returns what is kept. Nothing else of the settings changes.
+#[tauri::command]
+pub fn set_chat_mode(state: S, mode: String) -> Result<String> {
+    use crate::settings::ChatSettings;
+    let mode = match mode.as_str() {
+        ChatSettings::RUN => ChatSettings::RUN,
+        _ => ChatSettings::ASK,
+    };
+    state
+        .settings
+        .remember(|settings| settings.chat.mode = mode.into())?;
+    Ok(mode.into())
 }
 
 /// Starts the app again: a backup read by `import_backup` is put in place as it starts.
@@ -987,6 +1051,67 @@ pub fn save_card_columns(
     Ok(kept)
 }
 
+/// The widest and the narrowest a column is kept as.
+const COLUMN_WIDTHS: std::ops::RangeInclusive<u32> = 40..=1600;
+
+/// Keeps the widths the user dragged a table's columns to (`table`: cards, listings or session; a column left
+/// out is as wide as the table makes it) and returns them. Nothing else of the settings changes.
+#[tauri::command]
+pub fn save_column_widths(
+    state: S,
+    table: String,
+    widths: BTreeMap<String, u32>,
+) -> Result<BTreeMap<String, u32>> {
+    let table = table.trim().to_string();
+    let plain = |name: &str| !name.is_empty() && name.len() <= 24;
+    if !plain(&table) {
+        return Err(Error::msg("name the table"));
+    }
+    let kept: BTreeMap<String, u32> = widths
+        .into_iter()
+        .filter(|(column, _)| plain(column))
+        .take(32)
+        .map(|(column, width)| {
+            let width = width.clamp(*COLUMN_WIDTHS.start(), *COLUMN_WIDTHS.end());
+            (column, width)
+        })
+        .collect();
+    state.settings.remember(|settings| {
+        let tables = &mut settings.column_widths;
+        if kept.is_empty() {
+            tables.remove(&table);
+        } else if tables.contains_key(&table) || tables.len() < 8 {
+            tables.insert(table.clone(), kept.clone());
+        }
+    })?;
+    Ok(kept)
+}
+
+/// A listing's description as a dialog shows it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DescriptionPreview {
+    /// As text: paragraphs apart, Cardloader's facts as lines.
+    pub text: String,
+    /// How long it is as eBay is sent it, its markup included, and the most eBay takes.
+    pub length: usize,
+    pub limit: usize,
+}
+
+/// How a listing's description reads: the card `item_id`'s, or without one the newest identified card's (a
+/// made-up one when there is none). `wording`: the wording for every listing, when it isn't saved yet (none =
+/// the one in Settings); `own`: the listing's own, when it isn't saved yet (none = the card's). An empty own
+/// wording leaves the one for every listing, and an empty one of those Cardloader's description.
+#[tauri::command]
+pub fn preview_description(
+    state: S,
+    item_id: Option<i64>,
+    wording: Option<String>,
+    own: Option<String>,
+) -> Result<DescriptionPreview> {
+    state.describe(item_id, wording.as_deref(), own.as_deref())
+}
+
 /// Opens the system's print dialog for the page shown (the pick list).
 #[tauri::command]
 pub fn print_page(window: tauri::WebviewWindow) -> Result<()> {
@@ -1092,6 +1217,7 @@ impl AppState {
         let deleted = DeletedData {
             sessions: sessions.len(),
             cards: self.db.card_count()?,
+            chats: self.db.chat_count()?,
         };
         // Off the async threads: a large database is rewritten, and a folder of thousands of pictures removed.
         let blocking = |e: tokio::task::JoinError| Error::msg(e.to_string());
@@ -1835,6 +1961,14 @@ pub struct ListingEdit {
     pub autographed: Option<String>,
     /// eBay's "Vintage": "yes" or "no"; "" = not said.
     pub vintage: Option<String>,
+    /// The seller's own label for the listing (eBay's SKU, shown to the seller as "custom label"): at most 50
+    /// letters, digits, - _ and ., one no other card has; "" = Cardloader's own. Only for a card that has no
+    /// listing on eBay yet: a listing keeps the label it was prepared under until it is removed.
+    pub sku: Option<String>,
+    /// This listing's own description: plain text (at most 3000 characters) whose lines may name parts of the
+    /// card in braces as title templates do ({name}, {set}, {number}, {year}, {grade}, …, also {title} and
+    /// {certificate}); {details} stands for Cardloader's own description. "" = the wording in Settings.
+    pub description: Option<String>,
 }
 
 /// Publishes the session's drafts, or the given cards' (of any sessions, without one): they go live on eBay,
@@ -1881,18 +2015,67 @@ impl AppState {
         self.listing_previews(&self.summaries(ids))
     }
 
+    /// See `preview_description`.
+    pub fn describe(
+        &self,
+        item_id: Option<i64>,
+        wording: Option<&str>,
+        own: Option<&str>,
+    ) -> Result<DescriptionPreview> {
+        let mut settings = self.settings.get();
+        let mut card = match item_id {
+            Some(id) => self.db.item_summary(id)?,
+            None => {
+                let newest = self.db.search_cards(&CardQuery::default(), 1, 0)?;
+                match newest.cards.into_iter().next() {
+                    Some(card) => card.item,
+                    None => title::samples().remove(0),
+                }
+            }
+        };
+        let site = ebay_listing::site_for(&card, site_of(&settings.ebay.marketplace));
+        let mut sessions = HashMap::new();
+        let titles = self.titles_of(&card, &settings.titles, &mut sessions);
+        let listing = ebay_listing::plan(&card, titles).map_err(Error::msg)?;
+        if let Some(wording) = wording {
+            settings.ebay.description = ebay_listing::own_description(wording);
+        }
+        if let Some(own) = own {
+            card.listing_plan.description = ebay_listing::own_description(own);
+        }
+        let template = ebay_listing::description_template(&card, &settings.ebay);
+        let sent = ebay_listing::described(&card, &listing, site.words, template);
+        Ok(DescriptionPreview {
+            text: ebay_listing::described_text(&card, &listing, site.words, template),
+            length: sent.chars().count(),
+            limit: ebay_listing::MAX_DESCRIPTION,
+        })
+    }
+
     /// Each card as its eBay listing: titled by its session's templates, on the site its offer is on, else the
     /// selling site, and priced in that site's currency.
     fn listing_previews(&self, cards: &[ItemSummary]) -> Vec<ebay_listing::Preview> {
         let settings = self.settings.get();
         let selling = site_of(&settings.ebay.marketplace);
         let mut sessions = HashMap::new();
+        let ids: Vec<i64> = cards.iter().map(|card| card.id).collect();
+        let labels = self.db.labels(&ids).unwrap_or_default();
         cards
             .iter()
             .map(|card| {
                 let titles = self.titles_of(card, &settings.titles, &mut sessions);
                 let site = ebay_listing::site_for(card, selling);
-                ebay_listing::preview(card, titles, site, &settings.ebay)
+                let mut preview = ebay_listing::preview(card, titles, site, &settings.ebay);
+                if let Some((event_id, kept)) = labels.get(&card.id) {
+                    preview.sku = ebay_listing::label(
+                        kept.as_deref(),
+                        &card.listing_plan.sku,
+                        &card.session_id,
+                        event_id,
+                        site,
+                    );
+                }
+                preview
             })
             .collect()
     }
@@ -2036,10 +2219,37 @@ impl AppState {
             }
         };
         let mut plans = Vec::new();
+        // The labels this call gives: no two cards may share one.
+        let mut labels: Vec<String> = Vec::new();
         for edit in edits {
             let card = self.db.item_summary(edit.item_id)?;
             let site = ebay_listing::site_for(&card, selling);
             let mut plan = card.listing_plan.clone();
+            if let Some(label) = &edit.sku {
+                let label = ebay_listing::own_sku(label).map_err(Error::msg)?;
+                if label != plan.sku {
+                    // eBay keeps an offer under the SKU it was made with.
+                    if self.db.item(card.id)?.ebay_offer_id.is_some() {
+                        return Err(Error::msg(
+                            "this card's listing is on eBay under its label: remove the listing to give it another",
+                        ));
+                    }
+                    let given = labels.iter().any(|l| l.eq_ignore_ascii_case(&label));
+                    if !label.is_empty() && (given || self.db.sku_taken(&label, card.id)?) {
+                        return Err(Error::msg(format!("another card has the label {label}")));
+                    }
+                    labels.push(label.clone());
+                    plan.sku = label;
+                }
+            }
+            if let Some(text) = &edit.description {
+                if text.trim().chars().count() > ebay_listing::MAX_DESCRIPTION_TEMPLATE {
+                    return Err(Error::msg(
+                        "a description of your own is at most 3000 characters",
+                    ));
+                }
+                plan.description = ebay_listing::own_description(text);
+            }
             if let Some(price) = edit.price {
                 if !price.is_finite() || price < 0.0 {
                     return Err(Error::msg("the price must be a positive number"));
@@ -2186,9 +2396,14 @@ pub fn ebay_job(state: S, session_id: String) -> Option<EbayProgress> {
     state.runner.ebay_job(&session_id)
 }
 
+/// A listing's address on the site it is on (`marketplace`; none = ebay.com).
 #[tauri::command]
-pub fn ebay_listing_url(state: S, listing_id: String) -> String {
-    ebay::listing_url(&state.settings.get().ebay, &listing_id)
+pub fn ebay_listing_url(state: S, listing_id: String, marketplace: Option<String>) -> String {
+    ebay::listing_url(
+        &state.settings.get().ebay,
+        &listing_id,
+        marketplace.as_deref().unwrap_or_default(),
+    )
 }
 
 // ---- other marketplaces (files) -----------------------------------------------------------------
@@ -2649,15 +2864,30 @@ mod tests {
         assert_eq!(left(), (2, 3, 2));
         assert!(files.join(&state.db.sessions().unwrap()[0].id).is_dir());
 
-        // Without the collections and boxes: they stay, empty, and the views of them stay theirs.
+        // Without the collections and boxes: they stay, empty, and the views of them stay theirs. The Chat page's
+        // conversations go with the sessions they were about.
+        let chat = state
+            .db
+            .create_chat(
+                "How many cards?",
+                LlmService::Claude,
+                "claude-test",
+                &Value::Null,
+            )
+            .unwrap();
+        let said = serde_json::json!({"text": "How many cards?"});
+        state.db.add_chat_message(&chat.id, "user", &said).unwrap();
         let deleted = state.delete_all_data(false, true).await.unwrap();
         assert_eq!(
             deleted,
             DeletedData {
                 sessions: 2,
-                cards: 3
+                cards: 3,
+                chats: 1
             }
         );
+        assert!(state.db.chats().unwrap().is_empty());
+        assert!(state.db.chat_messages(&chat.id).unwrap().is_empty());
         assert_eq!(left(), (0, 0, 2));
         assert!(!files.exists());
         let inventory = state.db.inventory().unwrap();
@@ -2687,7 +2917,8 @@ mod tests {
             none,
             DeletedData {
                 sessions: 0,
-                cards: 0
+                cards: 0,
+                chats: 0
             }
         );
     }
@@ -2771,6 +3002,105 @@ mod tests {
             .await
             .is_err());
         assert!(state.runner.local.comparing.lock().unwrap().is_empty());
+    }
+
+    /// A listing's own label (SKU) is one card's and stays while the card's listing is on eBay; its own
+    /// description goes before the wording in Settings, and a dialog is shown either before it is saved.
+    #[test]
+    fn a_listings_label_and_description_are_its_own() {
+        use crate::ebay::sites::site_of;
+
+        let dir = tempfile::tempdir().unwrap();
+        let state = app(dir.path());
+        let binder = session(&state, dir.path());
+        let card = |name: &str| {
+            let fields = CardFields {
+                name: name.into(),
+                ..Default::default()
+            };
+            let images = ItemImages::default();
+            state
+                .db
+                .insert_imported(
+                    &binder.id, "", None, &images, "tcg", &fields, None, None, None, None, None,
+                    None, None, "",
+                )
+                .unwrap()
+        };
+        let (a, b) = (card("Pikachu"), card("Mew"));
+        let plan = |id: i64| state.db.item_summary(id).unwrap().listing_plan;
+        // The label each listing is shown with.
+        let shown = || -> Vec<String> {
+            let listings = state.ebay_preview_cards(&[a, b]);
+            listings.into_iter().map(|l| l.sku).collect()
+        };
+        let label = |item_id: i64, sku: &str| ListingEdit {
+            item_id,
+            sku: Some(sku.into()),
+            ..Default::default()
+        };
+
+        assert!(state.plan_listings(&[label(a, "box 1")]).is_err());
+        let twice = [label(a, "BOX1-001"), label(b, "box1-001")];
+        assert!(state.plan_listings(&twice).is_err(), "one label, two cards");
+        assert_eq!(plan(a).sku, "");
+        let both = [label(a, " BOX1-001 "), label(b, "BOX1-002")];
+        assert_eq!(state.plan_listings(&both).unwrap(), 2);
+        assert_eq!((&*plan(a).sku, &*plan(b).sku), ("BOX1-001", "BOX1-002"));
+        assert_eq!(shown(), ["BOX1-001", "BOX1-002"]);
+        assert!(state.plan_listings(&[label(b, "box1-001")]).is_err());
+        // The label a card's listing was made under is that card's too, whatever is asked for its next one.
+        state.db.set_ebay_sku(a, "OLD-1").unwrap();
+        assert!(state.plan_listings(&[label(b, "OLD-1")]).is_err());
+        assert_eq!(shown()[0], "BOX1-001", "no listing: the next one's label");
+        // On eBay a listing keeps its label.
+        let us = site_of("EBAY_US");
+        state.db.set_ebay_offer(a, "offer-a", 7.5, us).unwrap();
+        assert!(state.plan_listings(&[label(a, "BOX1-009")]).is_err());
+        assert_eq!(state.plan_listings(&[label(a, "BOX1-001")]).unwrap(), 0);
+        assert_eq!(state.plan_listings(&[label(b, "")]).unwrap(), 1);
+        assert_eq!(plan(b).sku, "");
+        let labels = shown();
+        assert_eq!(labels[0], "OLD-1", "the one eBay has it under");
+        assert!(
+            labels[1].starts_with("cl-"),
+            "Cardloader's own: {}",
+            labels[1]
+        );
+
+        let describe = |item_id: i64, text: &str| ListingEdit {
+            item_id,
+            description: Some(text.into()),
+            ..Default::default()
+        };
+        assert!(state
+            .plan_listings(&[describe(b, &"x".repeat(3001))])
+            .is_err());
+        state
+            .plan_listings(&[describe(b, "  Only {name} \n")])
+            .unwrap();
+        assert_eq!(plan(b).description, "Only {name}");
+        let said = |wording: Option<&str>, own: Option<&str>| {
+            state.describe(Some(b), wording, own).unwrap().text
+        };
+        assert_eq!(said(None, None), "Only Mew");
+        assert_eq!(said(Some("Every {name}"), None), "Only Mew");
+        assert_eq!(said(Some("Every {name}"), Some("")), "Every Mew");
+        assert_eq!(said(None, Some("Now {name}")), "Now Mew");
+        let own = state.describe(Some(b), None, Some("")).unwrap();
+        assert!(own.text.starts_with("Mew\n"), "{}", own.text);
+        assert!(own
+            .text
+            .ends_with("The pictures show the card you will receive."));
+        assert!(own.length > own.text.len() && own.limit == 4000);
+        // Without a card it is the newest one's.
+        assert_eq!(
+            state
+                .describe(None, Some("{name}!"), Some(""))
+                .unwrap()
+                .text,
+            "Mew!"
+        );
     }
 
     /// What is set for a listing is checked before any of it is kept, a price is in the currency of the site
