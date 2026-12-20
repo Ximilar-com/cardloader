@@ -32,6 +32,8 @@ const messages: Messages<typeof en> = {
     cropping: "{count}件切り抜き中",
     pricing: "{count}件価格調査中",
     waitingForAgent: "{count}件がAIエージェント待ち",
+    tokens: { other: "{count}トークン" },
+    tokensTitle: "これらのカードのためにLLMサービスが処理したトークン：読み取り{input}（質問と画像）、書き出し{output}",
   },
   cloud: {
     notSynced: "Cards Cloud：未同期",
@@ -249,17 +251,37 @@ const messages: Messages<typeof en> = {
   agentPrompt: {
     identify: "MCP経由でCardloaderのセッション {name}（ID {id}）のカードを、待っているカードがなくなるまで識別して",
     price: "MCP経由でCardloaderのセッション {name}（ID {id}）のカードに、待っているカードがなくなるまで価格を付けて",
+    grade:
+      "MCP経由でCardloaderのセッション {name}（ID {id}）のカードを、待っているカードがなくなるまでグレーディングして",
     crop: "MCP経由でCardloaderのセッション {name}（ID {id}）のカードを、待っているカードがなくなるまで切り抜いて",
     identifyPrice:
       "MCP経由でCardloaderのセッション {name}（ID {id}）のカードについて、待っているカードがなくなるまで識別と価格付けをして",
+    identifyGrade:
+      "MCP経由でCardloaderのセッション {name}（ID {id}）のカードについて、待っているカードがなくなるまで識別とグレーディングをして",
     identifyCrop:
       "MCP経由でCardloaderのセッション {name}（ID {id}）のカードについて、待っているカードがなくなるまで識別と切り抜きをして",
+    priceGrade:
+      "MCP経由でCardloaderのセッション {name}（ID {id}）のカードについて、待っているカードがなくなるまで価格付けとグレーディングをして",
     priceCrop:
       "MCP経由でCardloaderのセッション {name}（ID {id}）のカードについて、待っているカードがなくなるまで価格付けと切り抜きをして",
+    gradeCrop:
+      "MCP経由でCardloaderのセッション {name}（ID {id}）のカードについて、待っているカードがなくなるまでグレーディングと切り抜きをして",
+    identifyPriceGrade:
+      "MCP経由でCardloaderのセッション {name}（ID {id}）のカードについて、待っているカードがなくなるまで識別・価格付け・グレーディングをして",
     identifyPriceCrop:
       "MCP経由でCardloaderのセッション {name}（ID {id}）のカードについて、待っているカードがなくなるまで識別・価格付け・切り抜きをして",
+    identifyGradeCrop:
+      "MCP経由でCardloaderのセッション {name}（ID {id}）のカードについて、待っているカードがなくなるまで識別・グレーディング・切り抜きをして",
+    priceGradeCrop:
+      "MCP経由でCardloaderのセッション {name}（ID {id}）のカードについて、待っているカードがなくなるまで価格付け・グレーディング・切り抜きをして",
+    identifyPriceGradeCrop:
+      "MCP経由でCardloaderのセッション {name}（ID {id}）のカードについて、待っているカードがなくなるまで識別・価格付け・グレーディング・切り抜きをして",
     withTitles: "{prompt}。各カードの出品タイトルも書いて",
     copy: "プロンプトをコピー",
+  },
+  agentGrading: {
+    other:
+      "<b>{count}枚のカード</b>がAIエージェントによるグレーディングを待っています。Claudeなどで「{prompt}」と頼んでください。",
   },
   agentCropping: {
     other:

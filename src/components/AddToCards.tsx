@@ -3,9 +3,10 @@ import clsx from "clsx";
 import { FolderOpen } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
-import { api, errorText, type Engine, type GradingMode, type Prices, type Session } from "../lib/api";
+import { api, errorText, type Engine, type GradingMode, type LlmService, type Prices, type Session } from "../lib/api";
 import { ebaySiteOptions } from "../lib/ebaySites";
-import { cropEngineOf, gradeEngineOf, pricedByAgent, pricedOnEbay } from "../lib/format";
+import { cropEngineOf, gradeEngineOf, LLM_NAMES, pricedByAgent, pricedOnEbay, usesLlm } from "../lib/format";
+import LlmFields, { type LlmSetup } from "./LlmFields";
 import { modelOption, useModels } from "./LocalModels";
 import Modal, { ErrorNote } from "./Modal";
 import {
@@ -48,6 +49,11 @@ export default function AddToCardsDialog({
   const [mode, setMode] = useState<Mode>(o.grading === "off" ? "grade" : o.grading);
   const [scale, setScale] = useState(o.conditionMode);
   const [model, setModel] = useState(o.localModel);
+  /** The service and model chosen here; until then the session's, or Settings' when it asks no LLM service. */
+  const [llmChoice, setLlmChoice] = useState<{ service: LlmService; model: string } | null>(
+    usesLlm(o) ? { service: o.llmService ?? "openai", model: o.llmModel ?? "" } : null,
+  );
+  const [llm, setLlm] = useState<LlmSetup | null>(null);
   const [crops, setCrops] = useState(false);
   const [cropBy, setCropBy] = useState<Engine>(cropEngineOf(o));
   const [cropFolder, setCropFolder] = useState(o.cropFolder);
@@ -66,6 +72,7 @@ export default function AddToCardsDialog({
       .then((s) => {
         setReady({ token: s.tokenSet, ebay: s.ebaySearch, agents: s.mcp.enabled && s.mcp.allowRun });
         setDefaultSite(s.ebay.searchMarketplace || "EBAY_US");
+        setLlm({ settings: s.llm, keys: s.llmKeys });
         // Where the last session's crops went, unless this one has a folder of its own.
         setCropFolder((folder) => folder || (s.defaultCropFolder ?? ""));
       })
@@ -73,7 +80,13 @@ export default function AddToCardsDialog({
   }, []);
 
   const gradesLocally = grade && gradeBy === "local";
+  // Graded by the local model, an LLM service or an agent, the condition is on one of Cardloader's scales.
+  const ownScale = gradeBy !== "ximilar";
   const cropsLocally = crops && cropBy === "local";
+  const llmGrades = grade && gradeBy === "llm";
+  const llmCrops = crops && cropBy === "llm";
+  const llmService = llmChoice?.service ?? llm?.settings.service ?? "openai";
+  const llmName = LLM_NAMES[llmService];
   // eBay's listings, with the local model saying which of them are the card.
   const pricesLocally = prices && pricesBy === "ebay_local";
   const local = pricesLocally || gradesLocally || cropsLocally;
@@ -88,10 +101,17 @@ export default function AddToCardsDialog({
       pricedByAgent(pricesBy) &&
       ready &&
       !ready.agents && { text: t("newSession.needsAgentsPrices"), section: "agents" },
+    grade &&
+      gradeBy === "agent" &&
+      ready &&
+      !ready.agents && { text: t("newSession.needsAgentsGrade"), section: "agents" },
     crops &&
       cropBy === "agent" &&
       ready &&
       !ready.agents && { text: t("newSession.needsAgentsCrop"), section: "agents" },
+    (llmGrades || llmCrops) &&
+      llm &&
+      !llm.keys.includes(llmService) && { text: t("newSession.needsLlmKey", { service: llmName }), section: "llm" },
     local && models && !chosenModel && { text: t("newSession.needsModel"), section: "models" },
     ((grade && gradeBy === "ximilar") || (crops && cropBy === "ximilar")) &&
       ready &&
@@ -119,6 +139,18 @@ export default function AddToCardsDialog({
     </div>
   );
 
+  // The session's other LLM tasks, and the cards it gets later, take this service and model too.
+  const llmShared = (llmGrades && llmCrops) || usesLlm(o) ? ` ${t("newSession.llm.shared")}` : "";
+  /** One service and model do whatever is given to an LLM. */
+  const llmFields = (
+    <LlmFields
+      setup={llm}
+      service={llmService}
+      model={llmChoice?.model ?? ""}
+      onChange={(service, model) => setLlmChoice({ service, model })}
+    />
+  );
+
   const run = () => {
     setBusy(true);
     setError(null);
@@ -127,8 +159,10 @@ export default function AddToCardsDialog({
         prices: prices ? pricesBy : null,
         grading: grade ? mode : null,
         gradeEngine: grade ? gradeBy : null,
-        conditionMode: grade ? conditionScale(scale, gradesLocally) : null,
+        conditionMode: grade ? conditionScale(scale, ownScale) : null,
         localModel: local ? (chosenModel?.id ?? null) : null,
+        llmService: llmGrades || llmCrops ? llmService : null,
+        llmModel: llmGrades || llmCrops ? (llmChoice?.model.trim() ?? "") : null,
         ebaySite: prices ? (site ?? defaultSite) : null,
         crops,
         cropEngine: crops ? cropBy : null,
@@ -192,20 +226,29 @@ export default function AddToCardsDialog({
         <Part on={grade} onToggle={setGrade} label={t("newSession.tasks.grade")}>
           <div>
             <label className="label">{t("newSession.gradeWith")}</label>
-            <Select value={gradeBy} onChange={setGradeBy} options={engineOptions(false)} />
+            <Select value={gradeBy} onChange={setGradeBy} options={engineOptions()} />
           </div>
-          {gradesLocally && !pricesLocally ? modelField : <div />}
+          {gradesLocally && !pricesLocally ? modelField : llmGrades ? llmFields : <div />}
+          {llmGrades && (
+            <p className="col-span-2 -mt-2 text-xs text-faint">
+              {t("newSession.llm.gradeNote", { service: llmName })}
+              {llmShared}
+            </p>
+          )}
+          {gradeBy === "agent" && (
+            <p className="col-span-2 -mt-2 text-xs text-faint">{t("newSession.agentGradeNote")}</p>
+          )}
           <div>
             <label className="label">{t("newSession.gradeWhat")}</label>
             <Select value={mode} onChange={setMode} options={gradeModeOptions()} />
           </div>
-          {mode === "condition" || (gradesLocally && mode === "grade") ? (
+          {mode === "condition" || (ownScale && mode === "grade") ? (
             <div>
               <label className="label">{t("newSession.conditionScale")}</label>
               <Select
-                value={conditionScale(scale, gradesLocally)}
+                value={conditionScale(scale, ownScale)}
                 onChange={setScale}
-                options={gradesLocally ? localConditionOptions() : conditionOptions()}
+                options={ownScale ? localConditionOptions() : conditionOptions()}
               />
             </div>
           ) : (
@@ -218,8 +261,11 @@ export default function AddToCardsDialog({
             <label className="label">{t("newSession.cropWith")}</label>
             <Select value={cropBy} onChange={setCropBy} options={engineOptions()} />
           </div>
-          {cropsLocally && !gradesLocally && !pricesLocally ? modelField : <div />}
-          <p className="col-span-2 -mt-2 text-xs text-faint">{t(`newSession.cropNotes.${cropBy}`)}</p>
+          {cropsLocally && !gradesLocally && !pricesLocally ? modelField : llmCrops && !llmGrades ? llmFields : <div />}
+          <p className="col-span-2 -mt-2 text-xs text-faint">
+            {t(`newSession.cropNotes.${cropBy}`, { service: llmName })}
+            {llmCrops && llmShared}
+          </p>
           <div className="col-span-2">
             <label className="label">{t("newSession.crop.folder")}</label>
             <div className="flex gap-2">

@@ -73,6 +73,7 @@ const messages: Messages<typeof en> = {
   grading: {
     title: "Grading · {endpoint}",
     fromCsv: "aus CSV",
+    agentNote: "Vom KI-Agenten gegradet: {note}",
     scale: "({mode}-Skala)",
     scaleValue: "({mode}-Skala, {value})",
     corners: "Ecken",
@@ -81,6 +82,7 @@ const messages: Messages<typeof en> = {
     centering: "Zentrierung",
     centeringValues: "Zentrierung L/R {lr} · O/U {tb}",
     openImage: "{label} — zum Öffnen klicken",
+    llmNote: "Gegradet von {service}: {note}",
   },
   candidates: {
     title: "Weitere Kandidaten ({count})",
@@ -106,6 +108,8 @@ const messages: Messages<typeof en> = {
   },
   agentCertainty: "Sicherheit des Agenten: {certainty}",
   agentNote: "KI-Agent: {note}",
+  llmCertainty: "Sicherheit: {certainty}",
+  llmNote: "{service}: {note}",
   market: {
     title: "Aktiv auf eBay",
     search: "Auf eBay suchen",

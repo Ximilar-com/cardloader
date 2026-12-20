@@ -23,6 +23,7 @@ import {
   RefreshCw,
   ScanLine,
   SlidersHorizontal,
+  Sparkles,
   Store,
   Sun,
   SunMoon,
@@ -35,6 +36,7 @@ import { useLocation } from "react-router-dom";
 import { create } from "zustand";
 import Backup from "../components/Backup";
 import { ebayReady } from "../components/Ebay";
+import { LlmModelInput, useLlmServiceOptions } from "../components/LlmFields";
 import { DevicePicker, ModelPicker, useModels } from "../components/LocalModels";
 import { InfoTip } from "../components/Tip";
 import { ErrorNote } from "../components/Modal";
@@ -67,13 +69,25 @@ import {
   type DeviceInfo,
   type EbaySettings,
   type EbaySetup,
+  type LlmService,
+  type LlmSettings,
   type McpSettings,
   type McpStatus,
   type ScannerSupport,
   type Settings,
   type SettingsView,
 } from "../lib/api";
-import { bytes, dateTime, gradingLabels, idModeLabels, sourceLabels } from "../lib/format";
+import {
+  bytes,
+  dateTime,
+  gradingLabels,
+  idModeLabels,
+  LLM_NAMES,
+  LLM_SERVICES,
+  llmModelOf,
+  sourceLabels,
+} from "../lib/format";
+import { forgetLlmModels, loadLlmModels, useLlmModels } from "../lib/llm";
 import { rebaseSettings } from "../lib/settings";
 import { applyTheme, themeOf, type Theme } from "../lib/theme";
 import { useUpdate } from "../lib/update";
@@ -89,13 +103,21 @@ export const useUnsavedSettings = create<{
   draft: Settings | null;
   /** An eBay Cert ID typed but not saved: a secret with a command of its own, saved with the rest. */
   ebayCert: string;
+  /** API keys of LLM services typed but not saved, kept the same way. */
+  llmKeys: Partial<Record<LlmService, string>>;
   setDraft: (d: Settings | ((d: Settings | null) => Settings | null)) => void;
 }>((set) => ({
   saved: null,
   draft: null,
   ebayCert: "",
+  llmKeys: {},
   setDraft: (d) => set((s) => ({ draft: typeof d === "function" ? d(s.draft) : d })),
 }));
+
+/** Whether a secret is typed that Save has still to store. */
+export function hasTypedKeys(s: { ebayCert: string; llmKeys: Partial<Record<LlmService, string>> }): boolean {
+  return !!s.ebayCert || Object.values(s.llmKeys).some((key) => !!key?.trim());
+}
 
 export function isUnsaved(saved: Settings | null, draft: Settings | null): boolean {
   return !!saved && !!draft && JSON.stringify(strip(saved)) !== JSON.stringify(strip(draft));
@@ -118,6 +140,8 @@ export default function SettingsPage() {
   const setDraft = useUnsavedSettings((s) => s.setDraft);
   const ebayCert = useUnsavedSettings((s) => s.ebayCert);
   const setEbayCert = (ebayCert: string) => useUnsavedSettings.setState({ ebayCert });
+  const llmKeys = useUnsavedSettings((s) => s.llmKeys);
+  const setLlmKeys = (llmKeys: Partial<Record<LlmService, string>>) => useUnsavedSettings.setState({ llmKeys });
   const setView = (v: SettingsView) => {
     setViewState(v);
     useUnsavedSettings.setState({ saved: strip(v) });
@@ -186,7 +210,7 @@ export default function SettingsPage() {
   }, []);
 
   if (!view || !draft) return null;
-  const dirty = isUnsaved(view, draft) || !!ebayCert;
+  const dirty = isUnsaved(view, draft) || hasTypedKeys({ ebayCert, llmKeys });
   const invalid = problems(draft);
   const valid = Object.keys(invalid).length === 0;
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => {
@@ -213,6 +237,13 @@ export default function SettingsPage() {
       if (ebayCert) {
         setView(await api.setEbayCert(ebayCert));
         setEbayCert("");
+      }
+      const typedKeys = LLM_SERVICES.filter((service) => llmKeys[service]?.trim());
+      for (const service of typedKeys) {
+        setView(await api.setLlmKey(service, llmKeys[service]!.trim()));
+        setLlmKeys({ ...useUnsavedSettings.getState().llmKeys, [service]: undefined });
+        // Shows at once whether the key works, and gives the model field its suggestions.
+        void loadLlmModels(service);
       }
       // Only what was changed here: settings saved elsewhere while the page was open stay.
       const stored = await api.getSettings();
@@ -284,6 +315,7 @@ export default function SettingsPage() {
           onClick={() => {
             setDraft(strip(view));
             setEbayCert("");
+            setLlmKeys({});
           }}
         >
           {t("settings.discard")}
@@ -319,6 +351,9 @@ export default function SettingsPage() {
               <span className="flex-1">{label}</span>
               {key === "ximilar" && view.tokenSet && (
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-label={t("settings.tokenSaved")} />
+              )}
+              {key === "llm" && view.llmKeys.length > 0 && (
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-label={t("settings.llm.keySaved")} />
               )}
               {key === "ebay" && view.ebayConnected && ebayReady(view.ebay) && (
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-label={t("settings.ebayConnected")} />
@@ -478,10 +513,25 @@ export default function SettingsPage() {
                 )}
               </Section>
             )}
+            {tab === "llm" && (
+              <LlmTab
+                view={view}
+                draft={draft.llm}
+                onChange={(patch) => set("llm", { ...draft.llm, ...patch })}
+                keys={llmKeys}
+                setKeys={(keys) => {
+                  setSaved(false);
+                  setLlmKeys(keys);
+                }}
+                applyView={applyView}
+                setError={setError}
+                onSave={dirty && valid ? save : undefined}
+              />
+            )}
             {tab === "sessions" && (
               <>
                 <Section title={t("settings.sessions.identification")} text={t("settings.sessions.identificationText")}>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 gap-3">
                     <EngineOption
                       active={draft.engine === "ximilar"}
                       onClick={() => set("engine", "ximilar")}
@@ -498,6 +548,13 @@ export default function SettingsPage() {
                       text={t("settings.sessions.localText")}
                     />
                     <EngineOption
+                      active={draft.engine === "llm"}
+                      onClick={() => set("engine", "llm")}
+                      icon={<Sparkles className="h-5 w-5" />}
+                      title={t("settings.sessions.llmTitle")}
+                      text={t("settings.sessions.llmText")}
+                    />
+                    <EngineOption
                       active={draft.engine === "agent"}
                       onClick={() => set("engine", "agent")}
                       icon={<Bot className="h-5 w-5" />}
@@ -505,6 +562,26 @@ export default function SettingsPage() {
                       text={t("settings.sessions.agentText")}
                     />
                   </div>
+                  {draft.engine === "llm" && (
+                    <p className="text-sm text-faint">
+                      {rich(
+                        t("settings.sessions.llmUses", {
+                          service: LLM_NAMES[draft.llm.service],
+                          model: llmModelOf(draft.llm, draft.llm.service),
+                        }),
+                        {
+                          link: (s) => (
+                            <button
+                              className="text-accent dark:text-blue-400 hover:underline"
+                              onClick={() => setTab("llm")}
+                            >
+                              {s}
+                            </button>
+                          ),
+                        },
+                      )}
+                    </p>
+                  )}
                   {draft.engine === "local" && (
                     <p className="text-sm text-faint">
                       {rich(
@@ -1277,6 +1354,7 @@ const CLAUDE_DESKTOP_CONFIG = IS_MAC
 type Tab =
   | "ximilar"
   | "models"
+  | "llm"
   | "sessions"
   | "ebay"
   | "scanner"
@@ -1291,6 +1369,7 @@ function tabs(): { key: Tab; label: string; icon: LucideIcon }[] {
   return [
     { key: "ximilar", label: t("settings.tabs.ximilar"), icon: KeyRound },
     { key: "models", label: t("settings.tabs.models"), icon: Cpu },
+    { key: "llm", label: t("settings.tabs.llm"), icon: Sparkles },
     { key: "sessions", label: t("settings.tabs.sessions"), icon: SlidersHorizontal },
     { key: "ebay", label: t("settings.tabs.ebay"), icon: Store },
     { key: "scanner", label: t("settings.tabs.scanner"), icon: ScanLine },
@@ -1305,13 +1384,175 @@ function tabs(): { key: Tab; label: string; icon: LucideIcon }[] {
 
 function strip(s: Settings | SettingsView): Settings {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { tokenSet, tokenStorage, ebayCertSet, ebayConnected, imgbbKeySet, ...rest } = s as SettingsView;
+  const { tokenSet, tokenStorage, ebayCertSet, ebayConnected, imgbbKeySet, llmKeys, ...rest } = s as SettingsView;
   return rest;
 }
 
 /** The connected eBay seller is set by connecting, never by the form. */
 function withUsername(draft: Settings, stored: Settings): Settings {
   return { ...draft, ebay: { ...draft.ebay, username: stored.ebay.username } };
+}
+
+/** Where each service's API keys are made. */
+const LLM_KEY_PAGES: Record<LlmService, string> = {
+  openai: "https://platform.openai.com/api-keys",
+  claude: "https://platform.claude.com/settings/keys",
+  openrouter: "https://openrouter.ai/settings/keys",
+};
+
+/** The LLM services: the one new sessions start with, and each one's key and default model. */
+function LlmTab({
+  view,
+  draft,
+  onChange,
+  keys,
+  setKeys,
+  applyView,
+  setError,
+  onSave,
+}: {
+  view: SettingsView;
+  draft: LlmSettings;
+  onChange: (patch: Partial<LlmSettings>) => void;
+  /** Keys typed but not saved. */
+  keys: Partial<Record<LlmService, string>>;
+  setKeys: (keys: Partial<Record<LlmService, string>>) => void;
+  applyView: (v: SettingsView) => void;
+  setError: (e: string | null) => void;
+  /** The page's Save, when there is something to save. */
+  onSave?: () => void;
+}) {
+  const t = useT();
+  const found = useLlmModels();
+  const options = useLlmServiceOptions(view.llmKeys);
+  const remove = async (service: LlmService) => {
+    setError(null);
+    try {
+      applyView(await api.setLlmKey(service, ""));
+      setKeys({ ...keys, [service]: undefined });
+      forgetLlmModels(service);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  return (
+    <>
+      <Section
+        title={t("settings.llm.title")}
+        done={view.llmKeys.length > 0}
+        text={rich(t("settings.llm.text"), { b: (s) => <b>{s}</b> })}
+      >
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="label">{t("settings.llm.service")}</label>
+            <Select
+              value={draft.service}
+              onChange={(service) => onChange({ service })}
+              options={options}
+              aria-label={t("settings.llm.service")}
+            />
+          </div>
+        </div>
+      </Section>
+      {LLM_SERVICES.map((service) => {
+        const saved = view.llmKeys.includes(service);
+        const check = found[service];
+        const model = `${service}Model` as const;
+        return (
+          <Section
+            key={service}
+            title={LLM_NAMES[service]}
+            done={saved}
+            text={service === "openrouter" ? t("settings.llm.openrouterHint") : undefined}
+          >
+            <div>
+              <div className="flex items-baseline justify-between">
+                <label className="label" htmlFor={`llm-key-${service}`}>
+                  {t("settings.llm.key")}
+                </label>
+                <button
+                  className="text-xs text-accent hover:underline dark:text-blue-400"
+                  onClick={() => openLink(LLM_KEY_PAGES[service])}
+                >
+                  {t("settings.llm.getKey")}
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  id={`llm-key-${service}`}
+                  type="password"
+                  autoComplete="off"
+                  className="input font-mono"
+                  placeholder={
+                    saved
+                      ? t("settings.savedPlaceholder")
+                      : t("settings.llm.keyPlaceholder", { service: LLM_NAMES[service] })
+                  }
+                  value={keys[service] ?? ""}
+                  onChange={(e) => setKeys({ ...keys, [service]: e.target.value })}
+                  onKeyDown={(e) => e.key === "Enter" && onSave?.()}
+                />
+                {saved && (
+                  <button className="btn shrink-0" onClick={() => void remove(service)}>
+                    {t("common.remove")}
+                  </button>
+                )}
+              </div>
+              {saved && (
+                <p className="mt-1 text-xs text-faint">
+                  {view.tokenStorage === "keychain"
+                    ? t("settings.ximilar.storedKeychain")
+                    : view.tokenStorage === "dev"
+                      ? t("settings.ximilar.storedDev")
+                      : t("settings.ximilar.storedFile")}
+                </p>
+              )}
+            </div>
+            {/* As for the eBay keys: the page's Save is far from here. */}
+            {keys[service]?.trim() && (
+              <div className="flex items-center gap-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                <span className="flex-1">{t("settings.llm.unsaved")}</span>
+                <button className="btn btn-primary shrink-0" disabled={!onSave} onClick={onSave}>
+                  {t("common.save")}
+                </button>
+              </div>
+            )}
+            <div>
+              <label className="label" htmlFor={`llm-model-${service}`}>
+                {t("settings.llm.model")}
+              </label>
+              <LlmModelInput
+                id={`llm-model-${service}`}
+                service={service}
+                keyed={saved}
+                value={draft[model]}
+                onChange={(id) => onChange({ [model]: id })}
+              />
+              <p className="mt-1 text-xs text-faint">{t("settings.llm.modelHint")}</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                className="btn"
+                disabled={!saved || check?.loading}
+                onClick={() => {
+                  forgetLlmModels(service);
+                  void loadLlmModels(service);
+                }}
+              >
+                <RefreshCw className={clsx("h-4 w-4", check?.loading && "animate-spin")} /> {t("settings.llm.test")}
+              </button>
+              {saved && (check?.models || check?.error) && (
+                <Status
+                  ok={!check.error}
+                  text={check.error ?? t("settings.llm.works", { count: check.models?.length ?? 0 })}
+                />
+              )}
+            </div>
+          </Section>
+        );
+      })}
+    </>
+  );
 }
 
 function EbayTab({

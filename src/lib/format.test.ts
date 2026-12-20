@@ -23,6 +23,7 @@ import {
   stagesOf,
   tasksOf,
   usesApi,
+  usesLlm,
   withGradeMode,
   withTasks,
   writesTitlesOf,
@@ -125,6 +126,7 @@ describe("format", () => {
       const what = JSON.stringify(c.options);
       expect(gradingOf(o), what).toBe(c.gradingMode as GradingMode);
       expect(usesApi(o), what).toBe(c.usesApi);
+      expect(usesLlm(o), what).toBe(c.usesLlm);
       expect(agentOf(o), what).toBe(c.agent);
       expect(cropsOf(o), what).toBe(c.crops);
       // Only identifying can be an agent's.
@@ -157,6 +159,22 @@ describe("format", () => {
     expect(agentTasksOf(session({ engine: "agent", prices: "agent", saveCrops: true, cropEngine: "agent" }))).toBe(
       "identifyPriceCrop",
     );
+    expect(agentTasksOf(session({ grading: "grade", gradeEngine: "agent" }))).toBe("grade");
+    expect(agentTasksOf(session({ engine: "agent", grading: "condition", gradeEngine: "agent" }))).toBe(
+      "identifyGrade",
+    );
+    const all = {
+      prices: "agent",
+      grading: "grade",
+      gradeEngine: "agent",
+      saveCrops: true,
+      cropEngine: "agent",
+    } as const;
+    expect(agentTasksOf(session({ engine: "agent", ...all }))).toBe("identifyPriceGradeCrop");
+    expect(agentTasksOf(session({ task: "grade", ...all }))).toBe("gradeCrop");
+    // Not graded at all, or from before agents graded: the grading isn't the agent's.
+    expect(agentTasksOf(session({ gradeEngine: "agent" }))).toBeNull();
+    expect(agentTasksOf(session({ engine: "agent", grading: "grade" }))).toBe("identify");
     // A crop-only session's corners can be the agent's; nothing else of it is.
     expect(agentTasksOf(session({ task: "crop", engine: "agent", prices: "agent", cropEngine: "agent" }))).toBe("crop");
   });

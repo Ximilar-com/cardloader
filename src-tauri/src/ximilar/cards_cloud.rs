@@ -511,6 +511,8 @@ mod tests {
             market: None,
             price_note: None,
             calls: 3,
+            input_tokens: 0,
+            output_tokens: 0,
             analyzed_at: Some("2026-01-01T00:00:01Z".into()),
             remote_id: None,
             ebay_sku: None,

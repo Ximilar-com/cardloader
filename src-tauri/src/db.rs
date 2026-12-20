@@ -38,6 +38,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/022_ebay_start.sql"),
     include_str!("../migrations/023_ebay_plan.sql"),
     include_str!("../migrations/024_market_sellers.sql"),
+    include_str!("../migrations/025_tokens.sql"),
 ];
 
 #[derive(Clone)]
@@ -599,7 +600,10 @@ impl Db {
                     (SELECT json_group_array(json_object('currency', cur, 'total', total)) FROM (
                         SELECT COALESCE(price_currency, 'USD') AS cur, SUM(price) AS total FROM items
                         WHERE session_id = s.id AND price IS NOT NULL GROUP BY cur ORDER BY total DESC)),
-                    COALESCE(SUM(i.ebay_status = 'scheduled'), 0)
+                    COALESCE(SUM(i.ebay_status = 'scheduled'), 0),
+                    COALESCE(SUM(i.stage = 'grade' AND i.status IN ('recognizing', 'grading')), 0),
+                    COALESCE(SUM(i.input_tokens), 0),
+                    COALESCE(SUM(i.output_tokens), 0)
              FROM sessions s LEFT JOIN items i ON i.session_id = s.id
              {filter} GROUP BY s.id {order}"
         );
@@ -608,10 +612,11 @@ impl Db {
             let rows = stmt.query_map(args, |r| {
                 let options: SessionOptions =
                     serde_json::from_str(&r.get::<_, String>(5)?).unwrap_or_default();
-                // A pass's first stage is owed by no name (`items.stage` is of the later ones): where the crop
-                // comes first, the cards being worked on are in it.
-                let crop_first = options.stages().first() == Some(&Stage::Crop);
+                // A pass's first stage is owed by no name (`items.stage` is of the later ones): where the crop or
+                // the grade comes first, the cards being worked on are in it.
                 let first_stage: i64 = r.get(30)?;
+                let first = options.pass().first().copied();
+                let in_first = |stage| if first == Some(stage) { first_stage } else { 0 };
                 Ok(Session {
                     id: r.get(0)?,
                     name: r.get(1)?,
@@ -643,8 +648,11 @@ impl Db {
                         ebay_sold: r.get(25)?,
                         to_review: r.get(26)?,
                         calls: r.get(27)?,
+                        input_tokens: r.get(34)?,
+                        output_tokens: r.get(35)?,
                         pricing: r.get(28)?,
-                        cropping: r.get::<_, i64>(29)? + if crop_first { first_stage } else { 0 },
+                        cropping: r.get::<_, i64>(29)? + in_first(Stage::Crop),
+                        grade_stage: r.get::<_, i64>(33)? + in_first(Stage::Grade),
                         values: money(r.get(31)?),
                     },
                 })
@@ -1327,6 +1335,17 @@ impl Db {
         })
     }
 
+    /// Counts the tokens of one answer of an LLM service, whatever becomes of the answer: the service bills it.
+    pub fn add_tokens(&self, id: i64, input: i64, output: i64) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "UPDATE items SET input_tokens = input_tokens + ?2, output_tokens = output_tokens + ?3 WHERE id = ?1",
+                params![id, input, output],
+            )
+        })?;
+        Ok(())
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn save_recognition(
         &self,
@@ -1907,7 +1926,8 @@ impl Db {
         let summary = self.item_summary(id)?;
         self.with(|c| {
             c.query_row(
-                "SELECT event_id, preview_path, back_preview_path, recognition, grading, grading_images, calls, analyzed_at,
+                "SELECT event_id, preview_path, back_preview_path, recognition, grading, grading_images, calls,
+                    input_tokens, output_tokens, analyzed_at,
                     remote_id, ebay_sku, ebay_offer_id, ebay_images, hosted_images, crop, crop_images, market,
                     price_note
                  FROM items WHERE id = ?1",
@@ -1924,6 +1944,8 @@ impl Db {
                             .and_then(|v| serde_json::from_value(v).ok())
                             .unwrap_or_default(),
                         calls: r.get("calls")?,
+                        input_tokens: r.get("input_tokens")?,
+                        output_tokens: r.get("output_tokens")?,
                         analyzed_at: r.get("analyzed_at")?,
                         remote_id: r.get("remote_id")?,
                         ebay_sku: r.get("ebay_sku")?,
@@ -3320,13 +3342,14 @@ mod tests {
         id
     }
 
-    /// The session's page says how many cards are being cropped (an agent may be asked for their corners): those
-    /// owing the crop stage, and in a session that only crops, those being worked on at all.
+    /// The session's page says how many cards are being cropped or graded (an agent may be asked to): those owing
+    /// the stage, and in a session that does nothing else, those being worked on at all.
     #[test]
-    fn counts_cards_in_their_crop_stage() {
+    fn counts_cards_in_their_crop_and_grade_stages() {
         let db = Db::memory().unwrap();
         let s = session(&db);
         let cropping = |id: &str| db.session(id).unwrap().counts.cropping;
+        let grading = |id: &str| db.session(id).unwrap().counts.grade_stage;
         let first = queued_card(&db, &s);
         assert_eq!(cropping(&s.id), 0, "being identified");
         db.set_stage(first, Stage::Crop).unwrap();
@@ -3340,30 +3363,35 @@ mod tests {
         let second = queued_card(&db, &s);
         db.set_stage(second, Stage::Grade).unwrap();
         assert_eq!(cropping(&s.id), 1, "the other is being graded");
+        assert_eq!(grading(&s.id), 1);
         db.finish_pass(first).unwrap();
         assert_eq!(cropping(&s.id), 0);
         assert_eq!(db.item_summary(first).unwrap().stage, None);
 
-        let only = db
-            .create_session(&NewSession {
-                name: "Crops".into(),
-                source_kind: SourceKind::Folder,
-                source_ref: "/tmp/cards".into(),
-                id_mode: IdMode::Auto,
-                options: SessionOptions {
-                    task: Task::Crop,
-                    ..SessionOptions::default()
-                },
-            })
-            .unwrap();
-        let card = db
-            .insert_item(&only.id, "/b.jpg", None, &ItemImages::default(), None)
-            .unwrap();
-        assert_eq!(cropping(&only.id), 0, "queued");
-        assert_eq!(db.claim_next(&only.id).unwrap(), Some(card));
-        assert_eq!(cropping(&only.id), 1, "its first stage is the crop");
-        db.finish_pass(card).unwrap();
-        assert_eq!(cropping(&only.id), 0);
+        for task in [Task::Crop, Task::Grade] {
+            let only = db
+                .create_session(&NewSession {
+                    name: "Only".into(),
+                    source_kind: SourceKind::Folder,
+                    source_ref: "/tmp/cards".into(),
+                    id_mode: IdMode::Auto,
+                    options: SessionOptions {
+                        task,
+                        ..SessionOptions::default()
+                    },
+                })
+                .unwrap();
+            let stages = || (cropping(&only.id), grading(&only.id));
+            let card = db
+                .insert_item(&only.id, "/b.jpg", None, &ItemImages::default(), None)
+                .unwrap();
+            assert_eq!(stages(), (0, 0), "queued");
+            assert_eq!(db.claim_next(&only.id).unwrap(), Some(card));
+            let first = if task == Task::Crop { (1, 0) } else { (0, 1) };
+            assert_eq!(stages(), first, "{task:?}: its first stage");
+            db.finish_pass(card).unwrap();
+            assert_eq!(stages(), (0, 0));
+        }
     }
 
     /// A card's jobs fail apart: a crop without its back leaves the grading out, to be polled and stored, and the

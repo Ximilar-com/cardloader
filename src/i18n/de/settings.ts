@@ -20,6 +20,7 @@ const messages: Messages<typeof en> = {
   tabs: {
     ximilar: "Ximilar API",
     models: "Lokale Modelle",
+    llm: "LLM-Dienste",
     sessions: "Neue Sitzungen",
     ebay: "Verkaufen",
     scanner: "Scanner",
@@ -52,6 +53,21 @@ const messages: Messages<typeof en> = {
     title: "Lokale Modelle",
     text: "Bildmodelle, die Karten auf diesem Computer erkennen, kostenlos und offline. Größere Modelle lesen das Kleingedruckte zuverlässiger, sind aber langsamer und brauchen mehr Speicher; <b>⋯ → Mit lokalem Modell vergleichen…</b> in einer Ximilar-Sitzung zeigt, wie gut jedes bei deinen Karten ist. Das gewählte Modell nutzen neue Sitzungen.",
   },
+  llm: {
+    title: "LLM-Dienste",
+    text: "Karten mit einem Modell von OpenAI, Claude oder OpenRouter erkennen, graden und zuschneiden, über dessen API und mit deinem eigenen Schlüssel: Wähle <b>LLM-Dienst (API)</b> in Neue Sitzung. Die Bilder der Karten werden an den Dienst gesendet, und er rechnet pro Token über dein Konto ab.",
+    service: "Neue Sitzungen beginnen mit",
+    key: "API-Schlüssel",
+    keyPlaceholder: "API-Schlüssel für {service} einfügen",
+    getKey: "Schlüssel holen",
+    test: "Schlüssel testen",
+    works: { one: "Der Schlüssel funktioniert: {count} Modell", other: "Der Schlüssel funktioniert: {count} Modelle" },
+    model: "Standardmodell",
+    modelHint: "Gilt, solange eine Sitzung kein anderes nennt.",
+    openrouterHint: "Ein Schlüssel für die Modelle vieler Anbieter.",
+    keySaved: "API-Schlüssel gespeichert",
+    unsaved: "Dieser Schlüssel ist noch nicht gespeichert.",
+  },
   sessions: {
     identification: "Erkennung",
     identificationText: "Was die Karten in neuen Sitzungen erkennt. Jede Sitzung behält ihre Wahl.",
@@ -82,7 +98,11 @@ const messages: Messages<typeof en> = {
     saveCrops: "Zugeschnittene Karten auch speichern",
     agentTitle: "KI-Agent",
     agentText:
-      "Claude oder ein anderer unter KI-Agenten verbundener Agent liest jede Karte anhand ihrer Bilder und kann sie auch bepreisen und zuschneiden. Das Grading läuft über Ximilar oder das lokale Modell.",
+      "Claude oder ein anderer unter KI-Agenten verbundener Agent liest jede Karte anhand ihrer Bilder und kann sie auch bepreisen, graden und zuschneiden. Das Grading läuft über Ximilar, außer du wählst den Agenten im Tab Graden von Neue Sitzung.",
+    llmTitle: "LLM-Dienst",
+    llmText:
+      "OpenAI, Claude oder OpenRouter, mit deinem eigenen API-Schlüssel: Ein großes Modell liest jede Karte anhand ihrer Bilder und kann sie auch graden und zuschneiden. Der Dienst rechnet pro Token ab; keine Preise oder Kandidaten.",
+    llmUses: "Neue Sitzungen nutzen {service} mit {model}. <link>In LLM-Dienste ändern</link>",
   },
   scanner: {
     title: "Scanner",
@@ -144,7 +164,7 @@ const messages: Messages<typeof en> = {
     saveToStart: "Speichern, um ihn zu starten.",
     instructions: {
       label: "Deine Anweisungen",
-      hint: "Bekommt dein Agent mit jeder Karte, die er identifiziert, bepreist oder zuschneidet, in jeder Sitzung. Eine Sitzung kann eigene hinzufügen.",
+      hint: "Bekommt dein Agent mit jeder Karte, die er identifiziert, bepreist, gradet oder zuschneidet, in jeder Sitzung. Eine Sitzung kann eigene hinzufügen.",
       placeholder:
         "z. B. Nenne eine Parallele nur, wenn das Finish oder die Seriennummer der Karte sie zeigt, so wie die Checkliste des Sets sie nennt (Green Wave, Blue Refractor), nicht nach einer Farbe des Designs.",
     },

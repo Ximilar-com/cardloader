@@ -19,6 +19,8 @@ import type {
   ItemEdit,
   ItemSummary,
   Json,
+  LlmModel,
+  LlmService,
   MarketListing,
   ModelStatus,
   PriceRange,
@@ -34,7 +36,7 @@ import { MAX_TITLE, NO_GROUP, USUAL_TITLE, type GroupKind, type Money } from "./
 import { matchOf, needsReview, representativePrice, rotationOf, tier } from "./cardview";
 import { EBAY_COUNTRIES, EBAY_LANGUAGES } from "./ebayLists";
 import { EBAY_SITES } from "./ebaySites";
-import { addMoney } from "./format";
+import { addMoney, LLM_NAMES } from "./format";
 import { patternOf, piecesOf, wordsOf } from "./titlePattern";
 
 const CARDS = [
@@ -126,6 +128,12 @@ const settings: SettingsView = {
   engine: "ximilar",
   localModel: "lfm2.5-vl-3b",
   localDevice: "",
+  llm: {
+    service: "claude",
+    openaiModel: "gpt-6.2-sol",
+    claudeModel: "claude-opus-5-5",
+    openrouterModel: "google/gemini-3.8-flash",
+  },
   ebay: {
     sandbox: true,
     appId: "Demo-Cardload-SBX-0a1b2c3d4-5e6f7a8b",
@@ -160,7 +168,24 @@ const settings: SettingsView = {
   ebayCertSet: true,
   ebayConnected: true,
   imgbbKeySet: true,
+  llmKeys: ["claude", "openrouter"],
   ebaySearch: true,
+};
+
+/** A few of each service's models, as `llm_models` lists them. */
+const llmModels: Record<LlmService, LlmModel[]> = {
+  openai: ["gpt-6.2-sol", "gpt-5.5", "o4-mini"].map((id) => ({ id, name: id })),
+  claude: [
+    { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+    { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
+    { id: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
+  ],
+  openrouter: [
+    { id: "google/gemini-3.8-flash", name: "Google: Gemini 3.8 Flash" },
+    { id: "openai/gpt-6.2-sol", name: "OpenAI: GPT-6.2 Sol" },
+    { id: "anthropic/claude-opus-5.5", name: "Anthropic: Claude Opus 5.5" },
+    { id: "anthropic/claude-haiku-5.5", name: "Anthropic: Claude Haiku 5.5" },
+  ],
 };
 
 let mcpToken = "cl_demo0a1b2c3d4e5f60718293a4b5c6d7e8f9";
@@ -271,10 +296,37 @@ function counts(id: string) {
     ebaySold: list.filter((i) => i.ebay?.status === "sold").length,
     toReview: list.filter(needsReview).length,
     calls: list.reduce((a, i) => a + i.calls, 0),
+    inputTokens: list.reduce((a, i) => a + (i.inputTokens ?? 0), 0),
+    outputTokens: list.reduce((a, i) => a + (i.outputTokens ?? 0), 0),
     pricing: 0,
     cropping: 0,
+    gradeStage: list.filter((i) => i.status === "grading" && i.stage === "grade").length,
   };
 }
+
+/** A card's grading as the ratings of an AI agent or an LLM service make it (`local::grade::judge`): its sides, and
+ * the note with them. */
+const agentGrading = (final: number, note: string, engine = "agent") => ({
+  endpoint: "grade",
+  engine,
+  scale: "tcgplayer",
+  note,
+  response: {
+    records: [
+      {
+        _id: "card",
+        grades: {
+          corners: final,
+          edges: final + 0.5,
+          surface: final + 0.5,
+          centering: final,
+          final,
+          condition: final >= 8 ? "Near Mint" : "Lightly Played",
+        },
+      },
+    ],
+  },
+});
 
 /** A copy, as the real IPC delivers: React must see a new object. */
 /** A number no session has, even after one was deleted. */
@@ -925,7 +977,9 @@ function seed() {
       options: {
         ...options,
         engine: "agent" as const,
-        grading: "off" as const,
+        grading: "grade" as const,
+        gradeEngine: "agent" as const,
+        conditionMode: "tcgplayer",
         syncRemote: false,
         prices: "agent" as const,
         priceStats: false,
@@ -933,6 +987,30 @@ function seed() {
       status: "running",
       createdAt: "2026-10-16T18:00:00Z",
       startedAt: "2026-10-16T18:00:00Z",
+      remoteSessionId: null,
+    },
+    {
+      ...base,
+      id: "demo-6",
+      name: "Shop box — read by an LLM",
+      sourceKind: "folder",
+      sourceRef: "/Users/demo/Cards/shop-box",
+      idMode: "auto",
+      options: {
+        ...options,
+        engine: "llm" as const,
+        gradeEngine: "llm" as const,
+        llmService: "claude" as const,
+        llmModel: "",
+        bothSides: true,
+        conditionMode: "tcgplayer",
+        syncRemote: false,
+        prices: "ebay" as const,
+        priceStats: false,
+      },
+      status: "completed",
+      createdAt: "2026-10-15T10:15:00Z",
+      startedAt: "2026-10-15T10:15:00Z",
       remoteSessionId: null,
     },
     {
@@ -983,11 +1061,24 @@ function seed() {
   binder[3].sold = { at: now(), price: 12, currency: "USD", via: "eBay", picked: false };
   binder[4].ebay = listing(null, null, "Invalid category. (25005)");
   items.set("demo-2", []);
-  // Four cards the agent identified and priced from eBay's listings, two waiting for it.
+  // Four cards the agent identified and priced from eBay's listings, the last of them waiting for its grade, and two
+  // waiting to be identified.
   items.set(
     "demo-5",
     Array.from({ length: 6 }, (_, i) => {
       const card = makeItem("demo-5", i + 1);
+      const final = [8.5, 9, 7][i] ?? null;
+      const grading =
+        final == null
+          ? { status: "grading" as const, stage: "grade" as const, grade: null, condition: null, grading: null }
+          : {
+              grade: final,
+              condition: final >= 8 ? "Near Mint" : "Lightly Played",
+              grading: agentGrading(
+                final,
+                "A little whitening on the back's top left corner; the surface looks clean.",
+              ),
+            };
       if (i < 4)
         return {
           ...card,
@@ -995,13 +1086,11 @@ function seed() {
           distance: null,
           price: [24, 8.5, 310, 12][i],
           priceNote: "Median of the 5 listings that are this card; left out a lot of 20.",
-          grade: null,
-          condition: null,
           slab: null,
           reviewed: false,
           agentReviewed: false,
           recognition: { endpoint: "agent", certainty: "high", note: "name and number are clear on the back" },
-          grading: null,
+          ...grading,
           ...withMarket(card, "Left out a lot of 20 cards and a graded copy."),
         };
       return {
@@ -1020,6 +1109,41 @@ function seed() {
         slab: null,
         recognition: null,
         grading: null,
+      };
+    }),
+  );
+  // Read and graded by an LLM service: no match score, its tokens counted.
+  items.set(
+    "demo-6",
+    Array.from({ length: 8 }, (_, i) => {
+      const card = makeItem("demo-6", i + 1);
+      const final = [9, 8.5, 7, 9.5, 8, 9, 6.5, 8.5][i];
+      const usage = { input: 5210 + i * 37, output: 640 + i * 21 };
+      return {
+        ...card,
+        confidence: "llm",
+        distance: null,
+        calls: 0,
+        inputTokens: usage.input * 2,
+        outputTokens: usage.output * 2,
+        slab: null,
+        reviewed: false,
+        agentReviewed: false,
+        recognition: {
+          endpoint: "llm/claude",
+          model: "claude-opus-5-5",
+          usage,
+          images: "front+back",
+          certainty: i === 4 ? "medium" : "high",
+          note: "The number and the set symbol are clear on the front.",
+        },
+        grade: final,
+        condition: final >= 8 ? "Near Mint" : "Lightly Played",
+        grading: {
+          ...agentGrading(final, "Light whitening on the back's lower edge; the surface looks clean.", "llm/claude"),
+          model: "claude-opus-5-5",
+          usage,
+        },
       };
     }),
   );
@@ -2011,6 +2135,18 @@ export function installDemo(snapshot?: Snapshot) {
           }
           return deleted;
         }
+        case "set_llm_key": {
+          const service = a.service as unknown as LlmService;
+          const kept = settings.llmKeys.filter((s) => s !== service);
+          settings.llmKeys = String(a.key ?? "").trim() ? [...kept, service] : kept;
+          return structuredClone(settings);
+        }
+        case "llm_models": {
+          const service = a.service as unknown as LlmService;
+          if (service !== "openrouter" && !settings.llmKeys.includes(service))
+            throw `no ${LLM_NAMES[service]} API key — add it in Settings → LLM services`;
+          return new Promise((resolve) => setTimeout(() => resolve(structuredClone(llmModels[service])), 500));
+        }
         case "set_imgbb_key":
           settings.imgbbKeySet = !!String(a.key ?? "").trim();
           return structuredClone(settings);
@@ -2289,7 +2425,13 @@ export function installDemo(snapshot?: Snapshot) {
         }
         case "add_to_cards": {
           // The finished identified cards get a price, a grade or a crop, as a run of only those stages would give.
-          const add = a.add as { prices?: string | null; grading?: string | null; crops?: boolean };
+          const add = a.add as {
+            prices?: string | null;
+            grading?: string | null;
+            gradeEngine?: string | null;
+            llmService?: string | null;
+            crops?: boolean;
+          };
           const wanted = a.itemIds as number[] | null;
           const list = (items.get(a.id) ?? []).filter(
             (i) => i.idType && (i.status === "done" || i.status === "error") && (!wanted || wanted.includes(i.id)),
@@ -2308,6 +2450,19 @@ export function installDemo(snapshot?: Snapshot) {
               i.price = i.marketRange?.median ?? i.price;
             }
             if (add.grading && add.grading !== "off") i.grade = i.grade ?? 8.5;
+            if (add.grading === "grade" && (add.gradeEngine === "agent" || add.gradeEngine === "llm"))
+              Object.assign(i, {
+                grade: 8.5,
+                condition: "Near Mint",
+                grading: agentGrading(
+                  8.5,
+                  "Sharp corners, a light print line on the front.",
+                  add.gradeEngine === "llm" ? `llm/${add.llmService}` : "agent",
+                ),
+                ...(add.gradeEngine === "llm"
+                  ? { inputTokens: (i.inputTokens ?? 0) + 5200, outputTokens: (i.outputTokens ?? 0) + 640 }
+                  : {}),
+              });
             if (add.crops && i.previewPath) {
               // As a card cut here is kept: the corners someone found, no picture of Ximilar's.
               i.crop = {

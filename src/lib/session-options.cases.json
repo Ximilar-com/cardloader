@@ -16,7 +16,8 @@
     "cropEngine": "ximilar",
     "prices": "ximilar",
     "stages": ["identify"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -35,7 +36,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify", "grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -54,7 +56,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -73,7 +76,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify", "crop"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -92,7 +96,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -111,7 +116,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify", "grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -130,7 +136,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify", "crop"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -149,7 +156,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -168,7 +176,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -187,7 +196,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -206,7 +216,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -225,7 +236,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -244,7 +256,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["grade", "crop"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -263,7 +276,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -282,7 +296,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -301,7 +316,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -320,7 +336,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["crop"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -339,7 +356,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["crop"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -358,7 +376,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["crop"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -378,7 +397,8 @@
     "cropEngine": "ximilar",
     "prices": "ximilar",
     "stages": ["identify", "grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -398,7 +418,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify", "grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -418,7 +439,8 @@
     "cropEngine": "ximilar",
     "prices": "ebay",
     "stages": ["identify", "price"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -438,7 +460,8 @@
     "cropEngine": "ximilar",
     "prices": "agent",
     "stages": ["identify", "price"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -458,7 +481,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -479,7 +503,8 @@
     "cropEngine": "ximilar",
     "prices": "agent",
     "stages": ["identify", "price", "grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -499,7 +524,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -519,7 +545,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -538,7 +565,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -559,7 +587,8 @@
     "cropEngine": "ximilar",
     "prices": "ebay",
     "stages": ["identify", "price", "grade", "crop"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -579,7 +608,8 @@
     "cropEngine": "agent",
     "prices": "off",
     "stages": ["crop"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -599,7 +629,8 @@
     "cropEngine": "local",
     "prices": "off",
     "stages": ["identify", "crop"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -619,7 +650,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify", "crop"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -639,7 +671,8 @@
     "cropEngine": "agent",
     "prices": "ximilar",
     "stages": ["identify", "crop"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -659,7 +692,8 @@
     "cropEngine": "local",
     "prices": "off",
     "stages": ["grade", "crop"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -679,7 +713,8 @@
     "cropEngine": "local",
     "prices": "off",
     "stages": ["identify"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -699,7 +734,8 @@
     "cropEngine": "ximilar",
     "prices": "ebay_local",
     "stages": ["identify", "price"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -719,7 +755,8 @@
     "cropEngine": "ximilar",
     "prices": "ebay_local",
     "stages": ["identify", "price"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -739,7 +776,8 @@
     "cropEngine": "ximilar",
     "prices": "ebay_agent",
     "stages": ["identify", "price"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -760,7 +798,8 @@
     "cropEngine": "ximilar",
     "prices": "ebay_agent",
     "stages": ["identify", "price", "grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -780,7 +819,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["crop"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -800,7 +840,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify"],
-    "writesTitles": true
+    "writesTitles": true,
+    "usesLlm": false
   },
   {
     "options": {
@@ -820,7 +861,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify"],
-    "writesTitles": true
+    "writesTitles": true,
+    "usesLlm": false
   },
   {
     "options": {
@@ -840,7 +882,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -860,7 +903,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["grade"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -881,7 +925,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify"],
-    "writesTitles": true
+    "writesTitles": true,
+    "usesLlm": false
   },
   {
     "options": {
@@ -902,7 +947,8 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify"],
-    "writesTitles": false
+    "writesTitles": false,
+    "usesLlm": false
   },
   {
     "options": {
@@ -923,6 +969,264 @@
     "cropEngine": "ximilar",
     "prices": "off",
     "stages": ["identify"],
-    "writesTitles": true
+    "writesTitles": true,
+    "usesLlm": false
+  },
+  {
+    "options": {
+      "syncRemote": false,
+      "saveCrops": false,
+      "priceStats": true,
+      "task": "identify",
+      "engine": "agent",
+      "gradeEngine": "agent",
+      "grading": "grade"
+    },
+    "gradingMode": "grade",
+    "usesApi": false,
+    "agent": true,
+    "crops": false,
+    "gradeEngine": "agent",
+    "cropEngine": "ximilar",
+    "prices": "off",
+    "stages": ["identify", "grade"],
+    "writesTitles": false,
+    "usesLlm": false
+  },
+  {
+    "options": {
+      "syncRemote": false,
+      "saveCrops": false,
+      "priceStats": true,
+      "task": "identify",
+      "engine": "ximilar",
+      "gradeEngine": "agent",
+      "grading": "condition"
+    },
+    "gradingMode": "condition",
+    "usesApi": true,
+    "agent": false,
+    "crops": false,
+    "gradeEngine": "agent",
+    "cropEngine": "ximilar",
+    "prices": "ximilar",
+    "stages": ["identify", "grade"],
+    "writesTitles": false,
+    "usesLlm": false
+  },
+  {
+    "options": {
+      "syncRemote": false,
+      "saveCrops": false,
+      "priceStats": true,
+      "task": "grade",
+      "engine": "ximilar",
+      "gradeEngine": "agent",
+      "grading": "centering"
+    },
+    "gradingMode": "centering",
+    "usesApi": false,
+    "agent": false,
+    "crops": false,
+    "gradeEngine": "agent",
+    "cropEngine": "ximilar",
+    "prices": "off",
+    "stages": ["grade"],
+    "writesTitles": false,
+    "usesLlm": false
+  },
+  {
+    "options": {
+      "syncRemote": false,
+      "saveCrops": true,
+      "priceStats": true,
+      "task": "condition",
+      "engine": "agent",
+      "gradeEngine": "agent",
+      "grading": "off"
+    },
+    "gradingMode": "condition",
+    "usesApi": true,
+    "agent": false,
+    "crops": true,
+    "gradeEngine": "agent",
+    "cropEngine": "ximilar",
+    "prices": "off",
+    "stages": ["grade", "crop"],
+    "writesTitles": false,
+    "usesLlm": false
+  },
+  {
+    "options": {
+      "syncRemote": false,
+      "saveCrops": true,
+      "priceStats": true,
+      "task": "identify",
+      "engine": "agent",
+      "gradeEngine": "agent",
+      "prices": "agent",
+      "cropEngine": "agent",
+      "grading": "grade"
+    },
+    "gradingMode": "grade",
+    "usesApi": false,
+    "agent": true,
+    "crops": true,
+    "gradeEngine": "agent",
+    "cropEngine": "agent",
+    "prices": "agent",
+    "stages": ["identify", "price", "grade", "crop"],
+    "writesTitles": false,
+    "usesLlm": false
+  },
+  {
+    "options": {
+      "syncRemote": false,
+      "saveCrops": false,
+      "priceStats": true,
+      "task": "crop",
+      "engine": "ximilar",
+      "gradeEngine": "agent",
+      "grading": "grade"
+    },
+    "gradingMode": "off",
+    "usesApi": true,
+    "agent": false,
+    "crops": true,
+    "gradeEngine": "agent",
+    "cropEngine": "ximilar",
+    "prices": "off",
+    "stages": ["crop"],
+    "writesTitles": false,
+    "usesLlm": false
+  },
+  {
+    "options": {
+      "task": "identify",
+      "engine": "llm",
+      "grading": "off",
+      "saveCrops": false,
+      "syncRemote": false,
+      "priceStats": true
+    },
+    "gradingMode": "off",
+    "usesApi": false,
+    "agent": false,
+    "crops": false,
+    "gradeEngine": "llm",
+    "cropEngine": "ximilar",
+    "prices": "off",
+    "stages": ["identify"],
+    "writesTitles": false,
+    "usesLlm": true
+  },
+  {
+    "options": {
+      "task": "identify",
+      "engine": "llm",
+      "grading": "grade",
+      "saveCrops": true,
+      "syncRemote": false,
+      "priceStats": true,
+      "cropEngine": "llm",
+      "prices": "ebay",
+      "writeTitles": true
+    },
+    "gradingMode": "grade",
+    "usesApi": false,
+    "agent": false,
+    "crops": true,
+    "gradeEngine": "llm",
+    "cropEngine": "llm",
+    "prices": "ebay",
+    "stages": ["identify", "price", "grade", "crop"],
+    "writesTitles": true,
+    "usesLlm": true
+  },
+  {
+    "options": {
+      "task": "identify",
+      "engine": "llm",
+      "grading": "off",
+      "saveCrops": false,
+      "syncRemote": true,
+      "priceStats": true,
+      "writeTitles": true,
+      "titleTemplate": "t1"
+    },
+    "gradingMode": "off",
+    "usesApi": true,
+    "agent": false,
+    "crops": false,
+    "gradeEngine": "llm",
+    "cropEngine": "ximilar",
+    "prices": "off",
+    "stages": ["identify"],
+    "writesTitles": false,
+    "usesLlm": true
+  },
+  {
+    "options": {
+      "task": "identify",
+      "engine": "ximilar",
+      "grading": "condition",
+      "saveCrops": false,
+      "syncRemote": false,
+      "priceStats": true,
+      "gradeEngine": "llm"
+    },
+    "gradingMode": "condition",
+    "usesApi": true,
+    "agent": false,
+    "crops": false,
+    "gradeEngine": "llm",
+    "cropEngine": "ximilar",
+    "prices": "ximilar",
+    "stages": ["identify", "grade"],
+    "writesTitles": false,
+    "usesLlm": true
+  },
+  {
+    "options": {
+      "task": "grade",
+      "engine": "agent",
+      "grading": "off",
+      "saveCrops": true,
+      "syncRemote": false,
+      "priceStats": true,
+      "gradeEngine": "llm",
+      "cropEngine": "llm"
+    },
+    "gradingMode": "grade",
+    "usesApi": false,
+    "agent": false,
+    "crops": true,
+    "gradeEngine": "llm",
+    "cropEngine": "llm",
+    "prices": "off",
+    "stages": ["grade", "crop"],
+    "writesTitles": false,
+    "usesLlm": true
+  },
+  {
+    "options": {
+      "task": "crop",
+      "engine": "llm",
+      "grading": "off",
+      "saveCrops": false,
+      "syncRemote": false,
+      "priceStats": true,
+      "cropEngine": "llm"
+    },
+    "gradingMode": "off",
+    "usesApi": false,
+    "agent": false,
+    "crops": true,
+    "gradeEngine": "llm",
+    "cropEngine": "llm",
+    "prices": "off",
+    "stages": ["crop"],
+    "writesTitles": false,
+    "usesLlm": true
   }
 ]

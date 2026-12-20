@@ -12,13 +12,14 @@ import type {
   ItemSummary,
   Json,
   ListingPlan,
+  LlmService,
   RemoteItem,
   Sale,
   SlabLabel,
   Stage,
 } from "./api";
 import { t } from "../i18n";
-import { basename, fileUrl } from "./format";
+import { basename, fileUrl, LLM_NAMES } from "./format";
 
 export interface Row {
   key: string;
@@ -112,6 +113,9 @@ export interface CardView {
   condition: string | null;
   gradingEndpoint: string | null;
   gradingRecords: Json[];
+  /** What the AI agent or the LLM service (`gradingBy`, its name) that graded the card said decided it. */
+  gradingNote?: string;
+  gradingBy?: string;
   images: CardImage[];
   gradingImages: CardImage[];
   /** The card cropped and straightened (front, then back). */
@@ -125,6 +129,10 @@ export interface CardView {
   priceNote?: string | null;
   /** Identified by an AI agent: how sure it was, and what it read. */
   agent?: { certainty: string | null; note: string };
+  /** Identified by an LLM service: which one and with what model, how sure it was, and what it read. */
+  llm?: { service: string; model: string; certainty: string | null; note: string };
+  /** What an LLM service processed for the card, whatever it did. */
+  tokens?: { input: number; output: number };
   /** How Ximilar read it, when not the usual way: "front + back", "Magic AI", a custom endpoint. */
   via?: string;
   /** Ximilar found the card turned in the image (its `Rotation` tag wasn't `rotation_ok`). */
@@ -485,6 +493,7 @@ export function viewFromItem(i: ItemDetail): CardView {
   const { ident, slab } = matchOf(i.recognition?.response);
   const best = ident?.best_match ?? {};
   const images: CardImage[] = [{ label: t("common.front"), src: fileUrl(i.previewPath), path: i.frontPath }];
+  const [readBy, gradedBy] = [llmNameOf(i.recognition?.endpoint), llmNameOf(i.grading?.engine)];
   if (i.backPath) images.push({ label: t("common.back_side"), src: fileUrl(i.backPreviewPath), path: i.backPath });
   return {
     title: i.fullName || i.name || (i.idType == null ? basename(i.frontPath) : t("status.noMatch")),
@@ -515,6 +524,8 @@ export function viewFromItem(i: ItemDetail): CardView {
     condition: i.condition,
     gradingEndpoint: i.grading?.endpoint ?? null,
     gradingRecords: i.grading?.response?.records ?? [],
+    gradingNote: i.grading?.engine === "agent" || gradedBy ? String(i.grading.note ?? "") : undefined,
+    gradingBy: gradedBy,
     images,
     gradingImages: i.gradingImages.map((p) => ({ label: labelOf(p), src: fileUrl(p), path: p })),
     cropImages: i.cropImages.map((p, n) => ({ label: cropLabelOf(i.crop, n), src: fileUrl(p), path: p })),
@@ -530,7 +541,22 @@ export function viewFromItem(i: ItemDetail): CardView {
       i.recognition?.endpoint === "agent"
         ? { certainty: i.recognition.certainty ?? null, note: String(i.recognition.note ?? "") }
         : undefined,
+    llm: readBy
+      ? {
+          service: readBy,
+          model: String(i.recognition.model ?? ""),
+          certainty: i.recognition.certainty ?? null,
+          note: String(i.recognition.note ?? ""),
+        }
+      : undefined,
+    tokens: i.inputTokens || i.outputTokens ? { input: i.inputTokens ?? 0, output: i.outputTokens ?? 0 } : undefined,
   };
+}
+
+/** The LLM service a stored answer's `llm/<service>` names; one this version doesn't know goes by its id. */
+function llmNameOf(engine: unknown): string | undefined {
+  const service = /^llm\/(.+)$/.exec(String(engine ?? ""))?.[1];
+  return service && (LLM_NAMES[service as LlmService] ?? service);
 }
 
 const STANDARD_ENDPOINT = /^collectibles\/v2\/((tcg|sport|comics|slab)_id|analyze)$/;

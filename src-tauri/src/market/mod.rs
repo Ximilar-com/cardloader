@@ -200,6 +200,8 @@ pub fn test_item(id_type: &str, game: &str) -> ItemDetail {
         market: None,
         price_note: None,
         calls: 1,
+        input_tokens: 0,
+        output_tokens: 0,
         analyzed_at: None,
         remote_id: None,
         ebay_sku: None,

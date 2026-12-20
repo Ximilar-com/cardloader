@@ -19,6 +19,7 @@ export default {
   tabs: {
     ximilar: "Ximilar API",
     models: "Local models",
+    llm: "LLM services",
     sessions: "New sessions",
     ebay: "Selling",
     scanner: "Scanner",
@@ -51,6 +52,21 @@ export default {
     title: "Local models",
     text: "Vision models that identify cards on this computer, free and offline. Larger models read the small print more reliably but are slower and need more memory; <b>⋯ → Compare with local model…</b> on a Ximilar session shows how each does on your cards. The chosen model is the one new sessions use.",
   },
+  llm: {
+    title: "LLM services",
+    text: "Identify, grade and crop cards with a model of OpenAI, Claude or OpenRouter, over its API and with your own key: choose <b>LLM service (API)</b> in New session. The cards’ pictures are sent to the service, and it bills your account per token.",
+    service: "New sessions start with",
+    key: "API key",
+    keyPlaceholder: "Paste your {service} API key",
+    getKey: "Get a key",
+    test: "Test key",
+    works: { one: "The key works: {count} model", other: "The key works: {count} models" },
+    model: "Default model",
+    modelHint: "Used unless a session names another.",
+    openrouterHint: "One key for the models of many companies.",
+    keySaved: "API key saved",
+    unsaved: "This key isn’t saved yet.",
+  },
   sessions: {
     identification: "Identification",
     identificationText: "What identifies the cards in new sessions. Each session keeps its choice.",
@@ -81,7 +97,11 @@ export default {
     runSetup: "Run setup again",
     agentTitle: "AI agent",
     agentText:
-      "Claude or another agent connected in AI agents reads each card from its pictures, and can price and crop the cards too. Grading uses Ximilar or the local model.",
+      "Claude or another agent connected in AI agents reads each card from its pictures, and can price, grade and crop the cards too. Grading uses Ximilar unless you choose the agent in New session’s Grade tab.",
+    llmTitle: "LLM service",
+    llmText:
+      "OpenAI, Claude or OpenRouter, with your own API key: a large model reads each card from its pictures, and can grade and crop it too. The service bills you per token; no prices or candidates.",
+    llmUses: "New sessions use {service} with {model}. <link>Change it in LLM services</link>",
   },
   scanner: {
     title: "Scanner",
@@ -143,7 +163,7 @@ export default {
     saveToStart: "Save to start it.",
     instructions: {
       label: "Your instructions",
-      hint: "Given to your agent with every card it identifies, prices or crops, in every session. A session can add its own.",
+      hint: "Given to your agent with every card it identifies, prices, grades or crops, in every session. A session can add its own.",
       placeholder:
         "e.g. Name a parallel only when the card’s finish or serial number shows it, as the set’s checklist names it (Green Wave, Blue Refractor), not by a colour of the design.",
     },

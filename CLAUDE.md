@@ -47,9 +47,11 @@ src-tauri/src/
   sync.rs         mirroring a session to Ximilar Cards Cloud (batches, images, PATCHed match corrections)
   db.rs           SQLite (rusqlite, one Mutex<Connection>); migrations/NNN_*.sql applied by PRAGMA user_version
   model.rs        serde types shared with the UI (camelCase on the wire)
-  settings.rs     settings.json + secrets (API token, eBay Cert ID and login) in the OS keychain (keyring)
+  settings.rs     settings.json + secrets (API token, eBay Cert ID and login, LLM services' keys) in the OS keychain
+                  (keyring)
   imaging.rs      decode, EXIF orientation, thumbnails/previews, JPEG/base64 for upload
-  crop.rs         a card cut out of its picture at four corners someone found (`Quad`, `cut`, `turned`)
+  crop.rs         a card cut out of its picture at four corners someone found (`Quad`, `cut`, `turned`), or a
+                  part of it (`part`)
   export.rs       CSV export: `CsvColumn`s chosen, ordered and renamed (`Headers`) in the export dialog
                   (`CsvExportDialog.tsx`; `settings.csv_columns`/`csv_headers`/`csv_folder` remember the last choice,
                   `AppState::export_csv`); the list is
@@ -78,9 +80,13 @@ src-tauri/src/
                   identify.rs (prompts, GBNF grammars, parsing), crop.rs (the corners question), compare.rs
                   (agreement with Ximilar), mod.rs
                   (LocalModels: status, downloads, the loaded model and the device it runs on)
+  llm/            LLM services over their APIs with the user's key (OpenAI, Claude, OpenRouter): mod.rs (`LlmClient`:
+                  requests, replies, tokens, errors, the services' models), schema.rs (the JSON an answer must be in,
+                  fields in order), tasks.rs (what is asked to identify, grade and crop, and reading the answers)
 src/
   lib/api.ts      TypeScript types + wrappers for every command and event
   lib/cardview.ts one Row/CardView shape for local items and Cards Cloud rows
+  lib/llm.ts      the LLM services' models, asked once per service and filtered as one is typed
   lib/demo.ts     mockIPC answers for `npm run dev` outside Tauri
   lib/setup.ts    first-run setup answers ↔ the default settings they become (only the settings are stored): one
                   kind of collectible (TCG, sport, comics) is the default "Identify as", several are Auto
@@ -204,7 +210,7 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   outside the app's folders (`tools::crop_folder`). The webview is served only the app's own folder
   (`assetProtocol.scope`), so `get_item` allows the folders of a card's crops (`commands::show_crops`); the folder
   picker allows a picked one too, but only until the app quits.
-- **Crops cut here** (`crop_engine` local or agent; `crate::crop`): someone else finds the card's four corners and
+- **Crops cut here** (`crop_engine` local, llm or agent; `crate::crop`): someone else finds the card's four corners and
   Cardloader cuts, inside the card's pass (no job, no poller, no token: `crops_by_ximilar` is what `uses_api` and the
   poller ask). A `Quad` is the corners as fractions of the picture, clockwise from the corner that becomes the
   cut's top-left, so corners found on a preview cut the full scan (`Runner::cut_and_save` → `cut_side` →
@@ -214,7 +220,7 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   in the user's folder, and nothing records which was turned (`mark_upright`'s `found` is lost on the next
   recognition), so `crop::turned` compares small grey copies of scan and preview and the corners are turned to the
   scan (`Quad::turned`). The stored record is `{"endpoint": "crop"` (`CUT_ENDPOINT`)`, "engine": "agent" |
-  "local/<id>", note | answers + seconds, "response": {"records": [{"_id", "corners", "turned"} | {"_id",
+  "local/<id>" | "llm/<service>", note | answers + seconds, "response": {"records": [{"_id", "corners", "turned"} | {"_id",
   "_status": {"text"}}]}}`; `cardview::cropLabelOf` counts a side with `_img_url` or `corners` as saved.
   `crop_level` is Ximilar's only (the dialogs hide it). **Local** (`local::crop`, `LocalModels::crop`,
   `Runner::crop_locally`): one question per picture for its corners in thousandths of the picture (the frame is
@@ -228,20 +234,21 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
 - **Each task by its own engine**: the New session dialog's "What to do" tiles (Identify, Prices, Grade, Crop:
   `tasksOf` / `withTasks` in `format.ts`) map onto `task`, `grading` and `save_crops` as before (Condition is a
   grading mode in the Grade tab; without Identify it is `task: condition`), and each chosen task gets a tab with its
-  engine: `engine` identifies (Ximilar, local, agent), `grade_engine` grades (Ximilar or local; `None` in older
-  sessions = `engine`, an agent never grades), `prices` (`Prices`: Ximilar's price statistics, which come only with
-  Ximilar's identification, eBay listings, or an agent; `None` = `price_stats`), `crop_engine` crops (Ximilar, local or
-  agent; `None` = Ximilar). One `local_model` serves every local task. Run checks: `uses_local` needs the model downloaded, `uses_ebay` the eBay
+  engine: `engine` identifies (Ximilar, local, LLM service, agent), `grade_engine` grades (the same four; `None` in older
+  sessions = `engine`, but Ximilar where an agent identifies: agents didn't grade then, and the dialog and
+  `create_session` still start there with Ximilar), `prices` (`Prices`: Ximilar's price statistics, which come only with
+  Ximilar's identification, eBay listings, or an agent; `None` = `price_stats`), `crop_engine` crops (the same
+  four; `None` = Ximilar). One `local_model` serves every local task, one `llm_service` and `llm_model` every LLM task. Run checks: `uses_local` needs the model downloaded, `uses_ebay` the eBay
   keyset. How many cards run at once is by engine, not by session (`Lanes`, see "A card's pass").
 - **A card's pass** (`Runner::recognize_item`): the stages its session has (`SessionOptions::stages`: identify,
   price, grade, crop; `run_stage` picks what does each by the options), in the order of `SessionOptions::pass`:
   identification first (a price needs the card known; grading and crops don't, but it is what the user waits
   for), then by how long a stage may hold the card up (`wait`): what answers at once (Ximilar, a plain eBay
-  search), then the local model's work, then what waits for an AI agent. So a grade is never held up behind an
+  search), then an LLM service (seconds), then the local model's work, then what waits for an AI agent. So a grade is never held up behind an
   agent's price. `stages()` stays the listed order (the shared cases, the UI); only the runner uses `pass()`, and
   `resume` / `add_to_cards` (`in_pass_order`) follow it. **Cards overlap** (`Lanes` in `runner.rs`): a card
   takes a place in the lane of what a stage needs only for that stage — `api` (Settings' parallel requests),
-  `local` (1), `ebay` (`EBAY_AT_ONCE`), none for an agent's wait — and the start the dispatcher gave it
+  `local` (1), `ebay` (`EBAY_AT_ONCE`), `llm` (`LLM_AT_ONCE`), none for an agent's wait — and the start the dispatcher gave it
   (`starts_at_once`: what the first stage's engine takes, `AGENT_BATCH` for an agent's) is given back when its
   first stage is done, at once for a card going on with a pass cut short. The next card is identified while this
   one is priced; identification runs ahead of slower stages without a bound, the cards parked between stages.
@@ -258,7 +265,7 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   `Db::requeue` (retry, Analyse again) is a pass from the start.
 - **Adding to finished cards** (`AppState::add_to_cards`, Tauri command and MCP tool `add_to_cards`; the dialog
   `AddToCards.tsx` from the session's ⋯ menu or the selection bar): prices (eBay or an agent; Ximilar's come only
-  with its identification, so they're refused), grading (Ximilar or local) or crops (Ximilar, local or an agent:
+  with its identification, so they're refused), grading or crops (each by Ximilar, local, an LLM service or an agent:
   `save_crops` with the crop engine, folder and file type given) for a session's identified, finished cards. The session takes the task on with that engine (its later cards get it too), `Db::add_stages` queues the
   cards owing the first stage with `items.only_stages` (migration 012) limiting the pass to those stages, and the
   queue is run (`analyse_queued`): no identification again, review and everything else kept. `Runner::can_run`
@@ -312,8 +319,8 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   Config" opens `%APPDATA%\Claude` regardless), so `targets` is the likeliest folder that exists plus every other
   that already has a configuration, and `add` writes them all. The places come from users' reports
   (anthropics/claude-code#26073), not from documentation.
-- **AI agent engine** (`Engine::Agent`, `SessionOptions::agent()`: identify task only; prices and crops are an
-  agent's by `prices` and `crop_engine`, and it never grades): the
+- **AI agent engine** (`Engine::Agent`, `SessionOptions::agent()`: identify task only; prices, grading and crops are
+  an agent's by `prices`, `grade_engine` and `crop_engine`): the
   worker that claimed a card registers a oneshot waiter (`Runner::agent_waits`, `identify_by_agent`) and waits; the
   MCP tools `next_cards_to_identify` (long-polls `Runner::agent_waiting`, returns the cards with their pictures,
   `pictures()` in `tools.rs`) and `identify_cards` (`Runner::answer_agent`) answer it. One card per call unless the
@@ -323,7 +330,7 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   then makes the pictures over their share again (`imaging::encode_within`: quality 85 → 75 → 65, then smaller,
   never under 512 px); the sizes said with the pictures are the ones sent. `get_card` fits its two the same way. Then it is
   `save_recognition` with confidence `agent` (`AGENT_CONFIDENCE`; raw `{"endpoint": "agent", certainty, note,
-  response}`), and grading through Ximilar as after any identification. `unidentified` fails the card with the note.
+  response}`), and the session's other stages as after any identification. `unidentified` fails the card with the note.
   Stop cancels the waits (cards back to `queued`); up to `AGENT_BATCH` cards wait at once. `SessionOptions::uses_api`
   (mirrored by `usesApi` in `format.ts`) says whether a session needs the token: an agent or local session that only
   identifies doesn't. Prompt `identify_session` in `mcp/prompts.rs`. Pricing by an agent (`prices: agent`) is the
@@ -337,9 +344,23 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   tool (`Handler::crop_answer`: the quad, the size's shape against the picture's, a card with a back needs `back`
   or `no_back` with why), because an answer handed over ends the wait; `uncropped` fails the crop with the note.
   The corners start at the card's own top-left, so the cut is upright however the card lies. `turn_item` refuses a
-  card waiting for its corners; prompt `crop_session`. **Several tasks for one agent**: a card goes from the
-  agent's identification to its price to its crop, each a wait of its own, so the agent must move between the
-  three loops. A tool with nothing of its own waiting says at once where cards do wait (`Handler::elsewhere`: "no
+  card waiting for its corners; prompt `crop_session`. Grading by an agent (`grade_engine: agent`,
+  `AgentTask::Grade`, `Runner::grade_by_agent`): `next_cards_to_grade` says per card what is asked (`grading`; the
+  scale's `conditions`) and once how to rate it (`gradingRules`), with pictures of 1536 px; `card_closeups` cuts
+  boxes, given in those pictures' pixels with their `size` as for crops, out of the full scan (`runner::open_scan`,
+  `crop::part`, enlarged by `imaging::enlarged_within`), since wear on a corner doesn't show at that size, and says
+  how many `scanPixels` each had; `grade_cards` takes ratings **by side** and never a grade: `local::grade::judge`,
+  which reads the local model's answers too, makes the card's from them (and an LLM service's), so the engines' grades mean the same.
+  It is checked in the tool (`Handler::grade_answer`: every rating the mode asks for, 1 to 10 rounded to half
+  points, a condition of the scale, `back` or `no_back` with why unless only centering is asked). Any picture of a card is
+  graded (the user's decision, after an agent refused a digital render as no physical card): there is no "can't be
+  judged" answer, `JUDGING_RULES` puts what the picture is in the note, and an answer without ratings is sent back;
+  `no_card`, for a picture without one, fails only the grading. The stored record is
+  `{"endpoint": <mode>, "engine": "agent", note, scale, response}` (`cardview.gradingNote` shows the note);
+  prompt `grade_session`; `counts.grade_stage` (cards in their grade stage, not
+  those waiting for Ximilar's result) is the session page's banner. **Several tasks for one agent**: a card goes
+  from the agent's identification to its price to its grade to its crop, each a wait of its own, so the agent must
+  move between the four loops. A tool with nothing of its own waiting says at once where cards do wait (`Handler::elsewhere`: "no
   card waits here now, but 1 card(s) wait for your price: call next_cards_to_price") instead of long-polling for
   cards that only come once those are answered, and every answer's `next` says the same (`after`). The session
   page's banners copy one prompt for all of the session's agent tasks (`agentTasksOf` in `format.ts` →
@@ -393,14 +414,44 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   (`listing::read_slab`; one that can't be read is refused, as it would keep the card from being listed) and stored
   in the slab columns like Ximilar's, so prices, titles and listings take the card as graded. The raw answer has
   none: `viewFromItem` shows the card's own.
+- **LLM services** (`Engine::Llm`, `crate::llm`; the user's wish, for identification, grading and crops):
+  `options.llm_service` (`LlmService`: openai, claude, openrouter) and `llm_model` ("" = `settings.llm`'s for that
+  service, so a default changed in Settings goes for sessions that named none) do all of a session's LLM tasks;
+  `uses_llm` / `usesLlm` says whether it has any. Keys are `Secret::LlmKey(service)`, set by `set_llm_key`, never in
+  settings.json or what agents read; `SettingsView.llm_keys` only says which are there. **One client for three**:
+  Claude's Messages API, and the Responses API for OpenAI and OpenRouter, both with the answer held to a JSON schema
+  (`llm::Schema` keeps the fields in the order given, which a `serde_json::Value` would sort; every field is required,
+  "" = can't tell). Claude's own SDK wasn't taken: it would be a second way of doing the same. A new model needs no
+  code but for `FALLBACK_MODELS` (Claude models whose requests may name `fallbacks`: a request the model declines is
+  answered by another, both billed and both counted) and `usable_models` (OpenAI's list doesn't say which models read
+  pictures, so they are picked by name; Claude's and OpenRouter's do). How hard a model thinks is left to its own
+  default. `failure_of` sorts refusals: no key, no credit, no such model stop the run (`Failure::Auth`), busy ones are
+  asked again after `Retry-After` and then pause the session as offline does, the rest fails the card; an answer that
+  takes over `TIMEOUT` isn't asked again, since both would be paid for. The key follows no redirects. **What is sent**:
+  the previews (`llm_pictures`, `tasks::*_EDGE`), never the scans, with no file names; README › "LLM services" tells
+  users what goes where, so a change to a question that sends something else changes that. A session's
+  `agent_instructions` aren't sent: they are the agent's. **Reading answers** (`tasks::identified`, `graded`,
+  `corners`): what can't be used is left out (a slab without a grade, a title too long), what is needed fails the card
+  with the model's note. Grades are made of the ratings by `local::grade::judge` as for the other two, corners are
+  pixels of the picture sent (`Quad::from_pixels`). Records: recognition `{"endpoint": "llm/<service>", model, usage,
+  images, certainty, note, answer, response}` with confidence `llm` (`LLM_CONFIDENCE`) and `calls` 0; grading and crop
+  `{"endpoint": <mode> | "crop", "engine": "llm/<service>", model, usage, answer, note, …}`. **Tokens**:
+  `items.input_tokens` / `output_tokens` (migration 025, `Db::add_tokens`) add up every answer, also a useless one and
+  one of an analysis since replaced, as the service bills them; `SessionCounts` sums them, and the session page and the
+  card's panel show them (`Tokens` in `StatusChip.tsx`). Money isn't shown: prices differ by model and change.
+  An LLM gives no prices; a session's come from eBay or an agent. In the UI: `LlmFields.tsx` (service and model, in the
+  New session and Add dialogs), its `LlmModelInput` (any id may be typed; `lib/llm.ts` reads the service's list once,
+  which is also Settings' "Test key"), and `Select`'s `useList`, the floating list both use. Keys typed in Settings wait
+  in `useUnsavedSettings.llmKeys` for the page's Save, like its other secrets.
 - **Titles written by who identifies** (`options.write_titles`; `SessionOptions::writes_titles` / `writesTitlesOf`:
-  agent or local identification only): the title becomes the card's own (`items.title`, `Db::save_title` right
+  agent, LLM or local identification only): the title becomes the card's own (`items.title`, `Db::save_title` right
   after `save_recognition`, which clears it) without touching review, `edited` or `picks`. **Agent**: a card in
   `next_cards_to_identify` says `writeTitle`, the result's `listingTitles` has the rules (`TITLE_RULES`) and the
   card its `titleTemplates` (`title_templates`, all of the user's), and `identify_cards` takes `listing_title`, checked in the tool (missing or over `MAX_TITLE`
   is refused and the card keeps waiting, since an answer handed over ends the wait). A session that doesn't ask
   still takes one, so a user can ask for titles in the prompt. The copied prompt says so
-  (`session.agentPrompt.withTitles`). **Local** (`local::title`, `LocalModels::write_title`): one more question
+  (`session.agentPrompt.withTitles`). **LLM service**: the same rules (`title::WRITING_RULES`, shared) in the
+  question and `listing_title` in the answer; one over `MAX_TITLE` is dropped, as nobody can be asked again. **Local** (`local::title`, `LocalModels::write_title`): one more question
   with the pictures, inside the identification's place in the lane and before the card is saved; what it answered
   is `recognition.title`, a failure leaves the automatic title. The grammar asks for the details before the
   title and lets the title run to 120 characters, so one that is too long shows instead of being cut. `written`
@@ -615,7 +666,8 @@ Events from Rust: `session-updated` (Session), `session-deleted` (id), `item-upd
   no distance or price, `calls = 0`, and `recognition.endpoint = "local/<model>"`; concurrency is 1.
   `real_model_scores_cards` scores a model on a labelled CSV (`CARDLOADER_TRUTH`, `CARDLOADER_BACKS=1`,
   `CARDLOADER_KIND=sport`).
-- **Local grading** (`local::grade`): one more generation per side after identification, stored in Ximilar's shape
+- **Local grading** (`local::grade`; its `judge` also makes the card's grade of an agent's ratings): one more
+  generation per side after identification, stored in Ximilar's shape
   (`records[0].grades`, `records[0]._objects[0].Condition`) so the UI reads both alike; the card takes the worse side.
   `condition_mode` names a scale (`tcgplayer`, `cardmarket`, `ebay_tcg`, `ebay_sport`; Ximilar gets `ebay` for both
   eBay ones). The stored record names its `scale`, and exports read the condition on it (`market::graded_condition`,
@@ -829,8 +881,13 @@ a scheduled listing on real eBay (no account that can publish was at hand: wheth
 it is sent, what a waiting listing's offer reads as, whether an update moves a scheduled listing's start or
 removing one ends it, and whether Seller Hub lists it under Scheduled are all unseen),
 the real local model (CI uses a fake `VisionModel`; see the opt-in tests above), how well a local model or an
-agent finds a card's corners (nothing measures the crops they give; the fake never runs the corners grammar), the
-`company`, `team` and `serial_number` keys of Ximilar's sports matches (seen in stored answers, in no documentation;
+agent finds a card's corners (nothing measures the crops they give; the fake never runs the corners grammar), how
+an agent grades (the user's agent graded a session of three and refused a digital picture, before it was told to
+grade any; nothing measures its ratings, and neither whether it asks for close-ups nor what it gives a digital
+picture now was seen), LLM services (no request was sent to OpenAI, Claude or OpenRouter with a key: requests, answers
+and errors are as their documentation shows them, and the tests check them against a mock; whether each default model
+takes the schemas, how well any of them identifies, grades or finds corners, and the tokens they report, are unseen;
+the UI was looked at in the browser demo, in English light and partly in German dark), the `company`, `team` and `serial_number` keys of Ximilar's sports matches (seen in stored answers, in no documentation;
 whether TCG matches have any is unknown), how well a local model tells a card's eBay listings from others (twelve
 made-up listings, see above), the listing titles agents write (a real Claude wrote three, before the rules gave an order and a chosen template was
 followed exactly; none has sent a `slab`) and

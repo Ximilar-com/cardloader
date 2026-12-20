@@ -20,6 +20,7 @@ const messages: Messages<typeof en> = {
   tabs: {
     ximilar: "Ximilar API",
     models: "ローカルモデル",
+    llm: "LLMサービス",
     sessions: "新しいセッション",
     ebay: "販売",
     scanner: "スキャナー",
@@ -52,6 +53,21 @@ const messages: Messages<typeof en> = {
     title: "ローカルモデル",
     text: "このパソコン上で無料・オフラインでカードを識別する画像認識モデルです。大きいモデルほど小さな文字を確実に読み取れますが、動作が遅く、より多くのメモリが必要です。Ximilarのセッションで<b>⋯ → ローカルモデルと比較…</b>を使うと、あなたのカードで各モデルの精度を確認できます。選択したモデルが新しいセッションで使われます。",
   },
+  llm: {
+    title: "LLMサービス",
+    text: "OpenAI、Claude、OpenRouterのモデルで、APIと自分のキーを使ってカードを識別、グレーディング、切り抜きします。「新しいセッション」で<b>LLMサービス（API）</b>を選んでください。カードの画像はサービスに送られ、料金はトークン単位であなたのアカウントに請求されます。",
+    service: "新しいセッションの最初のサービス",
+    key: "APIキー",
+    keyPlaceholder: "{service}のAPIキーを貼り付け",
+    getKey: "キーを取得",
+    test: "キーをテスト",
+    works: { other: "キーは有効です：モデル{count}件" },
+    model: "既定のモデル",
+    modelHint: "セッションで別のモデルを指定しないときに使います。",
+    openrouterHint: "1つのキーで多くの会社のモデルを使えます。",
+    keySaved: "APIキー保存済み",
+    unsaved: "このキーはまだ保存されていません。",
+  },
   sessions: {
     identification: "識別",
     identificationText: "新しいセッションでカードを識別する方法です。各セッションは選択した方法を保持します。",
@@ -82,7 +98,11 @@ const messages: Messages<typeof en> = {
     saveCrops: "切り抜いた画像も保存",
     agentTitle: "AIエージェント",
     agentText:
-      "「AIエージェント」で接続したClaudeなどが各カードを画像から読み取り、価格付けや切り抜きもできます。グレーディングはXimilarまたはローカルモデルを使います。",
+      "「AIエージェント」で接続したClaudeなどが各カードを画像から読み取り、価格付け、グレーディング、切り抜きもできます。グレーディングは、「新しいセッション」の「グレーディング」タブでエージェントを選ばない限りXimilarを使います。",
+    llmTitle: "LLMサービス",
+    llmText:
+      "OpenAI、Claude、OpenRouterを自分のAPIキーで使います。大規模モデルが各カードを画像から読み取り、グレーディングと切り抜きもできます。料金はサービスがトークン単位で請求します。価格や候補はありません。",
+    llmUses: "新しいセッションでは{service}の{model}を使います。<link>LLMサービスで変更</link>",
   },
   scanner: {
     title: "スキャナー",
@@ -144,7 +164,7 @@ const messages: Messages<typeof en> = {
     saveToStart: "保存すると開始します。",
     instructions: {
       label: "あなたの指示",
-      hint: "すべてのセッションで、エージェントが識別・価格付け・切り抜きをするカードごとに渡されます。セッションごとに指示を追加することもできます。",
+      hint: "すべてのセッションで、エージェントが識別・価格付け・グレーディング・切り抜きをするカードごとに渡されます。セッションごとに指示を追加することもできます。",
       placeholder:
         "例：パラレルは、カードの仕上げやシリアル番号から分かる場合だけ、セットのチェックリストの名前で書く（Green Wave、Blue Refractor）。デザインの色で判断しない。",
     },

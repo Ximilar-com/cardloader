@@ -73,6 +73,7 @@ const messages: Messages<typeof en> = {
   grading: {
     title: "그레이딩 · {endpoint}",
     fromCsv: "CSV에서",
+    agentNote: "AI 에이전트의 그레이딩: {note}",
     scale: "({mode} 기준)",
     scaleValue: "({mode} 기준, {value})",
     corners: "코너",
@@ -81,6 +82,7 @@ const messages: Messages<typeof en> = {
     centering: "센터링",
     centeringValues: "센터링 좌/우 {lr} · 상/하 {tb}",
     openImage: "{label} — 클릭하여 열기",
+    llmNote: "{service} 그레이딩: {note}",
   },
   candidates: {
     title: "다른 후보({count})",
@@ -106,6 +108,8 @@ const messages: Messages<typeof en> = {
   },
   agentCertainty: "에이전트 확신도: {certainty}",
   agentNote: "AI 에이전트: {note}",
+  llmCertainty: "확신도: {certainty}",
+  llmNote: "{service}: {note}",
   market: {
     title: "eBay 판매 중",
     search: "eBay 검색",

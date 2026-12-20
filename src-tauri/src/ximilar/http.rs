@@ -1,5 +1,6 @@
 //! The one HTTP client every Ximilar call goes through: auth, user agent, error classification, retries.
-//! The error classes and retries also serve the eBay client (`crate::ebay::client`).
+//! The error classes and retries also serve the eBay client (`crate::ebay::client`) and the LLM services
+//! (`crate::llm`).
 
 use std::future::Future;
 use std::time::Duration;
@@ -8,8 +9,13 @@ use reqwest::{Method, StatusCode};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
+use crate::llm::LlmError;
+use crate::model::LlmService;
+
 pub const USER_AGENT: &str = concat!("cardloader/", env!("CARGO_PKG_VERSION"));
 const MAX_ATTEMPTS: u32 = 5;
+/// The longest a service's `Retry-After` is waited for before the next try.
+const MAX_ASKED_WAIT: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum ApiError {
@@ -29,6 +35,11 @@ pub enum ApiError {
     NoEbayKeys,
     #[error("{0:?} is not a Cards Cloud id")]
     BadId(String),
+    #[error("no {} API key — add it in Settings → LLM services", .0.name())]
+    NoLlmKey(LlmService),
+    /// An LLM service refused a request or couldn't be reached; it says itself what that means.
+    #[error(transparent)]
+    Llm(#[from] LlmError),
 }
 
 /// What a failure means for the caller.
@@ -51,7 +62,11 @@ impl ApiError {
                 401..=403 => Failure::Auth,
                 _ => Failure::Reject,
             },
-            ApiError::NoToken | ApiError::NotConnected | ApiError::NoEbayKeys => Failure::Auth,
+            ApiError::NoToken
+            | ApiError::NotConnected
+            | ApiError::NoEbayKeys
+            | ApiError::NoLlmKey(_) => Failure::Auth,
+            ApiError::Llm(e) => e.failure,
             ApiError::Decode(_) | ApiError::Cancelled | ApiError::BadId(_) => Failure::Reject,
         }
     }
@@ -59,6 +74,15 @@ impl ApiError {
     pub fn status(&self) -> Option<u16> {
         match self {
             ApiError::Status { status, .. } => Some(*status),
+            ApiError::Llm(e) => e.status,
+            _ => None,
+        }
+    }
+
+    /// How long the service asked to be left alone, if it said.
+    fn retry_after(&self) -> Option<Duration> {
+        match self {
+            ApiError::Llm(e) => e.retry_after,
             _ => None,
         }
     }
@@ -180,7 +204,8 @@ impl XimilarClient {
     }
 }
 
-/// `call`, retried with exponential backoff while the failure is transient. Stops early on cancel.
+/// `call`, retried with exponential backoff (or after the wait the service asked for) while the failure is
+/// transient. Stops early on cancel.
 pub async fn retry<T, F, Fut>(
     label: &str,
     cancel: &CancellationToken,
@@ -200,9 +225,12 @@ where
         };
         match result {
             Err(e) if e.failure() == Failure::Retry && attempt < MAX_ATTEMPTS => {
-                tracing::warn!("{label}: {e} — retry {attempt}/{MAX_ATTEMPTS} in {delay:?}");
+                let wait = e
+                    .retry_after()
+                    .map_or(delay, |asked| asked.min(MAX_ASKED_WAIT).max(delay));
+                tracing::warn!("{label}: {e} — retry {attempt}/{MAX_ATTEMPTS} in {wait:?}");
                 tokio::select! {
-                    _ = tokio::time::sleep(delay) => {},
+                    _ = tokio::time::sleep(wait) => {},
                     _ = cancel.cancelled() => return Err(ApiError::Cancelled),
                 }
                 delay = (delay * 2).min(Duration::from_secs(30));

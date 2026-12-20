@@ -74,6 +74,7 @@ const messages: Messages<typeof en> = {
   grading: {
     title: "グレーディング · {endpoint}",
     fromCsv: "CSVから",
+    agentNote: "AIエージェントによるグレーディング：{note}",
     scale: "（{mode}スケール）",
     scaleValue: "（{mode}スケール、{value}）",
     corners: "コーナー",
@@ -82,6 +83,7 @@ const messages: Messages<typeof en> = {
     centering: "センタリング",
     centeringValues: "センタリング 左右 {lr} · 上下 {tb}",
     openImage: "{label} — クリックで開く",
+    llmNote: "{service}によるグレーディング：{note}",
   },
   candidates: {
     title: "ほかの候補（{count}）",
@@ -107,6 +109,8 @@ const messages: Messages<typeof en> = {
   },
   agentCertainty: "エージェントの確信度：{certainty}",
   agentNote: "AIエージェント：{note}",
+  llmCertainty: "確信度：{certainty}",
+  llmNote: "{service}：{note}",
   market: {
     title: "eBayの出品中",
     search: "eBayで検索",

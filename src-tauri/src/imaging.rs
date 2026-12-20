@@ -159,6 +159,19 @@ pub fn encode_bytes_within(
     )
 }
 
+/// A part of a picture as a base64 JPEG with a long edge of `long_edge`, enlarged to it when it is smaller, in at
+/// most `max_base64` characters: a close-up is looked at larger than its pixels.
+pub fn enlarged_within(
+    img: &DynamicImage,
+    long_edge: u32,
+    max_base64: usize,
+) -> Result<(String, (u32, u32))> {
+    within(
+        img.resize(long_edge, long_edge, FilterType::CatmullRom),
+        max_base64,
+    )
+}
+
 fn within(mut img: DynamicImage, max_base64: usize) -> Result<(String, (u32, u32))> {
     // Base64 writes three bytes as four characters.
     let max_bytes = max_base64 / 4 * 3;

@@ -1,13 +1,14 @@
-//! Grading and condition with the local model: what to ask about each side of a card, and how the answers
-//! become a grade and a condition.
+//! Grading and condition by someone who looks at each side of a card: the condition scales, what the local model
+//! is asked, how an AI agent or an LLM service is told to rate a side, and how what any of them says of the sides
+//! becomes the card's grade and condition (`judge`).
 //!
-//! Each side is asked one question, constrained by a llama.cpp grammar:
+//! The local model is asked one question per side, constrained by a llama.cpp grammar:
 //! - grade / centering: the four subgrades from 1 to 10 (half points allowed);
 //! - condition: one label of the chosen marketplace's scale.
 //!
 //! The card takes the worse side (corners, edges and surface wear show on either side; centering is the
 //! front's). The final grade is the subgrades' mean, capped one point above the weakest, as a grader's
-//! final grade is held down by the worst attribute. These are a small model's estimates, not a grader's.
+//! final grade is held down by the worst attribute. These are a model's estimates, not a grader's.
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -146,6 +147,19 @@ Rate each from 1 to 10: 10 = like new from a pack, 9 = nearly perfect, 8 = one t
 6 = light wear in several places, 5 = clear wear, 3 = heavy wear or a crease, 1 = badly damaged. \
 centering: 10 when the borders are equally wide on all sides, lower the more uneven they are.";
 
+/// How an AI agent or an LLM service rates a card's sides. Each step is spelled out, as for the local model
+/// (`GRADE_PROMPT`), so they all mean the same by a number; how the sides become the card's grade is `judge`'s.
+pub const GRADE_RULES: &str = "Rate the corners, edges and surface of each side from 1 to 10, half points allowed: 10 = \
+like new from a pack even up close; 9 = nearly perfect, a speck of whitening seen only up close; 8 = one tiny flaw; 7 = \
+minor wear at one or two places; 6 = light wear in several places; 5 = clear wear seen at a glance; 4 = heavy \
+whitening, rounded corners or deep scratches; 3 = heavy wear or a crease; 2 = several creases or a bend through the \
+card; 1 = badly damaged (torn, holed, water damage). Rate each on its own: a card with one bad corner can have a clean \
+surface.";
+pub const CENTERING_RULES: &str = "Rate centering by the borders: measure the left against the right one and the top \
+against the bottom one, in pixels, and take the more uneven pair. 10 = 55/45 or better, 9 = 60/40, 8 = 65/35, 7 = \
+70/30, 6 = 80/20, 5 = 85/15, lower beyond that. A card without borders: by how evenly its frame, text or design sits; \
+10 when nothing shows it off. The card's centering is its front's.";
+
 pub fn condition_prompt(scale: &Scale) -> String {
     let labels = scale
         .labels
@@ -185,6 +199,70 @@ pub fn condition_grammar(scale: &Scale) -> String {
         "root ::= \"{{\" space \"\\\"condition\\\"\" space \":\" space label space \"}}\"\nlabel ::= {labels}\n\
 space ::= | \" \" | \"\\n\"{{1,2}} [ \\t]{{0,20}}\n"
     )
+}
+
+/// What an AI agent or an LLM service says of one side: what the card asks for in `grading`.
+#[derive(Debug, Clone, Default, Deserialize, schemars::JsonSchema)]
+pub struct SideGrades {
+    /// For grading grade: 1 (worst) to 10, half points allowed, by the steps in gradingRules.
+    pub corners: Option<f64>,
+    /// For grading grade.
+    pub edges: Option<f64>,
+    /// For grading grade.
+    pub surface: Option<f64>,
+    /// For grading grade and centering, of the front: 1 to 10, half points allowed.
+    pub centering: Option<f64>,
+    /// For grading condition: one of the card's conditions, by its label.
+    pub condition: Option<String>,
+}
+
+/// What an AI agent or an LLM service says of one side, as `judge` reads it: everything `mode` asks for, within the
+/// scale. A rating left out is an error, not the lowest grade.
+pub fn side_judged(
+    side: &str,
+    given: &SideGrades,
+    mode: GradingMode,
+    scale: &Scale,
+) -> Result<Value, String> {
+    if mode == GradingMode::Condition {
+        let label = given.condition.as_deref().unwrap_or_default().trim();
+        let known = scale
+            .labels
+            .iter()
+            .map(|(known, ..)| *known)
+            .find(|known| known.eq_ignore_ascii_case(label));
+        return known
+            .map(|label| json!({"condition": label}))
+            .ok_or_else(|| {
+                let labels: Vec<&str> = scale.labels.iter().map(|(label, ..)| *label).collect();
+                format!(
+                    "{side}: condition is one of {} ({})",
+                    labels.join(", "),
+                    scale.name
+                )
+            });
+    }
+    let all = [
+        ("corners", given.corners),
+        ("edges", given.edges),
+        ("surface", given.surface),
+        ("centering", given.centering),
+    ];
+    let mut judged = json!({});
+    for (what, rating) in all {
+        // The card's centering is its front's: the back's is kept when given, and not asked for.
+        let needed = match what {
+            "centering" => side == "front",
+            _ => mode != GradingMode::Centering,
+        };
+        match rating {
+            Some(v) if (1.0..=10.0).contains(&v) => judged[what] = json!((v * 2.0).round() / 2.0),
+            Some(v) => return Err(format!("{side}: {what} is a number from 1 to 10, not {v}")),
+            None if needed => return Err(format!("{side}: rate its {what} from 1 to 10")),
+            None => {}
+        }
+    }
+    Ok(judged)
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
@@ -244,10 +322,10 @@ pub fn condition_of(scale: &Scale, grade: f64) -> &'static str {
         .unwrap_or_default()
 }
 
-/// The result of local grading, in the shape the app reads from Ximilar's (`records[0].grades`, the condition
+/// A card's grading from its sides, in the shape the app reads from Ximilar's (`records[0].grades`, the condition
 /// in `records[0]._objects[0].Condition`).
 #[derive(Debug, Clone, PartialEq)]
-pub struct LocalGrading {
+pub struct CardGrading {
     pub grade: Option<f64>,
     pub condition: Option<String>,
     pub raw: Value,
@@ -260,15 +338,22 @@ fn json_object(text: &str) -> Result<Value, String> {
         .map_err(|e| format!("the model's answer is not valid JSON: {e}"))
 }
 
-/// Reads the answers for each side (front first) into a grade or a condition.
-pub fn parse(mode: GradingMode, scale: &Scale, answers: &[String]) -> Result<LocalGrading, String> {
-    if answers.is_empty() {
-        return Err("no image to grade".into());
-    }
-    let parsed = answers
+/// Reads the local model's answers for each side (front first) into a grade or a condition.
+pub fn parse(mode: GradingMode, scale: &Scale, answers: &[String]) -> Result<CardGrading, String> {
+    let sides = answers
         .iter()
         .map(|a| json_object(a))
         .collect::<Result<Vec<_>, _>>()?;
+    judge(mode, scale, sides)
+}
+
+/// The card's grade or condition from what was said of each side (front first): `corners`, `edges`, `surface` and
+/// `centering` from 1 to 10, or a `condition` of the scale. One rule for the local model, an AI agent
+/// and an LLM service, so their grades compare.
+pub fn judge(mode: GradingMode, scale: &Scale, sides: Vec<Value>) -> Result<CardGrading, String> {
+    if sides.is_empty() {
+        return Err("no image to grade".into());
+    }
     match mode {
         GradingMode::Condition => {
             // The worse side, by its place on the scale.
@@ -276,45 +361,45 @@ pub fn parse(mode: GradingMode, scale: &Scale, answers: &[String]) -> Result<Loc
                 let label = v["condition"].as_str().unwrap_or_default();
                 scale.labels.iter().position(|(l, _, _)| *l == label)
             };
-            let worst = parsed
+            let worst = sides
                 .iter()
                 .filter_map(rank)
                 .max()
-                .ok_or("the model gave no condition")?;
+                .ok_or("no condition was given")?;
             let label = scale.labels[worst].0;
-            Ok(LocalGrading {
+            Ok(CardGrading {
                 grade: None,
                 condition: Some(label.into()),
                 raw: json!({"records": [{
                     "_id": "card",
                     "_objects": [{"Condition": [{"label": label, "mode": scale.name}]}],
-                }], "sides": parsed}),
+                }], "sides": sides}),
             })
         }
         _ => {
-            let sides = parsed
+            let rated = sides
                 .iter()
                 .map(|v| serde_json::from_value::<Subgrades>(v.clone()).map(Subgrades::clamped))
                 .collect::<Result<Vec<_>, _>>()
-                .map_err(|e| format!("the model's grades are incomplete: {e}"))?;
-            let card = Subgrades::card(&sides);
+                .map_err(|e| format!("the grades are incomplete: {e}"))?;
+            let card = Subgrades::card(&rated);
             if mode == GradingMode::Centering {
-                return Ok(LocalGrading {
+                return Ok(CardGrading {
                     grade: Some(card.centering),
                     condition: None,
                     raw: json!({"records": [{"_id": "card", "grades": {"centering": card.centering}}],
-                                "sides": parsed}),
+                                "sides": sides}),
                 });
             }
             let fin = card.final_grade();
             let condition = condition_of(scale, fin);
-            Ok(LocalGrading {
+            Ok(CardGrading {
                 grade: Some(fin),
                 condition: Some(condition.into()),
                 raw: json!({"records": [{"_id": "card", "grades": {
                     "corners": card.corners, "edges": card.edges, "surface": card.surface,
                     "centering": card.centering, "final": fin, "condition": condition,
-                }}], "sides": parsed}),
+                }}], "sides": sides}),
             })
         }
     }
@@ -396,6 +481,20 @@ mod tests {
             g.raw["records"][0]["_objects"][0]["Condition"][0]["mode"],
             "TCGplayer"
         );
+    }
+
+    /// An AI agent rates what it sees: a back without centering doesn't count as an uncentered one.
+    #[test]
+    fn judges_sides_without_the_backs_centering() {
+        let sides = vec![
+            json!({"corners": 9.5, "edges": 9.5, "surface": 10, "centering": 9}),
+            json!({"corners": 9, "edges": 9.5, "surface": 9.5}),
+        ];
+        let g = judge(GradingMode::Grade, scale("tcgplayer"), sides.clone()).unwrap();
+        // (9 + 9.5 + 9.5 + 9) / 4 = 9.25, down to the half point.
+        assert_eq!(g.grade, Some(9.0));
+        assert_eq!(g.raw["sides"], json!(sides), "kept as they were said");
+        assert!(judge(GradingMode::Grade, scale("tcgplayer"), vec![]).is_err());
     }
 
     #[test]

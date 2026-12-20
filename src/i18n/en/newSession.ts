@@ -15,6 +15,7 @@ export default {
   createAndRun: "Create & run",
   needsToken: "Set your Ximilar API token in Settings before running a session.",
   needsModel: "Download a local model in Settings before running this session.",
+  needsLlmKey: "Add your {service} API key in Settings before running this session.",
   editNote:
     "Changes apply to the cards analysed from now on. Cards already analysed keep their results; use <b>Duplicate</b> to analyse the same source again with other settings.",
   name: "Name",
@@ -52,6 +53,7 @@ export default {
   cost: {
     local: "identified on this computer, no API calls",
     localGrade: "graded on this computer, no API calls",
+    agentGrade: "graded by your AI agent, no API calls",
     none: "no API calls",
     calls: { one: "about {count} API call", other: "about {count} API calls" },
     callsCloud: { one: "about {count} API call for Cards Cloud", other: "about {count} API calls for Cards Cloud" },
@@ -60,6 +62,11 @@ export default {
       other: "about {count} API calls (Magic AI may add more)",
     },
     agent: "identified by your AI agent, no API calls",
+    llm: "no Ximilar API calls; {service} bills the tokens",
+    callsLlm: {
+      one: "about {count} Ximilar API call, plus {service}’s tokens",
+      other: "about {count} Ximilar API calls, plus {service}’s tokens",
+    },
   },
   scanner: {
     label: "Scanner",
@@ -112,6 +119,10 @@ export default {
       "The small LFM models can’t: they make up serial numbers and grades. Choose a Qwen3.5 or Gemma 4 model above.",
     templateMakes:
       "The title template chosen below makes the titles exactly, from what your agent reads. Choose Default to have the agent write them.",
+    llmHint:
+      "{service} also writes each card’s listing title, with what buyers search for: the parallel and its colour, an autograph, the serial number, RC. It is saved on the card, and eBay, Whatnot, Shopify and the CSV export use it.",
+    llmTemplateMakes:
+      "The title template chosen below makes the titles exactly, from what {service} reads. Choose Default to have {service} write them.",
   },
   titleTemplate: {
     label: "Title template",
@@ -122,6 +133,7 @@ export default {
     agentNote: "Your agent keeps this order and your own words, and adds what is missing.",
     localNote: "The model writes the titles itself. The template makes those it can’t write.",
     exactNote: "The template is followed exactly, with the details the model sees on the card.",
+    llmNote: "{service} keeps this order and your own words, and adds what is missing.",
   },
   identifyAs: "Identify as",
   grading: "Grading",
@@ -244,6 +256,19 @@ export default {
     placeholder: "e.g. 2024 Topps Chrome: tell Wave, Lava and Shimmer refractors apart by their background.",
   },
   agentHint: "Claude or another agent connected over MCP",
+  llm: {
+    hint: "OpenAI, Claude or OpenRouter, with your API key",
+    service: "Service",
+    noKey: "no API key",
+    fromSettings: "{model} (from Settings)",
+    showModels: "Show the service’s models",
+    note: "{service} gets each card’s pictures over its API, with your key, and reads the name, set, number and year. It bills you per token. No prices or other candidates.",
+    backHint:
+      "Pairs each card’s front and back and sends both: sports cards print the card number, year and set on the back. On by default for sport cards. More tokens per card.",
+    gradeNote:
+      "{service} rates each side of a card, and Cardloader works out the card’s grade. It is an estimate from pictures, not a grading company’s grade.",
+    shared: "This session’s LLM tasks share one service and model.",
+  },
   whatToDo: "What to do",
   tasks: {
     identify: "Identify",
@@ -287,7 +312,10 @@ export default {
   },
   needsEbay: "Add your eBay keyset in Settings so Cardloader can search eBay’s listings for prices.",
   needsAgentsPrices: "Turn on AI agents, with “Run and review”, in Settings so your agent can price the cards.",
+  needsAgentsGrade: "Turn on AI agents, with “Run and review”, in Settings so your agent can grade the cards.",
   needsAgentsCrop: "Turn on AI agents, with “Run and review”, in Settings so your agent can crop the cards.",
+  agentGradeNote:
+    "Your AI agent rates each side of a card, and Cardloader works out the card’s grade: ask it, e.g. in Claude, to grade the cards of this session in Cardloader. It is an estimate from pictures, not a grading company’s grade.",
   gradeWhat: "What to grade",
   sameModel: "The same model identifies the cards.",
   cropNotes: {
@@ -296,6 +324,7 @@ export default {
       "The model on this computer finds each card’s corners, and Cardloader cuts the card out and straightens it. No API calls; how well the cut fits depends on the model.",
     agent:
       "Your AI agent finds each card’s corners, and Cardloader cuts the card out and straightens it: ask it, e.g. in Claude, to crop the cards of this session in Cardloader.",
+    llm: "{service} finds each card’s corners, and Cardloader cuts the card out and straightens it. How well the cut fits depends on the model.",
   },
   missing: {
     csv: "Choose the CSV file to import.",

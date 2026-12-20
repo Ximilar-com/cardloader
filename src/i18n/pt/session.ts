@@ -32,6 +32,9 @@ const messages: Messages<typeof en> = {
     cropping: "{count} recortando",
     pricing: "{count} precificando",
     waitingForAgent: "{count} aguardando o agente de IA",
+    tokens: { one: "{count} token", other: "{count} tokens" },
+    tokensTitle:
+      "Tokens que o serviço de LLM processou para estas cartas: {input} lidos (perguntas e imagens), {output} escritos",
   },
   cloud: {
     notSynced: "Cards Cloud: não sincronizada",
@@ -268,17 +271,37 @@ const messages: Messages<typeof en> = {
       "Identifique as cartas da sessão {name} (id {id}) do Cardloader via MCP, e continue até que nenhuma carta espere por você.",
     price:
       "Defina o preço das cartas da sessão {name} (id {id}) do Cardloader via MCP, e continue até que nenhuma carta espere por você.",
+    grade:
+      "Gradue as cartas da sessão {name} (id {id}) do Cardloader via MCP, e continue até que nenhuma carta espere por você.",
     crop: "Recorte as cartas da sessão {name} (id {id}) do Cardloader via MCP, e continue até que nenhuma carta espere por você.",
     identifyPrice:
       "Identifique as cartas da sessão {name} (id {id}) do Cardloader e defina o preço delas via MCP, e continue até que nenhuma carta espere por você.",
+    identifyGrade:
+      "Identifique e gradue as cartas da sessão {name} (id {id}) do Cardloader via MCP, e continue até que nenhuma carta espere por você.",
     identifyCrop:
       "Identifique e recorte as cartas da sessão {name} (id {id}) do Cardloader via MCP, e continue até que nenhuma carta espere por você.",
+    priceGrade:
+      "Defina o preço das cartas da sessão {name} (id {id}) do Cardloader e gradue-as via MCP, e continue até que nenhuma carta espere por você.",
     priceCrop:
       "Defina o preço das cartas da sessão {name} (id {id}) do Cardloader e recorte-as via MCP, e continue até que nenhuma carta espere por você.",
+    gradeCrop:
+      "Gradue e recorte as cartas da sessão {name} (id {id}) do Cardloader via MCP, e continue até que nenhuma carta espere por você.",
+    identifyPriceGrade:
+      "Identifique as cartas da sessão {name} (id {id}) do Cardloader, defina o preço delas e gradue-as via MCP, e continue até que nenhuma carta espere por você.",
     identifyPriceCrop:
       "Identifique as cartas da sessão {name} (id {id}) do Cardloader, defina o preço delas e recorte-as via MCP, e continue até que nenhuma carta espere por você.",
+    identifyGradeCrop:
+      "Identifique, gradue e recorte as cartas da sessão {name} (id {id}) do Cardloader via MCP, e continue até que nenhuma carta espere por você.",
+    priceGradeCrop:
+      "Defina o preço das cartas da sessão {name} (id {id}) do Cardloader, gradue-as e recorte-as via MCP, e continue até que nenhuma carta espere por você.",
+    identifyPriceGradeCrop:
+      "Identifique as cartas da sessão {name} (id {id}) do Cardloader, defina o preço delas, gradue-as e recorte-as via MCP, e continue até que nenhuma carta espere por você.",
     withTitles: "{prompt} Escreva também o título do anúncio de cada carta.",
     copy: "Copiar o prompt",
+  },
+  agentGrading: {
+    one: "<b>{count} carta</b> aguarda seu agente de IA graduá-la. Peça a ele, ex. no Claude: “{prompt}”",
+    other: "<b>{count} cartas</b> aguardam seu agente de IA graduá-las. Peça a ele, ex. no Claude: “{prompt}”",
   },
   agentCropping: {
     one: "<b>{count} carta</b> aguarda seu agente de IA encontrar os cantos dela. Peça a ele, ex. no Claude: “{prompt}”",

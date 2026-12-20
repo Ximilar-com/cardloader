@@ -608,7 +608,7 @@ impl LocalModels {
         sides: &[PathBuf],
         mode: GradingMode,
         scale: &'static grade::Scale,
-    ) -> Result<grade::LocalGrading> {
+    ) -> Result<grade::CardGrading> {
         let spec =
             catalog::find(id).ok_or_else(|| Error::msg(format!("unknown local model {id}")))?;
         let edge = spec.profile.card_long_edge;

@@ -88,14 +88,14 @@ export default function StatusChip({
 export function ConfidenceChip({ value }: { value: string | null }) {
   const t = useT();
   if (!value) return <span className="text-faint">—</span>;
-  // Neither has a match score: a neutral chip says who read the card.
-  if (value === "local" || value === "agent")
+  // None of them has a match score: a neutral chip says who read the card.
+  if (value === "local" || value === "agent" || value === "llm")
     return (
       <Tip
         className="rounded bg-slate-100 px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-        text={t(value === "local" ? "status.confidence.localTitle" : "status.confidence.agentTitle")}
+        text={t(`status.confidence.${value}Title`)}
       >
-        {t(value === "local" ? "status.confidence.local" : "status.confidence.agent")}
+        {t(`status.confidence.${value}`)}
       </Tip>
     );
   const style =
@@ -106,6 +106,16 @@ export function ConfidenceChip({ value }: { value: string | null }) {
         : "text-red-700 bg-red-50 dark:bg-red-950 dark:text-red-300";
   const label = value === "high" || value === "medium" || value === "low" ? t(`status.confidence.${value}`) : value;
   return <span className={clsx("rounded px-1.5 py-0.5 text-2xs font-medium capitalize", style)}>{label}</span>;
+}
+
+/** The tokens an LLM service processed for a card or a session; its tip says how many were read and written. */
+export function Tokens({ input, output, className }: { input: number; output: number; className?: string }) {
+  const t = useT();
+  return (
+    <Tip text={t("session.progress.tokensTitle", { input, output })} className={className}>
+      {t("session.progress.tokens", { count: input + output })}
+    </Tip>
+  );
 }
 
 export function PickedChip() {

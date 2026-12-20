@@ -20,6 +20,7 @@ const messages: Messages<typeof en> = {
   tabs: {
     ximilar: "Ximilar API",
     models: "로컬 모델",
+    llm: "LLM 서비스",
     sessions: "새 세션",
     ebay: "판매",
     scanner: "스캐너",
@@ -52,6 +53,21 @@ const messages: Messages<typeof en> = {
     title: "로컬 모델",
     text: "이 컴퓨터에서 무료로, 오프라인으로 카드를 식별하는 비전 모델입니다. 큰 모델일수록 작은 글씨를 더 잘 읽지만 느리고 메모리를 더 많이 사용합니다. Ximilar 세션에서 <b>⋯ → 로컬 모델과 비교…</b>를 사용하면 각 모델이 내 카드를 얼마나 잘 읽는지 볼 수 있습니다. 선택한 모델이 새 세션에 사용됩니다.",
   },
+  llm: {
+    title: "LLM 서비스",
+    text: "OpenAI, Claude, OpenRouter의 모델로 API와 내 키를 사용해 카드를 식별, 그레이딩하고 자릅니다. 새 세션에서 <b>LLM 서비스(API)</b>를 선택하세요. 카드 이미지는 서비스로 전송되며, 요금은 토큰 단위로 내 계정에 청구됩니다.",
+    service: "새 세션의 시작 서비스",
+    key: "API 키",
+    keyPlaceholder: "{service} API 키를 붙여 넣으세요",
+    getKey: "키 받기",
+    test: "키 테스트",
+    works: { other: "키가 작동합니다: 모델 {count}개" },
+    model: "기본 모델",
+    modelHint: "세션에서 다른 모델을 지정하지 않으면 사용됩니다.",
+    openrouterHint: "키 하나로 여러 회사의 모델을 사용합니다.",
+    keySaved: "API 키 저장됨",
+    unsaved: "이 키는 아직 저장되지 않았습니다.",
+  },
   sessions: {
     identification: "식별",
     identificationText: "새 세션에서 카드를 식별하는 방법입니다. 각 세션은 선택한 방법을 유지합니다.",
@@ -82,7 +98,11 @@ const messages: Messages<typeof en> = {
     saveCrops: "잘라낸 이미지도 저장",
     agentTitle: "AI 에이전트",
     agentText:
-      "AI 에이전트에서 연결한 Claude 등이 이미지로 카드를 읽고, 가격 책정과 자르기도 할 수 있습니다. 그레이딩은 Ximilar 또는 로컬 모델을 사용합니다.",
+      "AI 에이전트에서 연결한 Claude 등이 이미지로 카드를 읽고, 가격 책정, 그레이딩, 자르기도 할 수 있습니다. 그레이딩은 새 세션의 그레이딩 탭에서 에이전트를 고르지 않으면 Ximilar를 사용합니다.",
+    llmTitle: "LLM 서비스",
+    llmText:
+      "OpenAI, Claude 또는 OpenRouter를 내 API 키로 사용합니다. 대형 모델이 이미지로 각 카드를 읽고, 그레이딩과 자르기도 할 수 있습니다. 요금은 서비스가 토큰 단위로 청구합니다. 가격과 후보는 없습니다.",
+    llmUses: "새 세션은 {service}의 {model} 모델을 사용합니다. <link>LLM 서비스에서 변경</link>",
   },
   scanner: {
     title: "스캐너",
@@ -143,7 +163,7 @@ const messages: Messages<typeof en> = {
     saveToStart: "저장하면 시작됩니다.",
     instructions: {
       label: "내 지시사항",
-      hint: "모든 세션에서 에이전트가 식별, 가격 책정 또는 자르기를 하는 카드마다 함께 전달됩니다. 세션마다 지시사항을 더할 수 있습니다.",
+      hint: "모든 세션에서 에이전트가 식별, 가격 책정, 그레이딩 또는 자르기를 하는 카드마다 함께 전달됩니다. 세션마다 지시사항을 더할 수 있습니다.",
       placeholder:
         "예: 패럴렐은 카드의 마감이나 시리얼 번호로 보일 때만, 세트 체크리스트의 이름으로 쓰세요(Green Wave, Blue Refractor). 디자인의 색으로 정하지 마세요.",
     },

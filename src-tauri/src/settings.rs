@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
 use crate::model::{
-    CropFormat, Engine, GradingMode, IdMode, Pairing, SavedView, ScanSettings, SourceKind, Task,
-    TitleTemplate,
+    known_llm_service, CropFormat, Engine, GradingMode, IdMode, LlmService, Pairing, SavedView,
+    ScanSettings, SourceKind, Task, TitleTemplate,
 };
 
 pub const DEFAULT_API_BASE: &str = "https://api.ximilar.com";
@@ -31,6 +31,8 @@ pub enum Secret {
     ImgbbKey,
     /// What AI agents send to the MCP server (`Authorization: Bearer …`).
     McpToken,
+    /// The user's API key of an LLM service.
+    LlmKey(LlmService),
 }
 
 impl Secret {
@@ -41,6 +43,9 @@ impl Secret {
             Secret::EbayRefresh => "ebay-refresh-token",
             Secret::ImgbbKey => "imgbb-api-key",
             Secret::McpToken => "mcp-token",
+            Secret::LlmKey(LlmService::OpenAi) => "openai-api-key",
+            Secret::LlmKey(LlmService::Claude) => "claude-api-key",
+            Secret::LlmKey(LlmService::OpenRouter) => "openrouter-api-key",
         }
     }
 }
@@ -92,6 +97,8 @@ pub struct Settings {
     /// Where local models run: "" = the best GPU there is (else the CPU), "cpu", or a GPU's llama.cpp name
     /// ("Vulkan1"). See `local::Device`.
     pub local_device: String,
+    /// The LLM services asked over their APIs (the keys are secrets).
+    pub llm: LlmSettings,
     pub ebay: EbaySettings,
     /// The user's listing title templates, the first that fits a card first; none = the built-in titles. Not
     /// eBay's alone: Whatnot and Shopify take the same title.
@@ -162,6 +169,58 @@ impl Default for EbaySettings {
             return_policy_id: String::new(),
             location_key: String::new(),
             username: None,
+        }
+    }
+}
+
+/// The LLM services that can identify, grade and crop cards: the one new sessions start with, and each one's model.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LlmSettings {
+    #[serde(deserialize_with = "known_llm_service")]
+    pub service: LlmService,
+    pub openai_model: String,
+    pub claude_model: String,
+    pub openrouter_model: String,
+    /// Replaces the services' hosts in tests. Never read from a file: the keys would go wherever it says.
+    #[serde(skip)]
+    pub api_base: String,
+}
+
+impl Default for LlmSettings {
+    fn default() -> Self {
+        LlmSettings {
+            service: LlmService::default(),
+            openai_model: "gpt-6.2-sol".into(),
+            claude_model: "claude-opus-5-5".into(),
+            openrouter_model: "google/gemini-3.8-flash".into(),
+            api_base: String::new(),
+        }
+    }
+}
+
+impl LlmSettings {
+    /// The model a service is asked with unless a session names another.
+    pub fn model(&self, service: LlmService) -> &str {
+        match service {
+            LlmService::OpenAi => &self.openai_model,
+            LlmService::Claude => &self.claude_model,
+            LlmService::OpenRouter => &self.openrouter_model,
+        }
+    }
+
+    /// Trimmed; an emptied model is the one Cardloader starts with.
+    fn normalized(self) -> Self {
+        let start = LlmSettings::default();
+        let or = |model: String, start: String| match model.trim() {
+            "" => start,
+            model => model.to_string(),
+        };
+        LlmSettings {
+            openai_model: or(self.openai_model, start.openai_model),
+            claude_model: or(self.claude_model, start.claude_model),
+            openrouter_model: or(self.openrouter_model, start.openrouter_model),
+            ..self
         }
     }
 }
@@ -253,6 +312,7 @@ impl Default for Settings {
             engine: Engine::Ximilar,
             local_model: crate::local::catalog::DEFAULT_MODEL.into(),
             local_device: String::new(),
+            llm: LlmSettings::default(),
             ebay: EbaySettings::default(),
             titles: Vec::new(),
             csv_columns: Vec::new(),
@@ -280,6 +340,8 @@ pub struct SettingsView {
     pub ebay_cert_set: bool,
     pub ebay_connected: bool,
     pub imgbb_key_set: bool,
+    /// The LLM services there is an API key for.
+    pub llm_keys: Vec<LlmService>,
     /// eBay listings can be searched: a keyset (App ID and Cert ID) or `EBAY_APP_ID`.
     pub ebay_search: bool,
 }
@@ -347,6 +409,10 @@ impl SettingsStore {
             ebay_cert_set: self.secret(Secret::EbayCert).is_some(),
             ebay_connected: self.secret(Secret::EbayRefresh).is_some(),
             imgbb_key_set: self.secret(Secret::ImgbbKey).is_some(),
+            llm_keys: LlmService::ALL
+                .into_iter()
+                .filter(|s| self.secret(Secret::LlmKey(*s)).is_some())
+                .collect(),
             ebay_search: crate::ebay::browse::available(self),
         }
     }
@@ -367,6 +433,9 @@ impl SettingsStore {
         new.ebay.app_id = new.ebay.app_id.trim().to_string();
         new.ebay.ru_name = new.ebay.ru_name.trim().to_string();
         new.ebay.api_base = new.ebay.api_base.trim().trim_end_matches('/').to_string();
+        new.llm = new.llm.normalized();
+        // Not the UI's to know: it would come back empty.
+        new.llm.api_base = guard.llm.api_base.clone();
         new.titles = crate::ebay::title::normalized(new.titles);
         let disconnect = guard.ebay.other_account(&new.ebay);
         new.ebay.username = if disconnect {
@@ -660,6 +729,54 @@ mod tests {
 
         let reloaded = SettingsStore::load(dir.path().join("s.json"));
         assert_eq!(reloaded.get().fallback_secrets.len(), 1);
+    }
+
+    #[test]
+    fn llm_keys_and_models() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.json");
+        let store = SettingsStore::for_test(path.clone(), Settings::default(), "tok");
+        assert!(store.view().llm_keys.is_empty());
+        store
+            .set_secret(Secret::LlmKey(LlmService::Claude), " key-of-claude ")
+            .unwrap();
+        // The UI learns which services have a key, never the key.
+        let view = store.view();
+        assert_eq!(view.llm_keys, [LlmService::Claude]);
+        let shown = serde_json::to_string(&view).unwrap();
+        assert!(!shown.contains("key-of-claude"), "{shown}");
+        assert_eq!(
+            store.secret(Secret::LlmKey(LlmService::Claude)).as_deref(),
+            Some("key-of-claude")
+        );
+        assert_eq!(store.secret(Secret::LlmKey(LlmService::OpenAi)), None);
+
+        let mut edited = view.settings;
+        edited.llm.service = LlmService::Claude;
+        edited.llm.openai_model = " gpt-5.5 ".into();
+        edited.llm.claude_model = " ".into();
+        edited.llm.api_base = "https://elsewhere.example".into();
+        store.update(edited).unwrap();
+        let llm = store.get().llm;
+        assert_eq!(llm.model(LlmService::OpenAi), "gpt-5.5");
+        assert_eq!(
+            llm.model(LlmService::Claude),
+            LlmSettings::default().claude_model,
+            "emptied = the one to start with"
+        );
+        assert_eq!(llm.api_base, "", "keys go to the services only");
+        store
+            .set_secret(Secret::LlmKey(LlmService::Claude), "")
+            .unwrap();
+        assert!(store.view().llm_keys.is_empty());
+
+        // A service of a newer version doesn't lose the other settings.
+        std::fs::write(&path, r#"{"concurrency": 2, "llm": {"service": "other"}}"#).unwrap();
+        let read = SettingsStore::load(path).get();
+        assert_eq!(
+            (read.concurrency, read.llm.service),
+            (2, LlmService::OpenAi)
+        );
     }
 
     #[test]

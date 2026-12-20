@@ -57,6 +57,19 @@ pub fn list() -> Vec<Prompt> {
         )
         .with_title("Price cards yourself"),
         Prompt::new(
+            "grade_session",
+            Some("Grade the cards yourself from their pictures: you rate each side, Cardloader works out the grade"),
+            Some(vec![
+                PromptArgument::new("path")
+                    .with_description("A folder of card images for a new session; empty to grade a running one")
+                    .with_required(false),
+                PromptArgument::new("session")
+                    .with_description("A running session whose cards wait for your grades; empty for any")
+                    .with_required(false),
+            ]),
+        )
+        .with_title("Grade cards yourself"),
+        Prompt::new(
             "crop_session",
             Some("Find each card in its pictures yourself: Cardloader cuts it out at the corners you give"),
             Some(vec![
@@ -87,6 +100,7 @@ pub fn get(name: &str, arguments: Option<&JsonObject>) -> Option<GetPromptResult
         "identify_session" => identify(arg("path").as_deref(), arg("session").as_deref()),
         "ebay_prices" => ebay_prices(&arg("session").unwrap_or_else(|| "latest".into())),
         "price_session" => price(arg("session").as_deref()),
+        "grade_session" => grade(arg("path").as_deref(), arg("session").as_deref()),
         "crop_session" => crop(arg("path").as_deref(), arg("session").as_deref()),
         _ => return None,
     };
@@ -169,7 +183,7 @@ by the rules that come with the cards (listingTitles). A title that is too long 
 card again.
 6. Repeat from 2 until next_cards_to_identify says finished.
 
-A session can have more for you (identified cards waiting for your price, cards to crop): when a tool's next names another tool, go on with it, until every one says finished.
+A session can have more for you (cards waiting for your price, your grade or their corners): when a tool's next names another tool, go on with it, until every one says finished.
 
 The user reviews every card you identify. At the end, say how many cards you identified, which ones you were \
 unsure of, and which you couldn't identify."
@@ -229,9 +243,53 @@ read: if it was misread, correct it with edit_card first, then find_ebay_listing
 card, and choose from those.
 6. Repeat from 2 until next_cards_to_price says finished.
 
-A session can have more for you (identified cards waiting for your price, cards to crop): when a tool's next names another tool, go on with it, until every one says finished.
+A session can have more for you (cards waiting for your price, your grade or their corners): when a tool's next names another tool, go on with it, until every one says finished.
 
 At the end, list the cards you priced with their prices, and the ones you couldn't price with why."
+    )
+}
+
+fn grade(path: Option<&str>, session: Option<&str>) -> String {
+    let start = match (path, session) {
+        (Some(path), _) => format!(
+            "1. Call create_session with path \"{path}\", task \"grade\" (or \"condition\" when the user wants only \
+a condition like Near Mint) and grade_engine \"agent\"; pairing front_back when the images alternate front and back. \
+To have the cards identified too, use task \"identify\" with grading \"grade\" instead."
+        ),
+        (None, Some(session)) => format!(
+            "1. The session \"{session}\" is waiting for you (start it with run_session if it isn't running)."
+        ),
+        (None, None) => "1. Call list_sessions: a running session graded by an AI agent counts the cards \
+waitingForGrade. If none runs, ask the user for a folder and create_session with task \"grade\" and grade_engine \
+\"agent\"; add_to_cards grades a finished session's cards."
+            .to_string(),
+    };
+    let session_arg = session
+        .map(|s| format!(" with session \"{s}\""))
+        .unwrap_or_default();
+    format!(
+        "Grade the cards of a Cardloader session yourself, from their pictures.
+
+{start}
+2. Call next_cards_to_grade{session_arg}. It returns the next card (several if you pass max) with its front (and \
+back) picture, what it asks for in grading (grade, centering or condition), and gradingRules: how to rate it.
+3. Look at each side as a grader would, the back as closely as the front since it counts as much: the four corners, along the edges, the surface (scratches, print lines, \
+dents, creases), and the borders for the centering. Wear on corners and edges is too small for the whole picture: \
+call card_closeups with a box around each corner (and anything you aren't sure of) to see it from the full scan. \
+Every picture costs tokens, so look closer where it decides the grade, not everywhere.
+4. Grade every card, whatever its picture is: a digital image, a render, a stock picture or a blurry photo is rated by \
+what it shows, and its note says what it is. Judge the card and not its picture: dust, glare, blur and a sleeve's \
+scratches aren't wear. Rate what you see, not what the card would be worth: one that shows wear isn't a 9.
+5. Send the ratings with grade_cards, each side with its own numbers (or its condition) and a short note of what \
+decided it. A card with a back picture needs the back too, or no_back when that picture shows no card. Cardloader \
+works out the card's grade: its worse side, held down by its weakest rating. Only a front picture that shows no card \
+at all (an empty table, another document) is sent with no_card, and what it shows in the note.
+6. Repeat from 2 until next_cards_to_grade says finished.
+
+A session can have more for you (cards waiting for your price, your grade or their corners): when a tool's next names another tool, go on with it, until every one says finished.
+
+These are your estimates from pictures, not a grading company's grades: say so at the end, with the cards and their \
+grades, the ones worth a closer look by the user, and those graded from a digital or poor picture."
     )
 }
 
@@ -271,7 +329,7 @@ card with a back picture needs the back's corners too, or no_back with why. If a
 card with uncropped and say why: never guess.
 6. Repeat from 2 until next_cards_to_crop says finished.
 
-A session can have more for you (identified cards waiting for your price, cards to crop): when a tool's next names another tool, go on with it, until every one says finished.
+A session can have more for you (cards waiting for your price, your grade or their corners): when a tool's next names another tool, go on with it, until every one says finished.
 
 At the end, say how many cards you cropped, where the pictures are (cropsFolder), and list the ones you couldn't \
 crop with why."

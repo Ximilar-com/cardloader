@@ -29,6 +29,8 @@ const messages: Messages<typeof en> = {
     localTitle: "Lue par le modèle local sur cet ordinateur : pas de score de correspondance",
     agent: "Agent IA",
     agentTitle: "Identifiée par un agent IA d’après les images de la carte : pas de score de correspondance",
+    llm: "LLM",
+    llmTitle: "Lue par un service LLM d’après les images de la carte : pas de score de correspondance",
   },
   picked: "Choisie",
   pickedTitle: "Vous avez choisi cette correspondance parmi les candidats",
@@ -47,6 +49,7 @@ const messages: Messages<typeof en> = {
     ximilar: "API Ximilar",
     local: "Modèle local",
     agent: "Agent IA (MCP)",
+    llm: "Service LLM (API)",
   },
   idMode: {
     auto: "Détection auto",

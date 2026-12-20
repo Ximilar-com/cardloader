@@ -126,6 +126,30 @@ pub fn turned(scan: &DynamicImage, preview: &DynamicImage) -> bool {
     off(true) < off(false)
 }
 
+/// The part of a picture between `[left, top, right, bottom]`, fractions of it as it was looked at; `turned`: `img`
+/// lies the other way up, and the part is turned back to how it was seen.
+pub fn part(
+    img: &DynamicImage,
+    [left, top, right, bottom]: [f64; 4],
+    turned: bool,
+) -> DynamicImage {
+    let [left, top, right, bottom] = match turned {
+        true => [1.0 - right, 1.0 - bottom, 1.0 - left, 1.0 - top],
+        false => [left, top, right, bottom],
+    };
+    let (w, h) = (f64::from(img.width()), f64::from(img.height()));
+    let x = ((left * w) as u32).min(img.width() - 1);
+    let y = ((top * h) as u32).min(img.height() - 1);
+    let width = ((right * w).ceil() as u32).clamp(x + 1, img.width()) - x;
+    let height = ((bottom * h).ceil() as u32).clamp(y + 1, img.height()) - y;
+    let part = img.crop_imm(x, y, width, height);
+    if turned {
+        part.rotate180()
+    } else {
+        part
+    }
+}
+
 /// The card inside `quad` as an upright picture: as wide and high as the shape's sides are long in `img`, never
 /// over the size grading scans are capped at.
 pub fn cut(img: &DynamicImage, quad: &Quad) -> DynamicImage {
@@ -241,6 +265,26 @@ pub mod tests {
 
     fn close(a: [u8; 3], b: [u8; 3]) -> bool {
         a.iter().zip(b).all(|(a, b)| a.abs_diff(b) < 12)
+    }
+
+    /// A close-up shows the part that was pointed at, also when the scan lies the other way up than the picture it
+    /// was pointed at in.
+    #[test]
+    fn a_part_is_the_one_that_was_seen() {
+        let (seen, _) = card_on_table(100, 140, 0.0);
+        let corner = [0.0, 0.0, 0.5, 0.25];
+        let part_seen = part(&seen, corner, false);
+        assert_eq!((part_seen.width(), part_seen.height()), (50, 35));
+        assert_eq!(part_seen.to_rgb8().get_pixel(10, 10).0, RED);
+        let scan = seen.rotate180();
+        assert_eq!(part(&scan, corner, true).to_rgb8(), part_seen.to_rgb8());
+        assert_eq!(
+            part(&scan, corner, false).to_rgb8().get_pixel(10, 10).0,
+            WHITE
+        );
+        // Never empty, however thin the box.
+        let sliver = part(&seen, [1.0 - 1e-9, 0.0, 1.0, 1e-9], false);
+        assert_eq!((sliver.width(), sliver.height()), (1, 1));
     }
 
     #[test]

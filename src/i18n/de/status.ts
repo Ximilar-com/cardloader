@@ -29,6 +29,8 @@ const messages: Messages<typeof en> = {
     localTitle: "Vom lokalen Modell auf diesem Computer gelesen: kein Trefferwert",
     agent: "KI-Agent",
     agentTitle: "Von einem KI-Agenten anhand der Kartenbilder erkannt: kein Übereinstimmungswert",
+    llm: "LLM",
+    llmTitle: "Von einem LLM-Dienst anhand der Kartenbilder gelesen: kein Trefferwert",
   },
   picked: "Gewählt",
   pickedTitle: "Du hast diesen Treffer aus den Kandidaten gewählt",
@@ -47,6 +49,7 @@ const messages: Messages<typeof en> = {
     ximilar: "Ximilar API",
     local: "Lokales Modell",
     agent: "KI-Agent (MCP)",
+    llm: "LLM-Dienst (API)",
   },
   idMode: {
     auto: "Automatisch",

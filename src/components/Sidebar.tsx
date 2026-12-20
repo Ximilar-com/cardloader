@@ -5,7 +5,7 @@ import { openLink, ximilarWebsite } from "../lib/open";
 import ximilarLogo from "../assets/ximilar.svg";
 import { useT, type Key } from "../i18n";
 import { useUpdate } from "../lib/update";
-import { isUnsaved, useUnsavedSettings } from "../pages/SettingsPage";
+import { hasTypedKeys, isUnsaved, useUnsavedSettings } from "../pages/SettingsPage";
 import { useInventory } from "./Inventory";
 import Logo from "./Logo";
 import Tip from "./Tip";
@@ -22,7 +22,7 @@ const NAV = [
 
 export default function Sidebar() {
   const { pathname } = useLocation();
-  const unsaved = useUnsavedSettings((s) => isUnsaved(s.saved, s.draft) || !!s.ebayCert);
+  const unsaved = useUnsavedSettings((s) => isUnsaved(s.saved, s.draft) || hasTypedKeys(s));
   const update = useUpdate((s) => (s.status === "available" ? s.info?.version : null));
   const navigate = useNavigate();
   const t = useT();

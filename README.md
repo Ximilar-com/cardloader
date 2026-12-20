@@ -6,9 +6,9 @@
 
 <p align="center">
   Scan trading, sports and comic cards from a folder or a document scanner, identify and grade them with the
-  <a href="https://docs.ximilar.com/collectibles/recognition">Ximilar API</a> or a local vision model that runs
-  offline on your computer, or let your AI agent (Claude or another, over MCP) identify, price and crop them, and
-  keep every run as a session — on your computer and in Ximilar Cards Cloud.
+  <a href="https://docs.ximilar.com/collectibles/recognition">Ximilar API</a>, a local vision model that runs
+  offline on your computer, or a large model of OpenAI, Claude or OpenRouter with your own API key, or let your AI
+  agent (Claude or another, over MCP) identify, price, grade and crop them, and keep every run as a session — on your computer and in Ximilar Cards Cloud.
 </p>
 
 <p align="center">
@@ -41,19 +41,22 @@ Cardloader is an open-source desktop app for Windows, macOS and Linux, built wit
   vision language model: Liquid AI's LFM2.5-VL (450M to 3B parameters) or Alibaba's Qwen3.5 (4B and 9B), on the
   GPU when there is one. It reads the name, collector number and year printed on the card; it can't give prices,
   other candidates or grades. See [Local model](#local-model).
+- **LLM services (optional).** A large model of OpenAI, Claude or OpenRouter can identify, grade and crop the cards,
+  called over the service's API with your own key. The session shows how many tokens it took. See
+  [LLM services](#llm-services-openai-claude-openrouter).
 - **Grading.** [Card Grading](https://docs.ximilar.com/collectibles/card-grading) can grade each card in full
   (corners, edges, surface, centering, final grade) using both sides, check its condition, or measure centering
   only. The grading overlays are saved alongside the session.
 - **Add to finished sessions.** A session's ⋯ menu (or the selection bar, for ticked cards) adds prices, grading
   or crops to cards identified already, without identifying them again: prices from eBay's listings or checked by
-  your AI agent, a grade, centering or the condition by Ximilar or the local model, cropped pictures by Ximilar, the
-  local model or your AI agent. Ximilar's own prices come only with its identification, so they're for new sessions.
+  your AI agent, a grade, centering or the condition by Ximilar, the local model, an LLM service or your AI agent,
+  cropped pictures by the same four. Ximilar's own prices come only with its identification, so they're for new sessions.
 - **Cropped pictures.** Ximilar can cut each card out of its image, straighten it and even out its colours
   (`crop_level` of Card Grading); Cardloader saves the crops, front and back, named after the card's files in a
   folder you choose, as JPEG, PNG (lossless) or WebP (the file Ximilar sends, unchanged). Any session can **Also save cropped pictures**, next to identifying or grading the cards.
-  The Crop tab's **Crop with** can hand the finding to the **local model** or to your **AI agent** instead: it says
-  where the card's four corners are, and Cardloader cuts the card out of the full scan and straightens it, with no
-  API call. Such a crop is the scan as it is (Ximilar's evening out and sharpening aren't applied), its WebP is
+  The Crop tab's **Crop with** can hand the finding to the **local model**, an **LLM service** or your **AI agent**
+  instead: it says where the card's four corners are, and Cardloader cuts the card out of the full scan and
+  straightens it, with no call to Ximilar. Such a crop is the scan as it is (Ximilar's evening out and sharpening aren't applied), its WebP is
   lossless, and how well it fits depends on how well the corners were found, which hasn't been measured for any
   model or agent yet: look at the first crops before relying on them.
 - **Pick what to do, each task by its own engine.** New session's **What to do** chooses any of **Identify**,
@@ -61,7 +64,8 @@ Cardloader is an open-source desktop app for Windows, macOS and Linux, built wit
   Ximilar, grade with the local model and price with your AI agent or from eBay's listings (all of them, or the
   ones the local model or your agent says are the card). Cards overlap: as soon as one is identified the next
   one starts, while the first goes on to its grade, crop and price. Each card does what answers quickly first
-  (Ximilar's grade and crop, a plain eBay price), then what the local model does, then what waits for your agent,
+  (Ximilar's grade and crop, a plain eBay price), then what an LLM service does, then the local model, then what
+  waits for your agent,
   so a grade never waits for a price your agent hasn't given yet. Without **Identify**, a
   session sends each card straight to grading (a full grade, centering or its condition) or just saves the crops.
 - **Scanner.** Cardloader drives a RICOH/Fujitsu **fi-8170**, or any SANE/TWAIN document scanner, in duplex batches.
@@ -176,7 +180,8 @@ To build and install from source instead, see [Development](#development) and ru
    Cards Cloud sync needs the Cards Cloud service on your account. The token is stored in the system keychain.
 3. Click **New session** (on Home or Sessions). Under **What to do**, tick what the session does (**Identify**,
    **Prices**, **Grade**, **Crop**), pick the source (a folder, a watch folder, a scanner or a CSV file), choose in each
-   task's tab what does it (the Ximilar API, a local model or an AI agent), then click **Create & run**.
+   task's tab what does it (the Ximilar API, a local model, an LLM service or an AI agent), then click
+   **Create & run**.
 4. Watch the cards come in. Click any row to see its details. Use **Pause** and **Stop** whenever you like;
    **Run again** picks up where the session left off, including new files added to the folder.
 
@@ -347,6 +352,43 @@ CARDLOADER_MODEL=<id> CARDLOADER_MODELS=/path/to/models CARDLOADER_TRUTH=/path/t
   above, an entry in [THIRD_PARTY.md](THIRD_PARTY.md) and a copy in `src/lib/demo.ts` (the browser demo). A private
   fork needs none of these.
 
+## LLM services (OpenAI, Claude, OpenRouter)
+
+A large model can do what the local one does, and reads more of a card: give Cardloader an API key of
+[OpenAI](https://platform.openai.com/api-keys), [Claude](https://platform.claude.com/settings/keys) or
+[OpenRouter](https://openrouter.ai/settings/keys) (one key for the models of many companies) in **Settings → LLM
+services**. **Test key** asks the service for its models, which costs nothing. Each service has a default model there,
+and one of the services is the one new sessions start with.
+
+In New session, choose **LLM service (API)** under **Identify with**, **Grade with** or **Crop with**, then the
+**Service** and, if you want another than Settings' default, the **Model**: pick one of the service's, or type any
+id it takes. It has to read pictures and answer in a JSON schema. A session uses one service and one model for all its
+LLM tasks. **Settings → New sessions → Identification** makes it the default of new sessions, and agents choose it with
+`engine`, `grade_engine` or `crop_engine: "llm"`, `llm_service` and `llm_model` in `create_session`.
+
+- **Identify.** It reads the name, set, number, year and variant off the card's picture, and a graded slab's company,
+  grade and certificate number. Auto works, or say the kind of cards (and the game or sport). **Use front and back**
+  sends the back too, by default for sports cards. With **Generate optimized listing titles** the same answer has the
+  title ([Listing titles](#listing-titles)). Cards show **LLM** instead of High/Medium/Low, with the model's own
+  certainty and note, and wait for your review like any other. It knows no prices and gives no other candidates: price
+  the cards from eBay's listings.
+- **Grade.** It rates each side like your agent does ([how the grade comes out](#let-your-agent-grade-the-cards)), from
+  pictures of up to 1536 pixels. An estimate, not a grading company's grade.
+- **Crop.** It says where the card's corners are, and Cardloader cuts the card out of the full scan.
+- **Tokens.** The session page counts the tokens the service processed for its cards, questions and pictures read and
+  answers written (thinking included), and the card's panel those of the card. Cardloader doesn't know their price:
+  look it up at the service, and try a few cards before a large batch. An answer that couldn't be used counts too.
+- **What is sent, and where.** The previews of the cards' front and back, what is asked about them, the kind of cards
+  you chose and, for titles, your title templates go to the service you chose, under its own terms; OpenRouter passes
+  them on to the company whose model it is. No file names, prices or notes are sent. OpenAI is asked not to store the
+  answers. The key is kept in the system keychain and only ever sent to its own service.
+- **When it fails.** Without internet, or when the service is overloaded or limits your requests, the session pauses
+  and **Resume** goes on where it stopped. A refused key, missing credit or an unknown model stops the run and says so.
+  Claude's newest models can decline a picture; the request is then answered by the model Anthropic recommends in its
+  place, which is billed as well.
+
+How well each model reads, grades and crops cards hasn't been measured: check the first cards before relying on it.
+
 ## Selling on eBay
 
 Cardloader lists cards through eBay's Sell APIs with **your own eBay developer keys**: an open-source app can't
@@ -481,16 +523,17 @@ the same fields, so a template works the same for all of them.
 - **A session's template.** With templates set up, New session's Identify tab (and Session settings) has a **Title
   template**: *Default* is the first that fits each card, *Usual title* uses none of them, and choosing one uses it
   for all the session's cards, whatever it says it is for; a card it has nothing to show for gets the default.
-  A chosen template is followed exactly: nothing is added to it, also by an AI agent or a local model.
+  A chosen template is followed exactly: nothing is added to it, also by an AI agent, an LLM service or a local model.
   Changing it later changes the automatic titles, not the written ones. A deleted template is the default again.
-- **Titles written by your AI agent or the local model.** Tick **Generate optimized listing titles** in New
-  session's Identify tab (`write_titles` in `create_session`) when an AI agent or a local model identifies the cards,
+- **Titles written by your AI agent, an LLM service or the local model.** Tick **Generate optimized listing
+  titles** in New session's Identify tab (`write_titles` in `create_session`) when one of them identifies the cards,
   and it writes each card's title too, at most 80 characters, with what buyers search for: the parallel and its
   colour, an autograph, the serial number, RC, a slab's grade. The title is saved as the card's own, so eBay, Whatnot,
   Shopify and the CSV export use it, and you can edit it like any other. An agent gets the rules with every card,
   and your templates, whose order and words it is asked to keep while it adds what they leave out; a title that is
   too long is sent back to it to shorten. In a session with a template of its own the agent writes no titles: the
-  template makes them from what it read. A local model is asked one more question per card (about twice as long). Its title is used only if it
+  template makes them from what it read. An LLM service gets the same rules and templates and writes the title in its
+  answer, without another question; a title that is too long is left out, and the card keeps its automatic one. A local model is asked one more question per card (about twice as long). Its title is used only if it
   names the card, fits and claims no serial number or grade the model didn't read (a year it didn't read is taken
   out); otherwise Cardloader makes the
   title from the card's fields and what the model saw. The local titles need a Qwen3.5 or Gemma 4 model: tried on 30
@@ -595,6 +638,25 @@ An agent can price the cards too: choose **Prices** in New session and price the
 finds instead, see [Prices from eBay](#prices-from-ebay)). Once a card is identified, by whatever identifies the session's cards, it
 waits for the agent's price (`next_cards_to_price`, answered with `price_cards` in US dollars and a note shown under
 the card's price). The **Price cards yourself** prompt (`price_session`) walks an agent through it.
+
+### Let your agent grade the cards
+
+With **Grade with: AI agent (MCP)** in New session's Grade tab (or `grade_engine: "agent"` in `create_session`, with
+`grading`, `task: "grade"` or `task: "condition"`), your agent judges the cards and Cardloader works out the grade.
+Each card waits for the agent with its front and back picture (`next_cards_to_grade`) and what the session asks for:
+a full grade, centering only, or the condition on the scale you chose. The agent rates each side's corners, edges and
+surface and the front's centering from 1 to 10, or names each side's condition, and says in a note what decided it
+(`grade_cards`). Wear on a corner is often too small for those pictures, so `card_closeups` shows the agent parts of
+the full scan enlarged. The card takes its worse side, as with the local model: its grade is the mean of the four
+ratings, at most one point above the weakest. A card with a back picture needs the back's ratings too, unless that
+picture shows no card. Every picture of a card is graded by what it shows, also a digital image or a blurry photo: the
+agent says so in its note. Only a picture without a card fails the grading. The card's
+panel shows the ratings and the note. No call to Ximilar is made for it. The **Grade cards yourself** prompt
+(`grade_session`) walks an agent through it.
+
+An agent grades only where you choose it: a session it identifies is otherwise graded by Ximilar. The grades are
+estimates from pictures, not a grading company's, and how close they come hasn't been measured for any agent: compare
+the first ones with the cards before relying on them.
 
 ### Let your agent crop the cards
 
@@ -744,7 +806,7 @@ folders that the cards were read from; another computer needs them for crops, ex
 shows what the file holds, then replaces everything in Cardloader there and restarts. A picture of yours that is
 still where the card says is used from there; one that isn't comes out of the backup into Cardloader's own folder.
 
-- Not in a backup: the API token, the eBay sign-in, the ImgBB key and the agents' token (they stay in the system
+- Not in a backup: the API token, the LLM services' API keys, the eBay sign-in, the ImgBB key and the agents' token (they stay in the system
   keychain: enter them again on another computer), downloaded local models, a scanner driver's saved settings, and
   crops saved to folders of your own.
 - A backup is refused while sessions run, sync or export. Restoring replaces every session, card and setting on
@@ -757,7 +819,7 @@ scanner, grading overlays, crops kept in a session's folder), and the collection
 them. It asks first and shows what there is.
 
 - What stays: your settings (title templates, defaults, saved views, the eBay connection), the API token and the
-  other keys, downloaded local models, your own picture folders and the crops saved to them, and the copies of
+  other keys (also the LLM services'), downloaded local models, your own picture folders and the crops saved to them, and the copies of
   your sessions in Cards Cloud.
 - A card with a listing on eBay (unpublished, scheduled or live) is asked about by itself: its listing stays on
   eBay, and Cardloader can no longer change or end it. To end the listings, remove them from eBay on the
@@ -812,6 +874,7 @@ src-tauri/src/
   market/                 TCGplayer, Whatnot and Shopify CSV exports, ImgBB picture hosting
   ximilar/                HTTP client, recognition, grading, Cards Cloud API
   local/                  on-device models: catalog, downloads, llama.cpp engine, prompts, comparison
+  llm/                    LLM services over their APIs (OpenAI, Claude, OpenRouter): one client, what is asked
   mcp/                    MCP server for AI agents (tools, prompts), and the `cardloader mcp` stdio bridge
   source/                 folder, watch folder, CSV file, scanners (SANE CLI, TWAIN sidecar)
   export.rs               CSV export

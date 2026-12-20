@@ -16,6 +16,7 @@ const messages: Messages<typeof en> = {
   createAndRun: "Crear y ejecutar",
   needsToken: "Configura tu token de API de Ximilar en Ajustes antes de ejecutar una sesión.",
   needsModel: "Descarga un modelo local en Ajustes antes de ejecutar esta sesión.",
+  needsLlmKey: "Añade tu clave de API de {service} en Ajustes antes de ejecutar esta sesión.",
   editNote:
     "Los cambios se aplican a las cartas que se analicen a partir de ahora. Las cartas ya analizadas conservan sus resultados; usa <b>Duplicar</b> para analizar de nuevo el mismo origen con otros ajustes.",
   name: "Nombre",
@@ -65,8 +66,14 @@ const messages: Messages<typeof en> = {
       other: "aprox. {count} llamadas a la API (Magic AI puede añadir más)",
     },
     localGrade: "gradadas en este ordenador, sin llamadas a la API",
+    agentGrade: "gradadas por tu agente de IA, sin llamadas a la API",
     none: "sin llamadas a la API",
     agent: "identificadas por tu agente de IA, sin llamadas a la API",
+    llm: "sin llamadas a la API de Ximilar; {service} cobra los tokens",
+    callsLlm: {
+      one: "aprox. {count} llamada a la API de Ximilar, más los tokens de {service}",
+      other: "aprox. {count} llamadas a la API de Ximilar, más los tokens de {service}",
+    },
   },
   scanner: {
     label: "Escáner",
@@ -100,6 +107,10 @@ const messages: Messages<typeof en> = {
       "Los modelos pequeños LFM no pueden: se inventan números de serie y notas. Elige arriba un modelo Qwen3.5 o Gemma 4.",
     templateMakes:
       "La plantilla de título elegida abajo forma los títulos exactamente, con lo que lee tu agente. Elige Predeterminada para que los escriba el agente.",
+    llmHint:
+      "{service} escribe también el título del anuncio de cada carta, con lo que buscan los compradores: la paralela y su color, el autógrafo, el número de serie, RC. Se guarda en la carta, y lo usan eBay, Whatnot, Shopify y la exportación CSV.",
+    llmTemplateMakes:
+      "La plantilla de título elegida abajo forma los títulos exactamente, con lo que lee {service}. Elige Predeterminada para que los escriba {service}.",
   },
   titleTemplate: {
     label: "Plantilla de título",
@@ -110,6 +121,7 @@ const messages: Messages<typeof en> = {
     agentNote: "Tu agente conserva este orden y tus propias palabras, y añade lo que falta.",
     localNote: "El modelo escribe los títulos él mismo. La plantilla forma los que no puede escribir.",
     exactNote: "La plantilla se sigue exactamente, con los detalles que el modelo ve en la carta.",
+    llmNote: "{service} mantiene este orden y tus propias palabras, y añade lo que falta.",
   },
   identifyAs: "Identificar como",
   grading: "Gradación",
@@ -254,6 +266,19 @@ const messages: Messages<typeof en> = {
     placeholder: "p. ej. 2024 Topps Chrome: distingue los refractores Wave, Lava y Shimmer por su fondo.",
   },
   agentHint: "Claude u otro agente conectado por MCP",
+  llm: {
+    hint: "OpenAI, Claude u OpenRouter, con tu clave de API",
+    service: "Servicio",
+    noKey: "sin clave de API",
+    fromSettings: "{model} (de Ajustes)",
+    showModels: "Mostrar los modelos del servicio",
+    note: "{service} recibe las imágenes de cada carta por su API, con tu clave, y lee el nombre, la colección, el número y el año. Te cobra por token. Sin precios ni otros candidatos.",
+    backHint:
+      "Empareja el anverso y el reverso de cada carta y envía ambos: las cartas deportivas llevan el número, el año y la colección en el reverso. Activado por defecto para cartas deportivas. Más tokens por carta.",
+    gradeNote:
+      "{service} valora cada cara de la carta y Cardloader calcula su nota. Es una estimación a partir de imágenes, no la nota de una empresa de gradación.",
+    shared: "Las tareas LLM de esta sesión comparten el servicio y el modelo.",
+  },
   whatToDo: "Qué hacer",
   tasks: { identify: "Identificar", prices: "Precios", grade: "Gradar", crop: "Recortar" },
   taskHints: {
@@ -293,8 +318,12 @@ const messages: Messages<typeof en> = {
   needsEbay: "Añade tu keyset de eBay en Ajustes para que Cardloader pueda buscar precios en los anuncios de eBay.",
   needsAgentsPrices:
     "Activa los agentes de IA, con «Ejecutar y revisar», en Ajustes para que tu agente pueda poner precio a las cartas.",
+  needsAgentsGrade:
+    "Activa los agentes de IA, con «Ejecutar y revisar», en Ajustes para que tu agente pueda gradar las cartas.",
   needsAgentsCrop:
     "Activa los agentes de IA, con «Ejecutar y revisar», en Ajustes para que tu agente pueda recortar las cartas.",
+  agentGradeNote:
+    "Tu agente de IA valora cada cara de la carta y Cardloader calcula su nota: pídele, p. ej. en Claude, que grade las cartas de esta sesión en Cardloader. Es una estimación a partir de imágenes, no la nota de una empresa de gradación.",
   gradeWhat: "Qué gradar",
   sameModel: "El mismo modelo identifica las cartas.",
   cropNotes: {
@@ -303,6 +332,7 @@ const messages: Messages<typeof en> = {
       "El modelo de este ordenador encuentra las esquinas de cada carta y Cardloader la recorta y la endereza. Sin llamadas a la API; lo bien que encaje el recorte depende del modelo.",
     agent:
       "Tu agente de IA encuentra las esquinas de cada carta y Cardloader la recorta y la endereza: pídele, p. ej. en Claude, que recorte las cartas de esta sesión en Cardloader.",
+    llm: "{service} encuentra las esquinas de cada carta y Cardloader la recorta y la endereza. Lo bien que encaje el recorte depende del modelo.",
   },
   missing: {
     csv: "Elige el archivo CSV que quieres importar.",

@@ -32,6 +32,8 @@ const messages: Messages<typeof en> = {
     cropping: "{count}장 자르는 중",
     pricing: "{count}장 가격 확인 중",
     waitingForAgent: "{count}장이 AI 에이전트 대기 중",
+    tokens: { other: "{count}토큰" },
+    tokensTitle: "이 카드들을 위해 LLM 서비스가 처리한 토큰: 읽음 {input}(질문과 이미지), 작성 {output}",
   },
   cloud: {
     notSynced: "Cards Cloud: 동기화 안 됨",
@@ -250,14 +252,30 @@ const messages: Messages<typeof en> = {
   agentPrompt: {
     identify: "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 식별해 줘",
     price: "MCP로 Cardloader 세션 {name}(ID {id})의 카드 가격을 기다리는 카드가 없을 때까지 매겨 줘",
+    grade: "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 그레이딩해 줘",
     crop: "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 잘라 줘",
     identifyPrice: "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 식별하고 가격을 매겨 줘",
+    identifyGrade: "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 식별하고 그레이딩해 줘",
     identifyCrop: "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 식별하고 잘라 줘",
+    priceGrade:
+      "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 가격을 매기고 그레이딩해 줘",
     priceCrop: "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 가격을 매기고 잘라 줘",
+    gradeCrop: "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 그레이딩하고 잘라 줘",
+    identifyPriceGrade:
+      "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 식별하고 가격을 매기고 그레이딩해 줘",
     identifyPriceCrop:
       "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 식별하고 가격을 매기고 잘라 줘",
+    identifyGradeCrop:
+      "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 식별하고 그레이딩하고 잘라 줘",
+    priceGradeCrop:
+      "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 가격을 매기고 그레이딩하고 잘라 줘",
+    identifyPriceGradeCrop:
+      "MCP로 Cardloader 세션 {name}(ID {id})의 카드를 기다리는 카드가 없을 때까지 식별하고 가격을 매기고 그레이딩하고 잘라 줘",
     withTitles: "{prompt}. 각 카드의 리스팅 제목도 써 줘",
     copy: "프롬프트 복사",
+  },
+  agentGrading: {
+    other: "<b>카드 {count}장</b>이 AI 에이전트의 그레이딩을 기다립니다. Claude 등에서 ‘{prompt}’라고 요청하세요.",
   },
   agentCropping: {
     other: "<b>카드 {count}장</b>이 AI 에이전트가 모서리를 찾기를 기다립니다. Claude 등에서 ‘{prompt}’라고 요청하세요.",

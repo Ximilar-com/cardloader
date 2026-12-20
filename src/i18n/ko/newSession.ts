@@ -16,6 +16,7 @@ const messages: Messages<typeof en> = {
   createAndRun: "만들고 실행",
   needsToken: "세션을 실행하기 전에 설정에서 Ximilar API 토큰을 입력하세요.",
   needsModel: "이 세션을 실행하기 전에 설정에서 로컬 모델을 다운로드하세요.",
+  needsLlmKey: "이 세션을 실행하기 전에 설정에서 {service} API 키를 추가하세요.",
   editNote:
     "변경 사항은 지금부터 분석하는 카드에 적용됩니다. 이미 분석한 카드는 결과가 유지됩니다. 같은 소스를 다른 설정으로 다시 분석하려면 <b>복제</b>를 사용하세요.",
   name: "이름",
@@ -57,8 +58,11 @@ const messages: Messages<typeof en> = {
       other: "API 호출 약 {count}회(Magic AI 사용 시 늘어날 수 있음)",
     },
     localGrade: "이 컴퓨터에서 그레이딩, API 호출 없음",
+    agentGrade: "AI 에이전트가 그레이딩, API 호출 없음",
     none: "API 호출 없음",
     agent: "AI 에이전트가 식별, API 호출 없음",
+    llm: "Ximilar API 호출 없음, 토큰 요금은 {service}에서 청구",
+    callsLlm: { other: "Ximilar API 호출 약 {count}회, {service} 토큰 별도" },
   },
   scanner: {
     label: "스캐너",
@@ -92,6 +96,10 @@ const messages: Messages<typeof en> = {
       "작은 LFM 모델로는 할 수 없습니다. 시리얼 번호와 등급을 지어내기 때문입니다. 위에서 Qwen3.5 또는 Gemma 4 모델을 선택하세요.",
     templateMakes:
       "아래에서 선택한 제목 템플릿이 에이전트가 읽은 내용으로 제목을 그대로 만듭니다. 에이전트가 쓰게 하려면 기본값을 선택하세요.",
+    llmHint:
+      "{service}에서 구매자가 검색하는 내용(패러렐과 색상, 사인, 시리얼 번호, RC 등)을 담아 각 카드의 리스팅 제목도 씁니다. 제목은 카드에 저장되며 eBay, Whatnot, Shopify, CSV 내보내기에 사용됩니다.",
+    llmTemplateMakes:
+      "아래에서 선택한 제목 템플릿이 {service}에서 읽은 내용으로 제목을 그대로 만듭니다. {service}에서 쓰게 하려면 기본값을 선택하세요.",
   },
   titleTemplate: {
     label: "제목 템플릿",
@@ -102,6 +110,7 @@ const messages: Messages<typeof en> = {
     agentNote: "에이전트는 이 순서와 직접 쓴 단어를 유지하고 빠진 것을 더합니다.",
     localNote: "제목은 모델이 씁니다. 쓰지 못한 제목은 템플릿으로 만듭니다.",
     exactNote: "모델이 카드에서 본 내용으로 템플릿을 그대로 따릅니다.",
+    llmNote: "{service}에서 이 순서와 직접 쓴 단어를 유지하고 빠진 것을 더합니다.",
   },
   identifyAs: "식별 유형",
   grading: "그레이딩",
@@ -242,6 +251,19 @@ const messages: Messages<typeof en> = {
     placeholder: "예: 2024 Topps Chrome: Wave, Lava, Shimmer 리프랙터를 배경으로 구별하세요.",
   },
   agentHint: "MCP로 연결한 Claude 등의 에이전트",
+  llm: {
+    hint: "OpenAI, Claude 또는 OpenRouter, 내 API 키 사용",
+    service: "서비스",
+    noKey: "API 키 없음",
+    fromSettings: "{model}(설정 값)",
+    showModels: "서비스의 모델 보기",
+    note: "각 카드의 이미지를 내 키로 API를 통해 {service}에 보내 이름, 세트, 번호, 연도를 읽습니다. 요금은 토큰 단위로 청구됩니다. 가격과 다른 후보는 없습니다.",
+    backHint:
+      "각 카드의 앞면과 뒷면을 짝지어 둘 다 보냅니다. 스포츠 카드는 뒷면에 카드 번호, 연도, 세트가 인쇄되어 있습니다. 스포츠 카드는 기본으로 켜져 있습니다. 카드당 토큰이 늘어납니다.",
+    gradeNote:
+      "{service}에서 카드의 각 면을 평가하고, Cardloader가 카드의 등급을 계산합니다. 이미지로 추정한 것이며, 감정 회사의 등급이 아닙니다.",
+    shared: "이 세션의 LLM 작업은 같은 서비스와 모델을 사용합니다.",
+  },
   whatToDo: "할 일",
   tasks: { identify: "식별", prices: "가격", grade: "그레이딩", crop: "자르기" },
   taskHints: {
@@ -280,7 +302,10 @@ const messages: Messages<typeof en> = {
   },
   needsEbay: "Cardloader가 eBay 목록에서 가격을 검색할 수 있도록 설정에서 eBay 키셋을 추가하세요.",
   needsAgentsPrices: "에이전트가 카드 가격을 매길 수 있도록 설정에서 AI 에이전트를 ‘실행 및 검토’와 함께 켜세요.",
+  needsAgentsGrade: "에이전트가 카드를 그레이딩할 수 있도록 설정에서 AI 에이전트를 ‘실행 및 검토’와 함께 켜세요.",
   needsAgentsCrop: "에이전트가 카드를 자를 수 있도록 설정에서 AI 에이전트를 ‘실행 및 검토’와 함께 켜세요.",
+  agentGradeNote:
+    "AI 에이전트가 카드의 각 면을 평가하고, Cardloader가 카드의 등급을 계산합니다. Claude 등에서 ‘Cardloader의 이 세션 카드를 그레이딩해 줘’라고 요청하세요. 이미지로 추정한 것이며, 감정 회사의 등급이 아닙니다.",
   gradeWhat: "그레이딩 대상",
   sameModel: "같은 모델이 카드를 식별합니다.",
   cropNotes: {
@@ -289,6 +314,7 @@ const messages: Messages<typeof en> = {
       "이 컴퓨터의 모델이 각 카드의 네 모서리를 찾고, Cardloader가 잘라내어 똑바로 맞춥니다. API 호출 없음. 자르기의 정확도는 모델에 따라 다릅니다.",
     agent:
       "AI 에이전트가 각 카드의 네 모서리를 찾고, Cardloader가 잘라내어 똑바로 맞춥니다. Claude 등에서 ‘Cardloader의 이 세션 카드를 잘라 줘’라고 요청하세요.",
+    llm: "{service}에서 각 카드의 네 모서리를 찾고, Cardloader가 잘라내어 똑바로 맞춥니다. 자르기의 정확도는 모델에 따라 다릅니다.",
   },
   missing: {
     csv: "가져올 CSV 파일을 선택하세요.",

@@ -30,6 +30,20 @@ const BY_IMPORTANCE: &[TitleField] = &[
 const CAN_REPEAT: &[TitleField] = &[Year, Game, Brand, SetCode, Series, Team, Features];
 const SAYS: &[TitleField] = &[Game, Brand, Set, Series, Name, Team, Features];
 
+/// How an AI agent or an LLM service writes the listing titles of a session that asks for them, given with the cards.
+pub const WRITING_RULES: &str = "Write listing_title as the title of the card's eBay listing (Whatnot and Shopify take the \
+same one): at most 80 characters, counted with spaces; a longer one is refused. Buyers find a card by the words of \
+its title, so use the room for what they search for, as far as it is true of this card, in this order. Sports card: year, brand and \
+set, the player's full name, the insert or parallel with its colour (e.g. Silver Prizm, Gold Refractor), Auto, Patch \
+or Relic, RC, the serial number as printed (43/75), # and the card number, the team. Trading card: the full name, the \
+number as printed (125/197), the set, the rarity or finish (e.g. Holo, Reverse Holo, Full Art, 1st Edition), the game, \
+the year, the language if it isn't English. Comic: series, # and issue, publisher, year, variant or key issue. The \
+grader and grade (PSA 10) of a card in a slab come last. Room left: add what else is true and searched for (the sport, the \
+team, Rookie). Too long: leave out the team, then the sport or game, then a brand the set already says, then the \
+year; never the name, the parallel, Auto, the serial, the number or the grade. Each thing once. No filler (L@@K, \
+hot, invest, read), no emoji, no all capitals, no condition of an ungraded card, and nothing you can't see on the card \
+or don't know for sure: a wrong parallel sells the wrong card.";
+
 /// What a session stores instead of a template's id to use none: Cardloader's usual titles.
 pub const USUAL: &str = "usual";
 

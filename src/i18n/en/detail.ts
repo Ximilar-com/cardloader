@@ -75,6 +75,7 @@ export default {
   grading: {
     title: "Grading · {endpoint}",
     fromCsv: "from CSV",
+    agentNote: "Graded by the AI agent: {note}",
     scale: "({mode} scale)",
     scaleValue: "({mode} scale, {value})",
     corners: "Corners",
@@ -83,6 +84,7 @@ export default {
     centering: "Centering",
     centeringValues: "Centering L/R {lr} · T/B {tb}",
     openImage: "{label} — click to open",
+    llmNote: "Graded by {service}: {note}",
   },
   candidates: {
     title: "Other candidates ({count})",
@@ -105,6 +107,8 @@ export default {
   },
   agentCertainty: "Agent's certainty: {certainty}",
   agentNote: "AI agent: {note}",
+  llmCertainty: "Certainty: {certainty}",
+  llmNote: "{service}: {note}",
   market: {
     title: "Active on eBay",
     search: "Search eBay",

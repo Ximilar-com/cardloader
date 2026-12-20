@@ -20,9 +20,16 @@ export interface CsvPreview {
   columns: string[];
 }
 export type IdMode = "auto" | "tcg" | "sport" | "comics" | "slab";
-/** What identifies the cards: the Ximilar API, a vision language model on this computer, or an AI agent connected over
- * MCP that reads the cards' pictures. */
-export type Engine = "ximilar" | "local" | "agent";
+/** What identifies the cards: the Ximilar API, a vision language model on this computer, an AI agent connected over
+ * MCP that reads the cards' pictures, or an LLM service asked over its API with the user's key. */
+export type Engine = "ximilar" | "local" | "agent" | "llm";
+/** The services behind `llm`. */
+export type LlmService = "openai" | "claude" | "openrouter";
+/** A model of a service that can read cards. */
+export interface LlmModel {
+  id: string;
+  name: string;
+}
 export type GradingMode = "off" | "condition" | "grade" | "centering";
 /** Where identified cards' prices come from: none, Ximilar's price statistics (with its identification), the card's
  * active eBay listings, or an AI agent over MCP. `ebay` counts every listing found; with `ebay_local` the local
@@ -88,7 +95,7 @@ export interface SessionOptions {
   syncRemote: boolean;
   /** What identifies the cards (and grades them, unless `gradeEngine` says). */
   engine: Engine;
-  /** What grades the cards; null (older sessions) = `engine`. */
+  /** What grades the cards; null (older sessions) = `engine`, or Ximilar where an agent identifies. */
   gradeEngine?: Engine | null;
   /** Where prices come from; null (older sessions) = Ximilar's when `priceStats`. */
   prices?: Prices | null;
@@ -97,7 +104,10 @@ export interface SessionOptions {
   /** The eBay site its cards are priced on (`EBAY_SITES`); empty = Settings' search site. */
   ebaySite?: string;
   localModel: string;
-  /** The AI agent or local model that identifies the cards writes their listing titles too. */
+  /** The service asked by whichever task has `llm` as its engine, and its model; empty = Settings' for the service. */
+  llmService?: LlmService;
+  llmModel?: string;
+  /** The AI agent, LLM service or local model that identifies the cards writes their listing titles too. */
   writeTitles?: boolean;
   /** The title template its cards are listed with; empty = the first that is for each card, `USUAL_TITLE` = none. */
   titleTemplate?: string;
@@ -119,6 +129,9 @@ export interface AddToCards {
   conditionMode?: string | null;
   /** The local model that grades or crops; default: the session's. */
   localModel?: string | null;
+  /** The LLM service that grades or crops, and its model; default: the session's. */
+  llmService?: LlmService | null;
+  llmModel?: string | null;
   crops?: boolean;
   cropEngine?: Engine | null;
   /** Where the crops go; default: the session's. */
@@ -150,10 +163,15 @@ export interface SessionCounts {
   toReview: number;
   /** Paid Ximilar API calls the cards took. */
   calls: number;
+  /** Tokens an LLM service read (questions and pictures) and wrote for the cards. */
+  inputTokens?: number;
+  outputTokens?: number;
   /** Identified cards in their price stage (searching eBay, or waiting for an AI agent's price). */
   pricing: number;
   /** Cards in their crop stage: being cut here, or waiting for an AI agent's corners. */
   cropping: number;
+  /** Cards in their grade stage: being graded here, or waiting for an AI agent's grades. */
+  gradeStage: number;
 }
 
 export interface Session {
@@ -502,6 +520,8 @@ export interface ItemDetail extends ItemSummary {
   grading: Json | null;
   gradingImages: string[];
   calls: number;
+  inputTokens?: number;
+  outputTokens?: number;
   analyzedAt: string | null;
   remoteId: string | null;
   ebaySku: string | null;
@@ -552,6 +572,7 @@ export interface Settings {
   localModel: string;
   /** Where local models run: "" = the best GPU there is (else the CPU), "cpu", or a GPU's name ("Vulkan1"). */
   localDevice: string;
+  llm: LlmSettings;
   ebay: EbaySettings;
   /** The user's listing title templates, the first that fits a card first; none = the built-in titles. */
   titles: TitleTemplate[];
@@ -568,6 +589,15 @@ export interface Settings {
   /** The same for the page's other table, the cards as their eBay listings. */
   listingColumns: string[] | null;
   mcp: McpSettings;
+}
+
+/** The LLM service new sessions start with, and the model each service is asked for unless a session names another. The
+ * API keys are kept apart, like the API token. */
+export interface LlmSettings {
+  service: LlmService;
+  openaiModel: string;
+  claudeModel: string;
+  openrouterModel: string;
 }
 
 /** AI agents driving the app over MCP (on this computer only) and what they may do; reading is always allowed. */
@@ -954,6 +984,8 @@ export interface SettingsView extends Settings {
   ebayConnected: boolean;
   /** The ImgBB key that hosts pictures for the Whatnot export. */
   imgbbKeySet: boolean;
+  /** The LLM services with an API key saved. */
+  llmKeys: LlmService[];
   /** eBay listings can be searched (a keyset, or EBAY_APP_ID). */
   ebaySearch: boolean;
 }
@@ -1078,6 +1110,10 @@ export const api = {
   saveSettings: (settings: Settings) => invoke<SettingsView>("save_settings", { settings }),
   setToken: (token: string) => invoke<SettingsView>("set_token", { token }),
   testConnection: () => invoke<ConnectionCheck>("test_connection"),
+  /** An LLM service's API key; "" removes it. */
+  setLlmKey: (service: LlmService, key: string) => invoke<SettingsView>("set_llm_key", { service, key }),
+  /** The service's models that can read cards; fails when it refuses the saved key. */
+  llmModels: (service: LlmService) => invoke<LlmModel[]>("llm_models", { service }),
   mcpStatus: () => invoke<McpStatus>("mcp_status"),
   claudeDesktopStatus: () => invoke<ClaudeDesktop>("claude_desktop_status"),
   /** Adds Cardloader to Claude Desktop's MCP servers (Claude starts it when it opens again). */

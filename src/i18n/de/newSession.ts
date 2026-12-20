@@ -16,6 +16,7 @@ const messages: Messages<typeof en> = {
   createAndRun: "Erstellen & starten",
   needsToken: "Hinterlege deinen Ximilar-API-Token in den Einstellungen, bevor du eine Sitzung startest.",
   needsModel: "Lade in den Einstellungen ein lokales Modell herunter, bevor du diese Sitzung startest.",
+  needsLlmKey: "Füge in den Einstellungen deinen API-Schlüssel für {service} hinzu, bevor du diese Sitzung startest.",
   editNote:
     "Änderungen gelten für die ab jetzt analysierten Karten. Bereits analysierte Karten behalten ihre Ergebnisse; mit <b>Duplizieren</b> analysierst du dieselbe Quelle erneut mit anderen Einstellungen.",
   name: "Name",
@@ -65,8 +66,14 @@ const messages: Messages<typeof en> = {
       other: "etwa {count} API-Aufrufe (Magic AI kann mehr verursachen)",
     },
     localGrade: "auf diesem Computer gegradet, keine API-Aufrufe",
+    agentGrade: "von deinem KI-Agenten gegradet, keine API-Aufrufe",
     none: "keine API-Aufrufe",
     agent: "von deinem KI-Agenten erkannt, keine API-Aufrufe",
+    llm: "keine Ximilar-API-Aufrufe; die Tokens rechnet {service} ab",
+    callsLlm: {
+      one: "etwa {count} Ximilar-API-Aufruf, dazu die Tokens bei {service}",
+      other: "etwa {count} Ximilar-API-Aufrufe, dazu die Tokens bei {service}",
+    },
   },
   scanner: {
     label: "Scanner",
@@ -100,6 +107,10 @@ const messages: Messages<typeof en> = {
       "Die kleinen LFM-Modelle können das nicht: Sie erfinden Seriennummern und Noten. Wähle oben ein Qwen3.5- oder Gemma-4-Modell.",
     templateMakes:
       "Die unten gewählte Titelvorlage bildet die Titel genau so, aus dem, was dein Agent liest. Wähle Standard, damit der Agent sie schreibt.",
+    llmHint:
+      "{service} schreibt auch den Angebotstitel jeder Karte, mit dem, wonach Käufer suchen: Parallele und ihre Farbe, Autogramm, Seriennummer, RC. Er wird bei der Karte gespeichert, und eBay, Whatnot, Shopify und der CSV-Export verwenden ihn.",
+    llmTemplateMakes:
+      "Die unten gewählte Titelvorlage bildet die Titel genau so, aus dem, was {service} liest. Wähle Standard, damit {service} sie schreibt.",
   },
   titleTemplate: {
     label: "Titelvorlage",
@@ -110,6 +121,7 @@ const messages: Messages<typeof en> = {
     agentNote: "Dein Agent behält diese Reihenfolge und deine eigenen Wörter bei und ergänzt, was fehlt.",
     localNote: "Das Modell schreibt die Titel selbst. Die Vorlage bildet die, die es nicht schreiben kann.",
     exactNote: "Die Vorlage wird genau befolgt, mit den Details, die das Modell auf der Karte sieht.",
+    llmNote: "{service} behält diese Reihenfolge und deine eigenen Wörter bei und ergänzt, was fehlt.",
   },
   identifyAs: "Erkennen als",
   grading: "Grading",
@@ -255,6 +267,19 @@ const messages: Messages<typeof en> = {
     placeholder: "z. B. 2024 Topps Chrome: Wave-, Lava- und Shimmer-Refractors am Hintergrund unterscheiden.",
   },
   agentHint: "Claude oder ein anderer per MCP verbundener Agent",
+  llm: {
+    hint: "OpenAI, Claude oder OpenRouter, mit deinem API-Schlüssel",
+    service: "Dienst",
+    noKey: "kein API-Schlüssel",
+    fromSettings: "{model} (aus den Einstellungen)",
+    showModels: "Modelle des Dienstes anzeigen",
+    note: "{service} bekommt die Bilder jeder Karte über seine API, mit deinem Schlüssel, und liest Name, Set, Nummer und Jahr. Abgerechnet wird bei dir pro Token. Keine Preise oder anderen Kandidaten.",
+    backHint:
+      "Paart Vorder- und Rückseite jeder Karte und sendet beide: Sportkarten tragen Kartennummer, Jahr und Set auf der Rückseite. Bei Sportkarten standardmäßig an. Mehr Tokens pro Karte.",
+    gradeNote:
+      "{service} bewertet jede Seite einer Karte, und Cardloader errechnet daraus ihre Note. Das ist eine Schätzung anhand von Bildern, nicht die Note einer Grading-Firma.",
+    shared: "Die LLM-Aufgaben dieser Sitzung nutzen denselben Dienst und dasselbe Modell.",
+  },
   whatToDo: "Was tun",
   tasks: { identify: "Erkennen", prices: "Preise", grade: "Graden", crop: "Zuschneiden" },
   taskHints: {
@@ -295,8 +320,12 @@ const messages: Messages<typeof en> = {
     "Füge in den Einstellungen dein eBay-Keyset hinzu, damit Cardloader eBay-Angebote nach Preisen durchsuchen kann.",
   needsAgentsPrices:
     "Schalte in den Einstellungen KI-Agenten mit „Starten und prüfen“ ein, damit dein Agent die Karten bepreisen kann.",
+  needsAgentsGrade:
+    "Schalte in den Einstellungen KI-Agenten mit „Starten und prüfen“ ein, damit dein Agent die Karten graden kann.",
   needsAgentsCrop:
     "Schalte in den Einstellungen KI-Agenten mit „Starten und prüfen“ ein, damit dein Agent die Karten zuschneiden kann.",
+  agentGradeNote:
+    "Dein KI-Agent bewertet jede Seite einer Karte, und Cardloader errechnet daraus ihre Note: Bitte ihn, z. B. in Claude, die Karten dieser Sitzung in Cardloader zu graden. Das ist eine Schätzung anhand von Bildern, nicht die Note einer Grading-Firma.",
   gradeWhat: "Was graden",
   sameModel: "Dasselbe Modell erkennt die Karten.",
   cropNotes: {
@@ -305,6 +334,7 @@ const messages: Messages<typeof en> = {
       "Das Modell auf diesem Computer findet die Ecken jeder Karte, Cardloader schneidet sie aus und rückt sie gerade. Keine API-Aufrufe; wie gut der Zuschnitt sitzt, hängt vom Modell ab.",
     agent:
       "Dein KI-Agent findet die Ecken jeder Karte, Cardloader schneidet sie aus und rückt sie gerade: Bitte ihn, z. B. in Claude, die Karten dieser Sitzung in Cardloader zuzuschneiden.",
+    llm: "{service} findet die Ecken jeder Karte, Cardloader schneidet sie aus und rückt sie gerade. Wie gut der Zuschnitt sitzt, hängt vom Modell ab.",
   },
   missing: {
     csv: "Wähle die CSV-Datei zum Importieren.",

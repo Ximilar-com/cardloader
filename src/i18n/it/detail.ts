@@ -74,6 +74,7 @@ const messages: Messages<typeof en> = {
   grading: {
     title: "Gradazione · {endpoint}",
     fromCsv: "da CSV",
+    agentNote: "Gradata dall’agente IA: {note}",
     scale: "(scala {mode})",
     scaleValue: "(scala {mode}, {value})",
     corners: "Angoli",
@@ -82,6 +83,7 @@ const messages: Messages<typeof en> = {
     centering: "Centratura",
     centeringValues: "Centratura S/D {lr} · A/B {tb}",
     openImage: "{label} — clicca per aprire",
+    llmNote: "Gradata da {service}: {note}",
   },
   candidates: {
     title: "Altri candidati ({count})",
@@ -107,6 +109,8 @@ const messages: Messages<typeof en> = {
   },
   agentCertainty: "Sicurezza dell’agente: {certainty}",
   agentNote: "Agente IA: {note}",
+  llmCertainty: "Sicurezza: {certainty}",
+  llmNote: "{service}: {note}",
   market: {
     title: "In vendita su eBay",
     search: "Cerca su eBay",

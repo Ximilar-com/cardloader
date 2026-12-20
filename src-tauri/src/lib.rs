@@ -7,6 +7,7 @@ mod error;
 mod export;
 mod i18n;
 mod imaging;
+mod llm;
 mod local;
 mod market;
 mod mcp;
@@ -97,6 +98,8 @@ pub fn run() {
             commands::save_settings,
             commands::set_token,
             commands::test_connection,
+            commands::set_llm_key,
+            commands::llm_models,
             commands::mcp_status,
             commands::claude_desktop_status,
             commands::add_to_claude_desktop,

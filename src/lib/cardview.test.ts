@@ -244,3 +244,54 @@ describe("slab", () => {
     expect(viewFromItem(item(null, { name: "Demo Player" })).slab).toBeNull();
   });
 });
+
+describe("cards an LLM service read", () => {
+  const item = (more: object) =>
+    ({
+      frontPath: "/cards/a.jpg",
+      fullName: "Demo Card #1",
+      status: "done",
+      idType: "tcg",
+      confidence: "llm",
+      gradingImages: [],
+      cropImages: [],
+      slab: null,
+      ...more,
+    }) as unknown as ItemDetail;
+
+  it("names the service, its model and what it said, and counts the card's tokens", () => {
+    const view = viewFromItem(
+      item({
+        recognition: {
+          endpoint: "llm/openai",
+          model: "gpt-test",
+          certainty: "medium",
+          note: "the number is worn",
+          response: { name: "Demo Card" },
+        },
+        grading: { endpoint: "grade", engine: "llm/claude", note: "one soft corner", response: { records: [] } },
+        inputTokens: 1200,
+        outputTokens: 90,
+      }),
+    );
+    expect(view.llm).toEqual({
+      service: "OpenAI",
+      model: "gpt-test",
+      certainty: "medium",
+      note: "the number is worn",
+    });
+    expect(view.agent).toBeUndefined();
+    expect([view.gradingBy, view.gradingNote]).toEqual(["Claude", "one soft corner"]);
+    expect(view.tokens).toEqual({ input: 1200, output: 90 });
+  });
+
+  it("goes by the id of a service it doesn't know, and says nothing of other cards", () => {
+    const later = viewFromItem(item({ recognition: { endpoint: "llm/later", model: "m" } }));
+    expect(later.llm?.service).toBe("later");
+    const agent = viewFromItem(
+      item({ recognition: { endpoint: "agent", note: "read" }, grading: { engine: "agent", note: "graded" } }),
+    );
+    expect([agent.llm, agent.gradingBy, agent.tokens]).toEqual([undefined, undefined, undefined]);
+    expect(agent.gradingNote).toBe("graded");
+  });
+});

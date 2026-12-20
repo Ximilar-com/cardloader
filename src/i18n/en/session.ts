@@ -31,6 +31,9 @@ export default {
     apiCalls: { one: "{count} API call", other: "{count} API calls" },
     apiCallsTitle: "Paid Ximilar API calls these cards took",
     waitingForAgent: "{count} waiting for the AI agent",
+    tokens: { one: "{count} token", other: "{count} tokens" },
+    tokensTitle:
+      "Tokens the LLM service processed for these cards: {input} read (questions and pictures), {output} written",
   },
   cloud: {
     notSynced: "Cards Cloud: not synced",
@@ -261,17 +264,37 @@ export default {
       "Identify the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
     price:
       "Price the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
+    grade:
+      "Grade the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
     crop: "Crop the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
     identifyPrice:
       "Identify and price the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
+    identifyGrade:
+      "Identify and grade the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
     identifyCrop:
       "Identify and crop the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
+    priceGrade:
+      "Price and grade the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
     priceCrop:
       "Price and crop the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
+    gradeCrop:
+      "Grade and crop the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
+    identifyPriceGrade:
+      "Identify, price and grade the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
     identifyPriceCrop:
       "Identify, price and crop the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
+    identifyGradeCrop:
+      "Identify, grade and crop the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
+    priceGradeCrop:
+      "Price, grade and crop the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
+    identifyPriceGradeCrop:
+      "Identify, price, grade and crop the cards of the Cardloader session {name} (id {id}) via MCP, and keep going until no card waits for you.",
     withTitles: "{prompt} Write each card's listing title too.",
     copy: "Copy the prompt",
+  },
+  agentGrading: {
+    one: "<b>{count} card</b> waits for your AI agent to grade it. Ask it, e.g. in Claude: “{prompt}”",
+    other: "<b>{count} cards</b> wait for your AI agent to grade them. Ask it, e.g. in Claude: “{prompt}”",
   },
   agentCropping: {
     one: "<b>{count} card</b> waits for your AI agent to find its corners. Ask it, e.g. in Claude: “{prompt}”",

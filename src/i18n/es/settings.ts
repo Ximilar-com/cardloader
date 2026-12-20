@@ -20,6 +20,7 @@ const messages: Messages<typeof en> = {
   tabs: {
     ximilar: "API de Ximilar",
     models: "Modelos locales",
+    llm: "Servicios LLM",
     sessions: "Sesiones nuevas",
     ebay: "Ventas",
     scanner: "Escáner",
@@ -52,6 +53,21 @@ const messages: Messages<typeof en> = {
     title: "Modelos locales",
     text: "Modelos de visión que identifican cartas en este ordenador, gratis y sin conexión. Los modelos más grandes leen la letra pequeña con más fiabilidad, pero son más lentos y necesitan más memoria; <b>⋯ → Comparar con modelo local…</b> en una sesión de Ximilar muestra cómo funciona cada uno con tus cartas. El modelo elegido es el que usan las sesiones nuevas.",
   },
+  llm: {
+    title: "Servicios LLM",
+    text: "Identifica, grada y recorta cartas con un modelo de OpenAI, Claude u OpenRouter, por su API y con tu propia clave: elige <b>Servicio LLM (API)</b> en Nueva sesión. Las imágenes de las cartas se envían al servicio, que cobra por token en tu cuenta.",
+    service: "Las sesiones nuevas empiezan con",
+    key: "Clave de API",
+    keyPlaceholder: "Pega tu clave de API de {service}",
+    getKey: "Obtener una clave",
+    test: "Probar clave",
+    works: { one: "La clave funciona: {count} modelo", other: "La clave funciona: {count} modelos" },
+    model: "Modelo predeterminado",
+    modelHint: "Se usa si la sesión no indica otro.",
+    openrouterHint: "Una sola clave para los modelos de muchas empresas.",
+    keySaved: "clave de API guardada",
+    unsaved: "Esta clave aún no está guardada.",
+  },
   sessions: {
     identification: "Identificación",
     identificationText: "Qué identifica las cartas en las sesiones nuevas. Cada sesión conserva su elección.",
@@ -82,7 +98,11 @@ const messages: Messages<typeof en> = {
     saveCrops: "Guardar también las cartas recortadas",
     agentTitle: "Agente de IA",
     agentText:
-      "Claude u otro agente conectado en Agentes de IA lee cada carta en sus imágenes, y también puede ponerles precio y recortarlas. La gradación usa Ximilar o el modelo local.",
+      "Claude u otro agente conectado en Agentes de IA lee cada carta en sus imágenes, y también puede ponerles precio, gradarlas y recortarlas. La gradación usa Ximilar, salvo que elijas el agente en la pestaña Gradar de Nueva sesión.",
+    llmTitle: "Servicio LLM",
+    llmText:
+      "OpenAI, Claude u OpenRouter, con tu propia clave de API: un modelo grande lee cada carta en sus imágenes, y también puede gradarla y recortarla. El servicio te cobra por token; sin precios ni candidatos.",
+    llmUses: "Las sesiones nuevas usan {service} con {model}. <link>Cámbialo en Servicios LLM</link>",
   },
   scanner: {
     title: "Escáner",
@@ -143,7 +163,7 @@ const messages: Messages<typeof en> = {
     saveToStart: "Guarda para iniciarlo.",
     instructions: {
       label: "Tus instrucciones",
-      hint: "Se dan a tu agente con cada carta que identifica, valora o recorta, en todas las sesiones. Una sesión puede añadir las suyas.",
+      hint: "Se dan a tu agente con cada carta que identifica, valora, grada o recorta, en todas las sesiones. Una sesión puede añadir las suyas.",
       placeholder:
         "p. ej. Nombra un paralelo solo cuando el acabado o el número de serie de la carta lo muestren, como lo llama el checklist de la colección (Green Wave, Blue Refractor), no por un color del diseño.",
     },

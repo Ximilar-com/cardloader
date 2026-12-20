@@ -32,6 +32,9 @@ const messages: Messages<typeof en> = {
     cropping: "{count} in ritaglio",
     pricing: "{count} in valutazione",
     waitingForAgent: "{count} in attesa dell’agente IA",
+    tokens: { one: "{count} token", other: "{count} token" },
+    tokensTitle:
+      "Token elaborati dal servizio LLM per queste carte: {input} letti (domande e immagini), {output} scritti",
   },
   cloud: {
     notSynced: "Cards Cloud: non sincronizzata",
@@ -265,17 +268,37 @@ const messages: Messages<typeof en> = {
       "Identifica le carte della sessione Cardloader {name} (id {id}) tramite MCP, e continua finché nessuna carta ti aspetta.",
     price:
       "Dai un prezzo alle carte della sessione Cardloader {name} (id {id}) tramite MCP, e continua finché nessuna carta ti aspetta.",
+    grade:
+      "Grada le carte della sessione Cardloader {name} (id {id}) tramite MCP, e continua finché nessuna carta ti aspetta.",
     crop: "Ritaglia le carte della sessione Cardloader {name} (id {id}) tramite MCP, e continua finché nessuna carta ti aspetta.",
     identifyPrice:
       "Identifica le carte della sessione Cardloader {name} (id {id}) e dai loro un prezzo tramite MCP, e continua finché nessuna carta ti aspetta.",
+    identifyGrade:
+      "Identifica e grada le carte della sessione Cardloader {name} (id {id}) tramite MCP, e continua finché nessuna carta ti aspetta.",
     identifyCrop:
       "Identifica e ritaglia le carte della sessione Cardloader {name} (id {id}) tramite MCP, e continua finché nessuna carta ti aspetta.",
+    priceGrade:
+      "Dai un prezzo alle carte della sessione Cardloader {name} (id {id}) e gradale tramite MCP, e continua finché nessuna carta ti aspetta.",
     priceCrop:
       "Dai un prezzo alle carte della sessione Cardloader {name} (id {id}) e ritagliale tramite MCP, e continua finché nessuna carta ti aspetta.",
+    gradeCrop:
+      "Grada e ritaglia le carte della sessione Cardloader {name} (id {id}) tramite MCP, e continua finché nessuna carta ti aspetta.",
+    identifyPriceGrade:
+      "Identifica le carte della sessione Cardloader {name} (id {id}), dai loro un prezzo e gradale tramite MCP, e continua finché nessuna carta ti aspetta.",
     identifyPriceCrop:
       "Identifica le carte della sessione Cardloader {name} (id {id}), dai loro un prezzo e ritagliale tramite MCP, e continua finché nessuna carta ti aspetta.",
+    identifyGradeCrop:
+      "Identifica, grada e ritaglia le carte della sessione Cardloader {name} (id {id}) tramite MCP, e continua finché nessuna carta ti aspetta.",
+    priceGradeCrop:
+      "Dai un prezzo alle carte della sessione Cardloader {name} (id {id}), gradale e ritagliale tramite MCP, e continua finché nessuna carta ti aspetta.",
+    identifyPriceGradeCrop:
+      "Identifica le carte della sessione Cardloader {name} (id {id}), dai loro un prezzo, gradale e ritagliale tramite MCP, e continua finché nessuna carta ti aspetta.",
     withTitles: "{prompt} Scrivi anche il titolo dell’inserzione di ogni carta.",
     copy: "Copia il prompt",
+  },
+  agentGrading: {
+    one: "<b>{count} carta</b> attende che il tuo agente IA la gradi. Chiedigli, ad es. in Claude: “{prompt}”",
+    other: "<b>{count} carte</b> attendono che il tuo agente IA le gradi. Chiedigli, ad es. in Claude: “{prompt}”",
   },
   agentCropping: {
     one: "<b>{count} carta</b> attende che il tuo agente IA ne trovi gli angoli. Chiedigli, ad es. in Claude: “{prompt}”",

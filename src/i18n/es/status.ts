@@ -29,6 +29,8 @@ const messages: Messages<typeof en> = {
     localTitle: "Leída por el modelo local en este ordenador: sin puntuación de coincidencia",
     agent: "Agente de IA",
     agentTitle: "Identificada por un agente de IA a partir de las imágenes: sin puntuación de coincidencia",
+    llm: "LLM",
+    llmTitle: "Leída por un servicio LLM a partir de las imágenes: sin puntuación de coincidencia",
   },
   picked: "Elegida",
   pickedTitle: "Elegiste esta coincidencia entre los candidatos",
@@ -47,6 +49,7 @@ const messages: Messages<typeof en> = {
     ximilar: "API de Ximilar",
     local: "Modelo local",
     agent: "Agente de IA (MCP)",
+    llm: "Servicio LLM (API)",
   },
   idMode: {
     auto: "Detección automática",

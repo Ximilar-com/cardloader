@@ -27,16 +27,18 @@ use crate::ebay::title;
 use crate::ebay::EbayAuth;
 use crate::error::{Error, Result};
 use crate::imaging;
+use crate::llm::{self, LlmClient};
+use crate::local::grade::CardGrading;
 use crate::local::{Device, LocalModels};
 use crate::model::*;
 use crate::pairing::Unit;
-use crate::settings::SettingsStore;
+use crate::settings::{Secret, SettingsStore};
 use crate::source;
 use crate::source::csv_file::CsvRow;
 use crate::ximilar::cards_cloud::CardsCloudApi;
 use crate::ximilar::grading::{self, JobStatus};
 use crate::ximilar::http::{ApiError, Failure, XimilarClient};
-use crate::ximilar::recognition::{self, RecognitionOptions};
+use crate::ximilar::recognition::{self, RecognitionOptions, SPORTS, TCG_GAMES};
 
 pub const EVENT_SESSION: &str = "session-updated";
 pub const EVENT_ITEM: &str = "item-updated";
@@ -116,8 +118,8 @@ pub struct Runner {
     pub ebay: EbayAuth,
     /// On-device models (downloads, the loaded model).
     pub local: Arc<LocalModels>,
-    /// Cards waiting for an AI agent to identify, price or crop them, by item id (a card waits for one thing at a
-    /// time).
+    /// Cards waiting for an AI agent to identify, price, grade or crop them, by item id (a card waits for one
+    /// thing at a time).
     agent_waits: Mutex<HashMap<i64, AgentWait>>,
 }
 
@@ -128,6 +130,8 @@ pub enum AgentTask {
     Identify,
     /// Price it, once identified (`next_cards_to_price` / `price_cards`).
     Price,
+    /// Rate its sides, for its grade or condition (`next_cards_to_grade` / `grade_cards`).
+    Grade,
     /// Find its corners, for the crop (`next_cards_to_crop` / `crop_cards`).
     Crop,
 }
@@ -138,6 +142,7 @@ impl AgentTask {
         match self {
             AgentTask::Identify => "identified",
             AgentTask::Price => "priced",
+            AgentTask::Grade => "graded",
             AgentTask::Crop => "cropped",
         }
     }
@@ -147,7 +152,8 @@ impl AgentTask {
 /// none.
 pub type SideCorners = (&'static str, std::result::Result<Quad, String>);
 
-/// What an AI agent says about a card it was shown (MCP `identify_cards`, `price_cards`, `crop_cards`).
+/// What an AI agent says about a card it was shown (MCP `identify_cards`, `price_cards`, `grade_cards`,
+/// `crop_cards`).
 #[derive(Debug, Clone)]
 pub enum AgentAnswer {
     Identified {
@@ -174,6 +180,17 @@ pub enum AgentAnswer {
     Kept { ids: Vec<String>, note: String },
     /// It found no price: only the card's price fails, with the note.
     Unpriced { note: String },
+    /// The card's grade or condition, worked out from what it said of each side (`local::grade::judge`), with what
+    /// it was asked: the session's options may have changed since the card began to wait.
+    Graded {
+        grading: CardGrading,
+        mode: GradingMode,
+        /// The condition scale (`local::grade::SCALES`).
+        scale: &'static str,
+        note: String,
+    },
+    /// The picture shows no card to grade: only the grading fails, with the note.
+    NoCard { note: String },
     /// Where the card's sides are in their pictures: Cardloader cuts them out.
     Cropped {
         sides: Vec<SideCorners>,
@@ -192,6 +209,7 @@ impl AgentAnswer {
             AgentAnswer::Priced { .. }
             | AgentAnswer::Kept { .. }
             | AgentAnswer::Unpriced { .. } => AgentTask::Price,
+            AgentAnswer::Graded { .. } | AgentAnswer::NoCard { .. } => AgentTask::Grade,
             AgentAnswer::Cropped { .. } | AgentAnswer::Uncropped { .. } => AgentTask::Crop,
         }
     }
@@ -205,6 +223,10 @@ struct AgentWait {
 
 /// The confidence of a card an AI agent identified (it has no match distance).
 pub const AGENT_CONFIDENCE: &str = "agent";
+/// The confidence of a card an LLM service identified.
+pub const LLM_CONFIDENCE: &str = "llm";
+/// Questions to an LLM service in flight at once: an answer takes seconds, and new accounts may ask about 50 a minute.
+const LLM_AT_ONCE: usize = 4;
 /// Cards of an agent session offered at once: the agent reads several per call.
 const AGENT_BATCH: usize = 10;
 /// eBay searches of one session in flight at once.
@@ -222,6 +244,9 @@ struct Lanes {
     /// The model on this computer reads one thing at a time.
     local: Arc<Semaphore>,
     ebay: Arc<Semaphore>,
+    llm: Arc<Semaphore>,
+    /// The session's LLM service, as it was set up when the run began.
+    llm_client: Option<LlmClient>,
     paused: watch::Receiver<bool>,
 }
 
@@ -257,10 +282,14 @@ impl Lanes {
 fn starts_at_once(o: &SessionOptions, api: usize) -> usize {
     match o.pass().first() {
         Some(Stage::Identify) if o.agent() => AGENT_BATCH,
+        Some(Stage::Grade) if o.grades_by_agent() => AGENT_BATCH,
         Some(Stage::Crop) if o.crops_by_agent() => AGENT_BATCH,
         Some(Stage::Identify) if o.identifies_locally() => 1,
         Some(Stage::Grade) if o.grades_locally() => 1,
         Some(Stage::Crop) if o.crops_locally() => 1,
+        Some(Stage::Identify) if o.identifies_by_llm() => LLM_AT_ONCE,
+        Some(Stage::Grade) if o.grades_by_llm() => LLM_AT_ONCE,
+        Some(Stage::Crop) if o.crops_by_llm() => LLM_AT_ONCE,
         _ => api,
     }
 }
@@ -307,6 +336,21 @@ impl Runner {
             &token,
             settings.workspace,
         )?)
+    }
+
+    /// The LLM service a session asks, with the user's key for it and the session's model (else Settings').
+    pub fn llm(&self, options: &SessionOptions) -> Result<LlmClient> {
+        let service = options.llm_service;
+        let settings = self.settings.get().llm;
+        let key = self
+            .settings
+            .secret(Secret::LlmKey(service))
+            .ok_or(ApiError::NoLlmKey(service))?;
+        let model = match options.llm_model.trim() {
+            "" => settings.model(service),
+            model => model,
+        };
+        Ok(LlmClient::new(service, model, &key, &settings.api_base)?)
     }
 
     pub fn emit_session(&self, id: &str) {
@@ -690,12 +734,16 @@ impl Runner {
         self.start_run(id, true)
     }
 
-    /// What a run with these options needs and doesn't have: the local model downloaded, the eBay keyset.
+    /// What a run with these options needs and doesn't have: the local model downloaded, the LLM service's key, the
+    /// eBay keyset.
     pub fn can_run(&self, options: &SessionOptions) -> Result<()> {
         if options.uses_local() && !self.local.is_ready(&options.local_model) {
             return Err(Error::msg(
                 "the local model isn't downloaded — download it in Settings, or use Ximilar",
             ));
+        }
+        if options.uses_llm() {
+            self.llm(options)?;
         }
         if options.uses_ebay() && !crate::ebay::browse::available(&self.settings) {
             return Err(Error::msg(
@@ -955,6 +1003,12 @@ impl Runner {
             api: Arc::new(Semaphore::new(api_at_once)),
             local: Arc::new(Semaphore::new(1)),
             ebay: Arc::new(Semaphore::new(EBAY_AT_ONCE)),
+            llm: Arc::new(Semaphore::new(LLM_AT_ONCE)),
+            llm_client: session
+                .options
+                .uses_llm()
+                .then(|| self.llm(&session.options))
+                .transpose()?,
             paused: paused.clone(),
         });
 
@@ -1001,12 +1055,10 @@ impl Runner {
 
         // Ximilar's grading and crop results arrive independently of the dispatcher.
         let (dispatch_done_tx, dispatch_done_rx) = watch::channel(false);
-        let grades = (session.options.grading_mode() != GradingMode::Off
-            && !session.options.grades_locally())
-            || session.options.crops_by_ximilar();
+        let has_jobs = session.options.grades_by_ximilar() || session.options.crops_by_ximilar();
         let poller = client
             .clone()
-            .filter(|_| grades || !self.db.jobs(&id).unwrap_or_default().is_empty())
+            .filter(|_| has_jobs || !self.db.jobs(&id).unwrap_or_default().is_empty())
             .map(|client| {
                 tokio::spawn(self.clone().poll_grading(
                     session.clone(),
@@ -1326,22 +1378,33 @@ impl Runner {
                 let _ = self.db.set_item_status(item_id, ItemStatus::Queued, None);
                 None
             }
-            // Still failing after the retries: the connection (or Ximilar) is down. Every other card would
+            // Still failing after the retries: the connection (or the service) is down. Every other card would
             // fail the same way, so the session waits for the user instead.
             Err(Error::Api(e)) if e.failure() == Failure::Retry => {
                 let _ = self.db.set_item_status(item_id, ItemStatus::Queued, None);
-                let _ = self.pause_with(
-                    &session.id,
-                    &format!(
+                let why = match &e {
+                    ApiError::Llm(e) => format!(
+                        "Paused: {} can’t answer now ({}). Resume in a while.",
+                        e.service.name(),
+                        e.detail
+                    ),
+                    e => format!(
                         "Paused: Ximilar can’t be reached ({e}). Resume when you are back online."
                     ),
-                );
+                };
+                let _ = self.pause_with(&session.id, &why);
                 None
             }
             Err(Error::Api(e)) if e.failure() == Failure::Auth => {
                 let _ = self.db.set_item_status(item_id, ItemStatus::Queued, None);
-                Some(match e.status() {
-                    Some(402) => format!("Out of Ximilar credits ({e})"),
+                Some(match &e {
+                    ApiError::Llm(e) => format!(
+                        "{} refused the request ({}) — check its API key, credit and model in Settings → LLM services",
+                        e.service.name(),
+                        e.detail
+                    ),
+                    ApiError::NoLlmKey(_) => e.to_string(),
+                    e if e.status() == Some(402) => format!("Out of Ximilar credits ({e})"),
                     _ => format!("The Ximilar API refused the token ({e}) — check it in Settings"),
                 })
             }
@@ -1451,6 +1514,10 @@ impl Runner {
                 let _place = lanes.take(&lanes.local, cancel).await?;
                 self.identify_locally(session, item, more).await
             }
+            Stage::Identify if o.identifies_by_llm() => {
+                self.identify_by_llm(session, item, more, lanes, cancel)
+                    .await
+            }
             Stage::Identify => {
                 let client = api()?;
                 let _place = lanes.take(&lanes.api, cancel).await?;
@@ -1464,9 +1531,13 @@ impl Runner {
                     .await
             }
             Stage::Price => self.price_on_ebay(session, item, lanes, cancel).await,
+            Stage::Grade if o.grades_by_agent() => self.grade_by_agent(session, item, cancel).await,
             Stage::Grade if o.grades_locally() => {
                 let _place = lanes.take(&lanes.local, cancel).await?;
                 self.grade_locally(session, item).await
+            }
+            Stage::Grade if o.grades_by_llm() => {
+                self.grade_by_llm(session, item, lanes, cancel).await
             }
             Stage::Grade => {
                 let client = api()?;
@@ -1478,6 +1549,7 @@ impl Runner {
                 let _place = lanes.take(&lanes.local, cancel).await?;
                 self.crop_locally(session, item).await
             }
+            Stage::Crop if o.crops_by_llm() => self.crop_by_llm(session, item, lanes, cancel).await,
             Stage::Crop => {
                 let client = api()?;
                 let _place = lanes.take(&lanes.api, cancel).await?;
@@ -1682,6 +1754,46 @@ impl Runner {
         }
     }
 
+    /// Waits until an AI agent has rated the card's sides over MCP, and stores the grade or condition they make.
+    async fn grade_by_agent(
+        &self,
+        session: &Session,
+        item: &ItemDetail,
+        cancel: &CancellationToken,
+    ) -> Result<()> {
+        let item_id = item.summary.id;
+        match self
+            .wait_for_agent(session, item_id, AgentTask::Grade, cancel)
+            .await?
+        {
+            AgentAnswer::Graded {
+                grading,
+                mode,
+                scale,
+                note,
+            } => {
+                let raw = json!({
+                    "endpoint": mode,
+                    "engine": "agent",
+                    "note": note.trim(),
+                    // As for the local model's: exports read the condition on the scale it was given on.
+                    "scale": scale,
+                    "response": grading.raw,
+                });
+                self.db.save_grading(
+                    item_id,
+                    grading.grade,
+                    grading.condition.as_deref(),
+                    &raw,
+                    &[],
+                    None,
+                )
+            }
+            AgentAnswer::NoCard { note } => Err(Error::msg(format!("AI agent: {}", note.trim()))),
+            _ => Err(Error::msg("AI agent: no grade")),
+        }
+    }
+
     /// Waits until an AI agent says where the card is in its pictures, then cuts it out there.
     async fn crop_by_agent(
         &self,
@@ -1728,6 +1840,143 @@ impl Runner {
             .await?;
         let sides = ["front", "back"].into_iter().zip(found.corners).collect();
         self.cut_and_save(session, item, sides, found.raw).await
+    }
+
+    /// Asks the session's LLM service one question about a card: its answer, with who gave it and what it took (kept in
+    /// the card's record). The tokens count for the card whatever the answer is worth: the service bills them.
+    async fn ask_llm(
+        &self,
+        item: &ItemDetail,
+        question: &llm::Question<'_>,
+        lanes: &Lanes,
+        cancel: &CancellationToken,
+    ) -> Result<(Value, Value)> {
+        let client = lanes
+            .llm_client
+            .as_ref()
+            .ok_or_else(|| Error::msg("the session has no LLM service"))?;
+        let _place = lanes.take(&lanes.llm, cancel).await?;
+        let reply = client.ask(question, cancel).await?;
+        let service = client.service();
+        self.db
+            .add_tokens(item.summary.id, reply.usage.input, reply.usage.output)?;
+        self.emit_session(&item.summary.session_id);
+        let answer = reply
+            .answer
+            .map_err(|why| Error::msg(format!("{}: {why}", service.name())))?;
+        let by = json!({
+            "engine": format!("llm/{}", service.as_str()),
+            "model": reply.model,
+            "usage": reply.usage,
+            "answer": answer,
+        });
+        Ok((answer, by))
+    }
+
+    /// Identifies the card with the session's LLM service: no prices or alternatives.
+    async fn identify_by_llm(
+        &self,
+        session: &Session,
+        item: &ItemDetail,
+        more: bool,
+        lanes: &Lanes,
+        cancel: &CancellationToken,
+    ) -> Result<()> {
+        let item_id = item.summary.id;
+        let o = &session.options;
+        // A comic is read off its cover.
+        let back = o.both_sides && session.id_mode != IdMode::Comics;
+        let pictures = llm_pictures(item, back, llm::tasks::IDENTIFY_EDGE).await?;
+        let templates = self.titles(&session.id);
+        let known = llm::tasks::Known {
+            mode: session.id_mode,
+            // Another kind's stays in the options when the kind is changed: Pokémon isn't said of sports cards.
+            game: match session.id_mode {
+                IdMode::Tcg if TCG_GAMES.contains(&&*o.subcategory) => &o.subcategory,
+                IdMode::Sport if SPORTS.contains(&&*o.subcategory) => &o.subcategory,
+                _ => "",
+            },
+            titles: o.writes_titles().then_some(templates.as_slice()),
+        };
+        let question = llm::tasks::identify(&known, &pictures);
+        let (answer, by) = self.ask_llm(item, &question, lanes, cancel).await?;
+        let found = llm::tasks::identified(&answer, &known)
+            .map_err(|why| Error::msg(format!("{}: {why}", o.llm_service.name())))?;
+        let raw = json!({
+            "endpoint": by["engine"],
+            "model": by["model"],
+            "usage": by["usage"],
+            "images": if pictures.len() > 1 { "front+back" } else { "front" },
+            "certainty": found.certainty,
+            "note": found.note,
+            "answer": by["answer"],
+            "response": found.card,
+        });
+        self.db.save_recognition(
+            item_id,
+            &found.id_type,
+            &found.card,
+            Some(LLM_CONFIDENCE),
+            None,
+            None,
+            found.slab.as_ref(),
+            &raw,
+            0,
+            identified(more),
+        )?;
+        if !found.title.is_empty() {
+            self.db.save_title(item_id, &found.title)?;
+        }
+        Ok(())
+    }
+
+    /// Has the session's LLM service rate the card's sides, and stores the grade or condition they make.
+    async fn grade_by_llm(
+        &self,
+        session: &Session,
+        item: &ItemDetail,
+        lanes: &Lanes,
+        cancel: &CancellationToken,
+    ) -> Result<()> {
+        let o = &session.options;
+        let mode = o.grading_mode();
+        let scale = crate::local::grade::scale(&o.condition_mode);
+        // The card's centering is its front's.
+        let back = mode != GradingMode::Centering;
+        let pictures = llm_pictures(item, back, llm::tasks::GRADE_EDGE).await?;
+        let question = llm::tasks::grade(mode, scale, &pictures);
+        let (answer, mut raw) = self.ask_llm(item, &question, lanes, cancel).await?;
+        let (grading, note) = llm::tasks::graded(&answer, mode, scale, pictures.len())
+            .map_err(|why| Error::msg(format!("{}: {why}", o.llm_service.name())))?;
+        raw["endpoint"] = json!(mode);
+        raw["note"] = json!(note);
+        // As for the local model's: exports read the condition on the scale it was given on.
+        raw["scale"] = json!(scale.id);
+        raw["response"] = grading.raw;
+        self.db.save_grading(
+            item.summary.id,
+            grading.grade,
+            grading.condition.as_deref(),
+            &raw,
+            &[],
+            None,
+        )
+    }
+
+    /// Has the session's LLM service find the card in its pictures, then cuts it out there.
+    async fn crop_by_llm(
+        &self,
+        session: &Session,
+        item: &ItemDetail,
+        lanes: &Lanes,
+        cancel: &CancellationToken,
+    ) -> Result<()> {
+        let pictures = llm_pictures(item, true, llm::tasks::CROP_EDGE).await?;
+        let question = llm::tasks::crop(&pictures);
+        let (answer, mut by) = self.ask_llm(item, &question, lanes, cancel).await?;
+        let (sides, note) = llm::tasks::corners(&answer, &pictures);
+        by["note"] = json!(note);
+        self.cut_and_save(session, item, sides, by).await
     }
 
     /// Cuts the card's sides out of its scans at the corners found on their previews, and saves the pictures as
@@ -1980,6 +2229,7 @@ impl Runner {
             Error::msg(match answer.task() {
                 AgentTask::Identify => format!("card {item_id} isn't waiting for an AI agent"),
                 AgentTask::Price => format!("card {item_id} isn't waiting for an AI agent's price"),
+                AgentTask::Grade => format!("card {item_id} isn't waiting for an AI agent's grade"),
                 AgentTask::Crop => {
                     format!("card {item_id} isn't waiting for an AI agent's corners")
                 }
@@ -2334,6 +2584,37 @@ fn comes_back(e: &Error) -> bool {
     matches!(e, Error::Api(e) if matches!(e, ApiError::Cancelled) || e.failure() != Failure::Reject)
 }
 
+/// The card's front, and its back when that is wanted and there is one, as an LLM service is shown them.
+async fn llm_pictures(item: &ItemDetail, back: bool, edge: u32) -> Result<Vec<llm::Picture>> {
+    let front = item
+        .preview_path
+        .clone()
+        .unwrap_or_else(|| item.summary.front_path.clone());
+    let back = item
+        .back_preview_path
+        .clone()
+        .or_else(|| item.summary.back_path.clone())
+        .filter(|path| back && !path.is_empty());
+    let sides = [("front", Some(front)), ("back", back)];
+    tokio::task::spawn_blocking(move || {
+        sides
+            .into_iter()
+            .filter_map(|(side, path)| path.map(|path| (side, path)))
+            .map(|(side, path)| {
+                let img = imaging::fit_long_edge(&imaging::open(Path::new(&path))?, edge);
+                let size = (img.width(), img.height());
+                Ok(llm::Picture {
+                    label: format!("The card's {side}, {} × {} pixels:", size.0, size.1),
+                    jpeg: imaging::jpeg_bytes(&img, 90)?,
+                    size,
+                })
+            })
+            .collect()
+    })
+    .await
+    .map_err(|e| Error::msg(e.to_string()))?
+}
+
 /// The card's sides as scanned, for the card-grader (grading and cropping want the full scan, not the preview).
 async fn scans_b64(item: &ItemDetail) -> Result<(String, Option<String>)> {
     let front = encode(
@@ -2395,14 +2676,12 @@ struct Cut {
     turned: bool,
 }
 
-/// Cuts a side out of its scan at the corners found on its preview. A scan in the user's folder stays as it was
-/// when its card was turned upright, so the corners are turned to it.
-fn cut_side(
-    corners: std::result::Result<Quad, String>,
+/// A side's full scan, and whether it lies the other way up than its preview, which is what is shown and looked
+/// at: a scan in the user's folder stays as it was when its card was turned upright.
+pub(crate) fn open_scan(
     scan: Option<String>,
     preview: Option<String>,
-) -> std::result::Result<Cut, String> {
-    let corners = corners?;
+) -> std::result::Result<(image::DynamicImage, bool), String> {
     let scan = scan
         .filter(|s| !s.is_empty())
         .ok_or("the card has no picture of this side")?;
@@ -2410,6 +2689,18 @@ fn cut_side(
     let turned = preview
         .and_then(|p| imaging::open(Path::new(&p)).ok())
         .is_some_and(|preview| crop::turned(&scan, &preview));
+    Ok((scan, turned))
+}
+
+/// Cuts a side out of its scan at the corners found on its preview, turned to the scan where that lies the other
+/// way up.
+fn cut_side(
+    corners: std::result::Result<Quad, String>,
+    scan: Option<String>,
+    preview: Option<String>,
+) -> std::result::Result<Cut, String> {
+    let corners = corners?;
+    let (scan, turned) = open_scan(scan, preview)?;
     let on_scan = if turned { corners.turned() } else { corners };
     Ok(Cut {
         picture: crop::cut(&scan, &on_scan),
@@ -5457,6 +5748,300 @@ pub(crate) mod tests {
         assert_eq!(side["corners"].as_array().unwrap().len(), 4);
         assert_eq!(side["turned"], false);
         assert_eq!(record["answers"].as_array().unwrap().len(), 1);
+    }
+
+    /// An LLM service at `base` with a key for it, and nothing else: no Ximilar token, no model on the disk.
+    fn llm_runner(dir: &Path, base: &str, service: LlmService, db: &Db) -> Arc<Runner> {
+        let llm = crate::settings::LlmSettings {
+            api_base: base.into(),
+            ..Default::default()
+        };
+        let store = Arc::new(SettingsStore::for_test(
+            dir.join("settings.json"),
+            Settings {
+                api_base_url: "http://127.0.0.1:9".into(),
+                llm,
+                ..Settings::default()
+            },
+            "",
+        ));
+        store
+            .set_secret(Secret::LlmKey(service), "test-key")
+            .unwrap();
+        Runner::new(
+            None,
+            Arc::new(Recorder::default()),
+            db.clone(),
+            store,
+            dir.join("data"),
+        )
+    }
+
+    fn llm_session(db: &Db, cards: &Path, id_mode: IdMode, options: SessionOptions) -> Session {
+        db.create_session(&NewSession {
+            name: "By an LLM".into(),
+            source_kind: SourceKind::Folder,
+            source_ref: cards.to_string_lossy().into_owned(),
+            id_mode,
+            options,
+        })
+        .unwrap()
+    }
+
+    /// A session an LLM service identifies, grades and crops, front and back, without a Ximilar token: each stage is
+    /// one question, the model is the session's, and the tokens of all of them are counted.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn llm_session_end_to_end() {
+        use crate::crop::tests::{card_on_table, quarters};
+        use crate::llm::tests::{asked, reply_of};
+        let dir = tempfile::tempdir().unwrap();
+        let cards = dir.path().join("cards");
+        std::fs::create_dir_all(&cards).unwrap();
+        // Scans larger than the pictures sent: corners are found on those and cut from these.
+        let (picture, corners) = card_on_table(400, 300, 20.0);
+        let scan = picture.resize_exact(2400, 1800, image::imageops::FilterType::Nearest);
+        for name in ["a_back", "a_front"] {
+            scan.save(cards.join(format!("{name}.png"))).unwrap();
+        }
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/responses"))
+            .respond_with(move |request: &wiremock::Request| {
+                let (answer, input, output) = match asked(request).as_str() {
+                    "card" => (
+                        json!({"note": "the back's number", "name": "Michael Jordan", "card_number": "57",
+                               "set_name": "1986 Fleer", "set_code": "", "year": "1986-87", "game": "Basketball",
+                               "variant": "", "brand": "Fleer", "team": "Chicago Bulls", "serial": "",
+                               "features": "RC", "slab": {"company": "", "grade": "", "certificate": ""},
+                               "listing_title": "1986-87 Fleer Michael Jordan RC Chicago Bulls #57",
+                               "certainty": "high"}),
+                        3000,
+                        200,
+                    ),
+                    "grade" => {
+                        let side = json!({"shown": true, "corners": 8, "edges": 8.5, "surface": 9, "centering": 9});
+                        (
+                            json!({"note": "soft corners", "front": side, "back": side}),
+                            5000,
+                            300,
+                        )
+                    }
+                    "corners" => {
+                        // In the pixels of the picture sent: 1024 wide, as its label says.
+                        let body = String::from_utf8(request.body.clone()).unwrap();
+                        assert!(body.contains("1024 × 768 pixels"));
+                        let at = |n: usize| {
+                            let [x, y] = corners[n];
+                            json!({"x": x * 2.56, "y": y * 2.56})
+                        };
+                        let side = json!({"shown": true, "top_left": at(0), "top_right": at(1),
+                                          "bottom_right": at(2), "bottom_left": at(3)});
+                        (
+                            json!({"note": "tilted", "front": side, "back": side}),
+                            2000,
+                            100,
+                        )
+                    }
+                    other => panic!("asked {other:?}"),
+                };
+                ResponseTemplate::new(200).set_body_json(reply_of(
+                    LlmService::OpenRouter,
+                    &answer,
+                    input,
+                    output,
+                ))
+            })
+            .mount(&server)
+            .await;
+
+        let db = Db::memory().unwrap();
+        let runner = llm_runner(dir.path(), &server.uri(), LlmService::OpenRouter, &db);
+        let out = dir.path().join("out");
+        let options = SessionOptions {
+            engine: Engine::Llm,
+            llm_service: LlmService::OpenRouter,
+            llm_model: "google/gemini-3.8-flash".into(),
+            grading: GradingMode::Grade,
+            save_crops: true,
+            crop_engine: Some(Engine::Llm),
+            crop_folder: out.to_string_lossy().into_owned(),
+            crop_format: CropFormat::Png,
+            pairing: Pairing::FrontBack,
+            both_sides: true,
+            write_titles: true,
+            ..SessionOptions::default()
+        };
+        assert!(options.uses_llm() && !options.uses_api() && !options.uses_local());
+        let session = llm_session(&db, &cards, IdMode::Sport, options);
+        runner.start(&session.id).unwrap();
+        wait_run(&runner, &session.id).await;
+
+        let s = db.session(&session.id).unwrap();
+        assert_eq!(s.status, SessionStatus::Completed, "{s:?}");
+        let item = db.item(db.items(&session.id).unwrap()[0].id).unwrap();
+        assert_eq!(
+            (s.counts.total, s.counts.done),
+            (1, 1),
+            "{:?}",
+            item.summary
+        );
+        assert_eq!(s.counts.calls, 0, "no Ximilar call");
+        assert_eq!(
+            (s.counts.input_tokens, s.counts.output_tokens),
+            (10_000, 600)
+        );
+        assert_eq!((item.input_tokens, item.output_tokens), (10_000, 600));
+        // Identified, to be reviewed.
+        let card = &item.summary.card;
+        assert_eq!(card.name, "Michael Jordan");
+        assert_eq!((&*card.team, &*card.features), ("Chicago Bulls", "RC"));
+        assert_eq!(item.summary.id_type.as_deref(), Some("sport"));
+        assert_eq!(item.summary.confidence.as_deref(), Some(LLM_CONFIDENCE));
+        assert!(!item.summary.reviewed);
+        assert_eq!(
+            item.summary.title,
+            "1986-87 Fleer Michael Jordan RC Chicago Bulls #57"
+        );
+        let raw = item.recognition.clone().unwrap();
+        assert_eq!(raw["endpoint"], "llm/openrouter");
+        assert_eq!(raw["images"], "front+back");
+        assert_eq!(raw["usage"], json!({"input": 3000, "output": 200}));
+        // Graded from both sides.
+        assert!(item.summary.grade.is_some_and(|g| (7.5..=9.0).contains(&g)));
+        let grading = item.grading.clone().unwrap();
+        assert_eq!(grading["engine"], "llm/openrouter");
+        assert_eq!(grading["note"], "soft corners");
+        // Cut out of the full scans, straightened.
+        let files = ["a_front.png", "a_back.png"].map(|f| out.join(f));
+        assert_eq!(
+            item.crop_images,
+            files.clone().map(|f| f.to_string_lossy().into_owned())
+        );
+        let cut = image::open(&files[0]).unwrap();
+        assert!(
+            cut.width().abs_diff(600) <= 8 && cut.height().abs_diff(840) <= 8,
+            "{}×{}",
+            cut.width(),
+            cut.height()
+        );
+        let want = [[220, 30, 30], [30, 200, 30], [30, 30, 220], [240, 240, 240]];
+        for (got, want) in quarters(&cut).into_iter().zip(want) {
+            assert!(
+                got.iter().zip(want).all(|(a, b)| a.abs_diff(b) < 16),
+                "{got:?} for {want:?}"
+            );
+        }
+        let crop = item.crop.clone().unwrap();
+        assert_eq!(crop["endpoint"], CUT_ENDPOINT);
+        assert_eq!(crop["engine"], "llm/openrouter");
+
+        let requests = server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 3, "one question a stage");
+        for request in &requests {
+            let body: Value = request.body_json().unwrap();
+            assert_eq!(body["model"], "google/gemini-3.8-flash");
+            assert_eq!(request.headers["authorization"], "Bearer test-key");
+        }
+        // The key is nowhere in what is kept.
+        for record in [raw, grading, crop] {
+            assert!(!record.to_string().contains("test-key"));
+        }
+    }
+
+    /// A service that can't answer now pauses the session, one that refuses the key stops it, and an answer that
+    /// can't be used fails the one card, which is still charged its tokens.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn llm_failures_end_to_end() {
+        use crate::llm::tests::reply_of;
+        let dir = tempfile::tempdir().unwrap();
+        let cards = dir.path().join("cards");
+        std::fs::create_dir_all(&cards).unwrap();
+        RgbImage::from_pixel(63, 88, Rgb([200, 30, 30]))
+            .save(cards.join("a.png"))
+            .unwrap();
+        let options = SessionOptions {
+            engine: Engine::Llm,
+            llm_service: LlmService::Claude,
+            ..SessionOptions::default()
+        };
+        let db = Db::memory().unwrap();
+        let server = MockServer::start().await;
+        let runner = llm_runner(dir.path(), &server.uri(), LlmService::Claude, &db);
+
+        // Another service has no key: nothing starts.
+        let other = SessionOptions {
+            llm_service: LlmService::OpenAi,
+            ..options.clone()
+        };
+        let session = llm_session(&db, &cards, IdMode::Tcg, other);
+        let err = runner.start(&session.id).unwrap_err().to_string();
+        assert!(err.contains("no OpenAI API key"), "{err}");
+
+        let session = llm_session(&db, &cards, IdMode::Tcg, options);
+        let answer = |status: u16, body: Value| {
+            let response = ResponseTemplate::new(status).set_body_json(body);
+            let server = &server;
+            async move {
+                server.reset().await;
+                Mock::given(path("/v1/messages"))
+                    .respond_with(response)
+                    .mount(server)
+                    .await;
+            }
+        };
+
+        answer(529, json!({"error": {"message": "Overloaded"}})).await;
+        runner.start(&session.id).unwrap();
+        let started = Instant::now();
+        let s = loop {
+            let s = db.session(&session.id).unwrap();
+            if s.status == SessionStatus::Paused && s.counts.in_progress == 0 {
+                break s;
+            }
+            assert!(started.elapsed() < Duration::from_secs(20), "{s:?}");
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        };
+        assert!(
+            s.error.as_deref().unwrap().contains("Claude can’t answer"),
+            "{s:?}"
+        );
+        assert_eq!(s.counts.queued, 1);
+
+        answer(401, json!({"error": {"message": "invalid x-api-key"}})).await;
+        runner.start(&session.id).unwrap();
+        wait_run(&runner, &session.id).await;
+        let s = db.session(&session.id).unwrap();
+        let error = s.error.clone().unwrap();
+        assert!(
+            error.contains("Claude refused") && error.contains("invalid x-api-key"),
+            "{error}"
+        );
+        assert_eq!(s.counts.queued, 1, "waits for another key");
+        assert_eq!(s.counts.input_tokens, 0);
+
+        let mut refusal = reply_of(LlmService::Claude, &json!({}), 900, 4);
+        refusal["stop_reason"] = json!("refusal");
+        answer(200, refusal).await;
+        runner.start(&session.id).unwrap();
+        wait_run(&runner, &session.id).await;
+        let s = db.session(&session.id).unwrap();
+        assert_eq!((s.counts.errors, s.counts.queued), (1, 0), "{s:?}");
+        assert_eq!((s.counts.input_tokens, s.counts.output_tokens), (900, 4));
+        let item = &db.items(&session.id).unwrap()[0];
+        assert_eq!(item.error.as_deref(), Some("Claude: declined to answer"));
+
+        // Asked again, the card is identified with the model Settings name; what it took adds up.
+        let card = json!({"name": "Pikachu", "card_number": "58", "note": "", "game": "Pokemon"});
+        answer(200, reply_of(LlmService::Claude, &card, 1000, 50)).await;
+        db.requeue(&session.id, None).unwrap();
+        runner.analyse_queued(&session.id).unwrap();
+        wait_run(&runner, &session.id).await;
+        let s = db.session(&session.id).unwrap();
+        assert_eq!((s.counts.done, s.counts.errors), (1, 0), "{s:?}");
+        assert_eq!((s.counts.input_tokens, s.counts.output_tokens), (1900, 54));
+        let request = server.received_requests().await.unwrap().pop().unwrap();
+        let body: Value = request.body_json().unwrap();
+        assert_eq!(body["model"], Settings::default().llm.claude_model);
     }
 
     /// Corners are found on the preview. Turning a card upright turns that, but never a scan in the user's own

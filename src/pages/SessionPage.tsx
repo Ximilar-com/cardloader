@@ -51,7 +51,7 @@ import { ErrorNote } from "../components/Modal";
 import { ConfirmDialog, useSessionActions } from "../components/SessionActions";
 import ProgressBar from "../components/ProgressBar";
 import SessionTable from "../components/SessionTable";
-import StatusChip from "../components/StatusChip";
+import StatusChip, { Tokens } from "../components/StatusChip";
 import Tip from "../components/Tip";
 import { toast, toastError, turnUpright } from "../components/Toast";
 import {
@@ -78,12 +78,13 @@ import {
 import {
   dateTime,
   duration,
-  engineLabels,
+  engineNameIn,
   eta,
   agentOf,
   cropEngineOf,
   writesTitlesOf,
   cropsOf,
+  gradedByAgent,
   gradeEngineOf,
   gradingOf,
   idModeLabels,
@@ -351,11 +352,12 @@ function SessionView({ id }: { id: string }) {
   // Grade-only and crop-only sessions don't identify: no matches to review, sell or sync.
   const identifies = session.options.task === "identify";
   const cropOnly = session.options.task === "crop";
-  // Its cards wait for an AI agent connected over MCP: to be identified, or priced.
+  // Its cards wait for an AI agent connected over MCP: to be identified, priced, graded or cropped.
   const agent = agentOf(session.options);
   const prices = pricesOf(session.options);
   // What grades the cards, when it isn't what identifies them (or, in a grade-only session, Ximilar).
   const gradeEngine = gradeEngineOf(session.options);
+  const agentGrades = gradedByAgent(session.options);
   const gradedElsewhere = gradeEngine !== (identifies ? session.options.engine : "ximilar");
   const savesCrops = cropsOf(session.options);
   // The local model or an AI agent finds the cards' corners, and Cardloader cuts them out.
@@ -424,7 +426,9 @@ function SessionView({ id }: { id: string }) {
                   <>
                     <span>·</span>
                     <span>
-                      {identifies ? engineLabels()[session.options.engine] : taskLabels()[session.options.task]}
+                      {identifies
+                        ? engineNameIn(session.options, session.options.engine)
+                        : taskLabels()[session.options.task]}
                     </span>
                   </>
                 )}
@@ -464,7 +468,10 @@ function SessionView({ id }: { id: string }) {
                   <>
                     <span>·</span>
                     <span>
-                      {t("status.stageBy", { stage: t("newSession.tasks.grade"), by: engineLabels()[gradeEngine] })}
+                      {t("status.stageBy", {
+                        stage: t("newSession.tasks.grade"),
+                        by: engineNameIn(session.options, gradeEngine),
+                      })}
                     </span>
                   </>
                 )}
@@ -472,7 +479,10 @@ function SessionView({ id }: { id: string }) {
                   <>
                     <span>·</span>
                     <span>
-                      {t("status.stageBy", { stage: t("newSession.tasks.crop"), by: engineLabels()[cropEngine] })}
+                      {t("status.stageBy", {
+                        stage: t("newSession.tasks.crop"),
+                        by: engineNameIn(session.options, cropEngine),
+                      })}
                     </span>
                   </>
                 )}
@@ -546,7 +556,7 @@ function SessionView({ id }: { id: string }) {
               </span>
               {counts.inProgress > 0 && (
                 <span className="text-accent dark:text-blue-400">
-                  {agent || (agentCrops && cropOnly)
+                  {agent || (agentGrades && !identifies) || (agentCrops && cropOnly)
                     ? t("session.progress.waitingForAgent", { count: counts.inProgress })
                     : t("session.progress.inProgress", { count: counts.inProgress })}
                 </span>
@@ -578,6 +588,9 @@ function SessionView({ id }: { id: string }) {
                 <Tip text={t("session.progress.apiCallsTitle")}>
                   {t("session.progress.apiCalls", { count: counts.calls })}
                 </Tip>
+              )}
+              {!!(counts.inputTokens || counts.outputTokens) && (
+                <Tokens input={counts.inputTokens ?? 0} output={counts.outputTokens ?? 0} />
               )}
               <span className="flex-1" />
               {(session.remoteSessionId || session.options.syncRemote) && (
@@ -640,6 +653,13 @@ function SessionView({ id }: { id: string }) {
             {pricedByAgent(prices) && active && counts.pricing > 0 && (
               <AgentBanner prompt={agentPrompt}>
                 {rich(t("session.agentPricing", { count: counts.pricing, prompt: agentPrompt }), {
+                  b: (s) => <b>{s}</b>,
+                })}
+              </AgentBanner>
+            )}
+            {agentGrades && active && counts.gradeStage > 0 && (
+              <AgentBanner prompt={agentPrompt}>
+                {rich(t("session.agentGrading", { count: counts.gradeStage, prompt: agentPrompt }), {
                   b: (s) => <b>{s}</b>,
                 })}
               </AgentBanner>

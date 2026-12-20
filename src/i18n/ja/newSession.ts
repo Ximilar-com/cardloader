@@ -16,6 +16,7 @@ const messages: Messages<typeof en> = {
   createAndRun: "作成して実行",
   needsToken: "セッションを実行する前に、設定でXimilar APIトークンを入力してください。",
   needsModel: "このセッションを実行する前に、設定でローカルモデルをダウンロードしてください。",
+  needsLlmKey: "このセッションを実行する前に、設定で{service}のAPIキーを追加してください。",
   editNote:
     "変更はこれ以降に解析するカードに適用されます。解析済みのカードの結果はそのままです。同じ取り込み元を別の設定で解析し直すには<b>複製</b>を使ってください。",
   name: "名前",
@@ -57,8 +58,11 @@ const messages: Messages<typeof en> = {
       other: "API呼び出し約{count}回（Magic AIで増える場合があります）",
     },
     localGrade: "このパソコン上でグレーディング、API呼び出しなし",
+    agentGrade: "AIエージェントがグレーディング、API呼び出しなし",
     none: "API呼び出しなし",
     agent: "AIエージェントが識別、API呼び出しなし",
+    llm: "Ximilar API呼び出しなし（トークン代は{service}が請求）",
+    callsLlm: { other: "Ximilar API呼び出し約{count}回と{service}のトークン" },
   },
   scanner: {
     label: "スキャナー",
@@ -92,6 +96,10 @@ const messages: Messages<typeof en> = {
       "小型のLFMモデルでは使えません（シリアルナンバーや評価を作り上げてしまうため）。上でQwen3.5またはGemma 4のモデルを選んでください。",
     templateMakes:
       "下で選んだタイトルテンプレートが、エージェントの読み取った内容から、そのとおりにタイトルを作ります。エージェントに書かせるには「既定」を選んでください。",
+    llmHint:
+      "{service}が、買い手が検索する内容（パラレルとその色、直筆サイン、シリアルナンバー、RCなど）を入れて、各カードの出品タイトルも書きます。タイトルはカードに保存され、eBay、Whatnot、Shopify、CSVエクスポートで使われます。",
+    llmTemplateMakes:
+      "下で選んだタイトルテンプレートが、{service}の読み取った内容から、そのとおりにタイトルを作ります。{service}に書かせるには「既定」を選んでください。",
   },
   titleTemplate: {
     label: "タイトルテンプレート",
@@ -102,6 +110,7 @@ const messages: Messages<typeof en> = {
     agentNote: "エージェントはこの順番とあなたの言葉を保ち、足りない項目を補います。",
     localNote: "タイトルはモデルが書きます。書けないものはテンプレートで作ります。",
     exactNote: "モデルがカードで読み取った内容を使い、テンプレートのとおりに作ります。",
+    llmNote: "{service}はこの順序とあなたの言葉を守り、足りないものを補います。",
   },
   identifyAs: "識別の種類",
   grading: "グレーディング",
@@ -246,6 +255,19 @@ const messages: Messages<typeof en> = {
     placeholder: "例：2024 Topps Chrome：Wave、Lava、Shimmerのリフラクターを背景で見分ける。",
   },
   agentHint: "MCPで接続したClaudeなどのエージェント",
+  llm: {
+    hint: "OpenAI、Claude、OpenRouter（自分のAPIキーを使用）",
+    service: "サービス",
+    noKey: "APIキーなし",
+    fromSettings: "{model}（設定の値）",
+    showModels: "サービスのモデルを表示",
+    note: "各カードの画像を、あなたのキーを使ってAPI経由で{service}に送り、名前、セット、番号、年を読み取ります。料金はトークン単位で請求されます。価格やほかの候補はありません。",
+    backHint:
+      "各カードの表面と裏面を組にして両方を送ります。スポーツカードは裏面にカード番号、年、セットが印刷されています。スポーツカードでは既定でオンです。1枚あたりのトークンが増えます。",
+    gradeNote:
+      "{service}がカードの各面を評価し、Cardloaderがカードのグレードを計算します。画像からの推定であり、鑑定会社のグレードではありません。",
+    shared: "このセッションのLLMの作業は、同じサービスとモデルを使います。",
+  },
   whatToDo: "やること",
   tasks: { identify: "識別", prices: "価格", grade: "グレーディング", crop: "切り抜き" },
   taskHints: {
@@ -285,8 +307,12 @@ const messages: Messages<typeof en> = {
   needsEbay: "CardloaderがeBayの出品から価格を検索できるよう、「設定」でeBayキーセットを追加してください。",
   needsAgentsPrices:
     "エージェントがカードに価格を付けられるよう、「設定」でAIエージェントを「実行と確認」付きでオンにしてください。",
+  needsAgentsGrade:
+    "エージェントがカードをグレーディングできるよう、「設定」でAIエージェントを「実行と確認」付きでオンにしてください。",
   needsAgentsCrop:
     "エージェントがカードを切り抜けるよう、「設定」でAIエージェントを「実行と確認」付きでオンにしてください。",
+  agentGradeNote:
+    "AIエージェントがカードの各面を評価し、Cardloaderがカードのグレードを計算します。Claudeなどで「Cardloaderのこのセッションのカードをグレーディングして」と頼んでください。画像からの推定であり、鑑定会社のグレードではありません。",
   gradeWhat: "グレーディングの内容",
   sameModel: "同じモデルがカードを識別します。",
   cropNotes: {
@@ -295,6 +321,7 @@ const messages: Messages<typeof en> = {
       "このパソコン上のモデルが各カードの四隅を見つけ、Cardloaderが切り抜いてまっすぐにします。API呼び出しなし。切り抜きの精度はモデル次第です。",
     agent:
       "AIエージェントが各カードの四隅を見つけ、Cardloaderが切り抜いてまっすぐにします。Claudeなどで「Cardloaderのこのセッションのカードを切り抜いて」と頼んでください。",
+    llm: "{service}が各カードの四隅を見つけ、Cardloaderが切り抜いてまっすぐにします。切り抜きの精度はモデル次第です。",
   },
   missing: {
     csv: "インポートするCSVファイルを選んでください。",

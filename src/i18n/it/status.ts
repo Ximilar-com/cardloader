@@ -29,6 +29,8 @@ const messages: Messages<typeof en> = {
     localTitle: "Letta dal modello locale su questo computer: nessun punteggio di corrispondenza",
     agent: "Agente IA",
     agentTitle: "Identificata da un agente IA dalle immagini della carta: nessun punteggio di corrispondenza",
+    llm: "LLM",
+    llmTitle: "Letta da un servizio LLM dalle immagini della carta: nessun punteggio di corrispondenza",
   },
   picked: "Scelta",
   pickedTitle: "Hai scelto questa corrispondenza tra i candidati",
@@ -47,6 +49,7 @@ const messages: Messages<typeof en> = {
     ximilar: "Ximilar API",
     local: "Modello locale",
     agent: "Agente IA (MCP)",
+    llm: "Servizio LLM (API)",
   },
   idMode: {
     auto: "Rilevamento automatico",

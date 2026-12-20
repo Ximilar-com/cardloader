@@ -18,13 +18,14 @@ use crate::ebay::title;
 use crate::ebay::{self, EbaySetup};
 use crate::error::{Error, Result};
 use crate::export;
+use crate::llm::{LlmClient, LlmModel};
 use crate::local::compare::{self, CompareReport, CompareRow};
 use crate::local::{self, ModelStatus};
 use crate::market::{self, shopify, tcgplayer, whatnot, Format, PricedItem};
 use crate::mcp::claude_desktop::{self, ClaudeDesktop};
 use crate::mcp::{McpServer, McpStatus};
 use crate::model::*;
-use crate::runner::Runner;
+use crate::runner::{Runner, LLM_CONFIDENCE};
 use crate::settings::{Secret, Settings, SettingsStore, SettingsView};
 use crate::source::csv_file::{self, CsvPreview};
 use crate::source::{self, scanner};
@@ -111,6 +112,28 @@ pub async fn regenerate_mcp_token(mcp: State<'_, Arc<McpServer>>) -> Result<McpS
 pub fn set_token(state: S, token: String) -> Result<SettingsView> {
     state.settings.set_token(&token)?;
     Ok(state.settings.view())
+}
+
+/// Stores the user's API key of an LLM service; empty clears it.
+#[tauri::command]
+pub fn set_llm_key(state: S, service: LlmService, key: String) -> Result<SettingsView> {
+    state.settings.set_secret(Secret::LlmKey(service), &key)?;
+    Ok(state.settings.view())
+}
+
+/// The models of an LLM service that can identify, grade and crop cards; fails when the service refuses the key.
+#[tauri::command]
+pub async fn llm_models(state: S<'_>, service: LlmService) -> Result<Vec<LlmModel>> {
+    state.llm_models(service).await
+}
+
+impl AppState {
+    pub async fn llm_models(&self, service: LlmService) -> Result<Vec<LlmModel>> {
+        let key = self.settings.secret(Secret::LlmKey(service));
+        let base = self.settings.get().llm.api_base;
+        let client = LlmClient::new(service, "", &key.unwrap_or_default(), &base)?;
+        Ok(client.models().await?)
+    }
 }
 
 #[derive(Serialize)]
@@ -650,14 +673,8 @@ impl AppState {
         match add.grading {
             Some(GradingMode::Off) | None => {}
             Some(mode) => {
-                let engine = add.grade_engine.unwrap_or(options.grade_engine());
-                if engine == Engine::Agent {
-                    return Err(Error::msg(
-                        "an AI agent doesn't grade cards: grade with Ximilar or the local model",
-                    ));
-                }
                 options.grading = mode;
-                options.grade_engine = Some(engine);
+                options.grade_engine = Some(add.grade_engine.unwrap_or(options.grade_engine()));
                 if let Some(model) = add.local_model.as_deref().filter(|m| !m.is_empty()) {
                     options.local_model = model.to_string();
                 }
@@ -689,6 +706,16 @@ impl AppState {
         }
         if stages.is_empty() {
             return Err(Error::msg("choose prices, grading or crops to add"));
+        }
+        if let Some(service) = add.llm_service {
+            // Another service's model wouldn't be known there.
+            if service != options.llm_service {
+                options.llm_model.clear();
+            }
+            options.llm_service = service;
+        }
+        if let Some(model) = &add.llm_model {
+            options.llm_model = model.trim().to_string();
         }
         // Whatever the run would refuse is refused before any card is touched.
         self.runner.can_run(&options)?;
@@ -1537,7 +1564,10 @@ impl AppState {
             .filter(|i| {
                 i.status == ItemStatus::Done
                     && !i.card.name.is_empty()
-                    && i.confidence.as_deref() != Some(local::identify::LOCAL_CONFIDENCE)
+                    && !matches!(
+                        i.confidence.as_deref(),
+                        Some(local::identify::LOCAL_CONFIDENCE | LLM_CONFIDENCE)
+                    )
             })
             .collect();
         let mut report = CompareReport {

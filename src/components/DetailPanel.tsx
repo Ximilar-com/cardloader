@@ -29,7 +29,15 @@ import { ebaySite, ebaySiteOptions } from "../lib/ebaySites";
 import { ErrorNote, useBackdropClose } from "./Modal";
 import Select from "./Select";
 import Tip from "./Tip";
-import StatusChip, { AcceptedChip, AgentChip, ConfidenceChip, EditedChip, PickedChip, ReviewChip } from "./StatusChip";
+import StatusChip, {
+  AcceptedChip,
+  AgentChip,
+  ConfidenceChip,
+  EditedChip,
+  PickedChip,
+  ReviewChip,
+  Tokens,
+} from "./StatusChip";
 import { CustomTitleMark, leftOutText, TitleCount, titleLength } from "./TitleParts";
 
 export default function DetailPanel({
@@ -191,9 +199,25 @@ export default function DetailPanel({
                 {t("detail.agentCertainty", { certainty: t(`status.confidence.${view.agent.certainty}` as Key) })}
               </span>
             )}
+            {view.llm && (
+              <span className="text-2xs text-faint">
+                {view.llm.service} · {view.llm.model}
+              </span>
+            )}
+            {view.llm?.certainty && (
+              <span className="text-2xs text-faint">
+                {t("detail.llmCertainty", { certainty: t(`status.confidence.${view.llm.certainty}` as Key) })}
+              </span>
+            )}
+            {view.tokens && <Tokens {...view.tokens} className="text-2xs text-faint" />}
           </div>
           {view.agent?.note && (
             <p className="selectable mt-1 text-xs text-faint">{t("detail.agentNote", { note: view.agent.note })}</p>
+          )}
+          {view.llm?.note && (
+            <p className="selectable mt-1 text-xs text-faint">
+              {t("detail.llmNote", { service: view.llm.service, note: view.llm.note })}
+            </p>
           )}
         </div>
         {(onPrev || onNext) && (
@@ -728,6 +752,13 @@ function Grading({ view }: { view: CardView }) {
       {centering && (
         <p className="mt-2 text-xs text-faint">
           {t("detail.grading.centeringValues", { lr: centering["left/right"], tb: centering["top/bottom"] })}
+        </p>
+      )}
+      {view.gradingNote && (
+        <p className="selectable mt-2 text-xs text-faint">
+          {view.gradingBy
+            ? t("detail.grading.llmNote", { service: view.gradingBy, note: view.gradingNote })
+            : t("detail.grading.agentNote", { note: view.gradingNote })}
         </p>
       )}
       {view.gradingImages.length > 0 && (
